@@ -6,16 +6,21 @@ import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import { createOrder } from "@/lib/shop/orders";
 
-export const Route = createFileRoute("/game/$gameId")({ component: GamePage });
+export const Route = createFileRoute("/game/$gameId")({
+  validateSearch: (search: Record<string, unknown>): { pack?: string } =>
+    typeof search.pack === "string" && search.pack ? { pack: search.pack.slice(0, 40) } : {},
+  component: GamePage,
+});
 
 function GamePage() {
   const { gameId } = Route.useParams();
+  const { pack: initialPack } = Route.useSearch();
   const { findGame } = useShop();
   const game = findGame(gameId);
   const { tx } = useLang();
   const navigate = useNavigate();
   const { user, isPending } = useCurrentUserState();
-  const [packageId, setPackageId] = useState("");
+  const [packageId, setPackageId] = useState(initialPack ?? "");
   const [playerId, setPlayerId] = useState("");
   const [serverId, setServerId] = useState("");
   const [error, setError] = useState("");
@@ -75,6 +80,7 @@ function GamePage() {
                   checked={pack.id === packageId}
                   onChange={() => setPackageId(pack.id)}
                 />
+                {pack.tag ? <span className="pack-tag">{pack.tag}</span> : null}
                 <span className="package-label">{pack.label}</span>
                 <span className="package-price">
                   <Baht value={pack.price} />

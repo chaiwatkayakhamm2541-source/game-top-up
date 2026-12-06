@@ -66,7 +66,7 @@ export function SettingsTab() {
         <legend>{tx("ข้อมูลร้าน", "Shop details")}</legend>
         {field("nameTh", tx("ชื่อร้าน (ไทย)", "Shop name (Thai)"))}
         {field("nameEn", tx("ชื่อร้าน (อังกฤษ)", "Shop name (English)"))}
-        {field("taglineTh", tx("คำโปรยหน้าแรก (ไทย)", "Tagline (Thai)"))}
+        {field("taglineTh", tx("คำโปรยหน้าแรก (ไทย) ใส่ *คำ* เพื่อทำเป็นสีแดง", "Tagline (Thai), wrap *words* to make them red"))}
         {field("taglineEn", tx("คำโปรยหน้าแรก (อังกฤษ)", "Tagline (English)"))}
         {field("contactUrl", tx("ลิงก์ติดต่อร้าน (LINE / Facebook)", "Contact link"), "https://...")}
         {field("noticeTh", tx("ประกาศบนสุดของเว็บ", "Banner notice"), tx("เว้นว่างถ้าไม่ต้องการ", "Leave empty for none"), true)}

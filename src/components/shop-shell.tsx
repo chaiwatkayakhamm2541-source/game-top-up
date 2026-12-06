@@ -1,17 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { UserButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import { amIAdmin } from "@/lib/shop/orders";
 
-export function ShopShell({ children }: { children: ReactNode }) {
+export function ShopShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
     <div className="shell">
-      <ShopHeader />
       <ShopNotice />
-      <main className="page">{children}</main>
+      <ShopHeader />
+      <main className={wide ? "page page-wide" : "page"}>{children}</main>
     </div>
   );
 }
@@ -30,28 +30,47 @@ function ShopHeader() {
 
   return (
     <header className="topbar">
-      <Link to="/" className="brand">
-        <img src="/favicon.svg" alt="" className="brand-logo" />
-        <span>{lang === "en" ? settings.nameEn : settings.nameTh}</span>
-      </Link>
-      <nav className="topnav">
-        <Link to="/" activeOptions={{ exact: true }}>
-          {tx("เติมเกม", "Top up")}
+      <div className="topbar-inner">
+        <Link to="/" className="brand">
+          <img src="/logo.webp" alt="" className="brand-logo" width={44} height={44} />
+          <span className="brand-text">
+            <span className="brand-name">{lang === "en" ? settings.nameEn : settings.nameTh}</span>
+            <span className="brand-sub">{tx("ร้านเติมโทเคนเกม", "Game token top-ups")}</span>
+          </span>
         </Link>
-        {user ? <Link to="/orders">{tx("ออเดอร์ของฉัน", "My orders")}</Link> : null}
-        {admin ? <Link to="/admin">{tx("หลังร้าน", "Admin")}</Link> : null}
-      </nav>
-      <div className="topbar-tools">
-        <button className="lang-btn" type="button" onClick={() => setLang(lang === "th" ? "en" : "th")}>
-          {lang === "th" ? "EN" : "TH"}
-        </button>
-        {user ? (
-          <UserButton />
-        ) : isPending ? null : (
-          <Link to="/login" className="btn btn-primary btn-sm">
-            {tx("เข้าสู่ระบบ", "Sign in")}
+        <nav className="topnav" aria-label={tx("เมนูหลัก", "Main menu")}>
+          <Link to="/" activeOptions={{ exact: true, includeHash: false }}>
+            {tx("หน้าแรก", "Home")}
           </Link>
-        )}
+          <Link to="/" hash="packs" activeOptions={{ exact: true, includeHash: true }}>
+            {tx("เติมเกม", "Top up")}
+          </Link>
+          <Link to="/orders">{tx("ติดตามคำสั่งซื้อ", "Track order")}</Link>
+          <Link to="/" hash="how" activeOptions={{ exact: true, includeHash: true }}>
+            {tx("วิธีเติม", "How it works")}
+          </Link>
+          {admin ? <Link to="/admin">{tx("หลังร้าน", "Admin")}</Link> : null}
+        </nav>
+        <div className="topbar-tools">
+          {settings.contactUrl ? (
+            <a className="btn btn-outline btn-sm hide-sm" href={settings.contactUrl} target="_blank" rel="noopener noreferrer">
+              {tx("ติดต่อแอดมิน", "Contact us")}
+            </a>
+          ) : null}
+          <button className="lang-btn" type="button" onClick={() => setLang(lang === "th" ? "en" : "th")}>
+            {lang === "th" ? "EN" : "TH"}
+          </button>
+          {user ? (
+            <UserButton />
+          ) : isPending ? null : (
+            <Link to="/login" className="btn btn-outline btn-sm">
+              {tx("เข้าสู่ระบบ", "Sign in")}
+            </Link>
+          )}
+          <Link to="/" hash="packs" className="btn btn-primary btn-sm">
+            {tx("เติมเลย", "Top up")}
+          </Link>
+        </div>
       </div>
     </header>
   );
@@ -59,6 +78,24 @@ function ShopHeader() {
 
 export function Baht({ value }: { value: number }) {
   return <>฿{value.toLocaleString("en-US", { maximumFractionDigits: 2 })}</>;
+}
+
+/** Renders text where `*words*` are highlighted (used for the owner-editable tagline). */
+export function Highlighted({ text }: { text: string }) {
+  const parts = text.split("*");
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="hl">
+            {part}
+          </span>
+        ) : (
+          <Fragment key={i}>{part}</Fragment>
+        ),
+      )}
+    </>
+  );
 }
 
 function ShopNotice() {

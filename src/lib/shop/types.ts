@@ -58,6 +58,8 @@ export type Package = {
   price: number;
   /** Optional crossed-out price to show a discount. */
   fullPrice: number | null;
+  /** Short label shown on the package card, e.g. "ขายดี". Empty = none. */
+  tag: string;
   active: boolean;
   sort: number;
   /** Admin only (stripped from the public catalog). USD face value. */

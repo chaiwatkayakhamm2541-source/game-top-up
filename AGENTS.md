@@ -38,14 +38,16 @@ and other agents (Codex, Cursor) follow the same rules.
 
 | What | Where |
 | --- | --- |
-| Shop name, tagline, contact, notice, PromptPay | DB `shop_settings`, edited in /admin → ตั้งค่าร้าน (`src/components/admin/settings-tab.tsx`) |
+| Shop name, tagline (`*word*` = red), contact, notice, PromptPay | DB `shop_settings`, edited in /admin → ตั้งค่าร้าน (`src/components/admin/settings-tab.tsx`) |
 | Games, packages, prices | DB `games` / `packages`, edited in /admin → เกมและราคา (`catalog-tab.tsx`) |
 | Admins | `ADMIN_EMAILS` + DB `admin_emails`, edited in /admin → แอดมิน |
 | Server logic | `src/lib/shop/store.server.ts` (settings, catalog, admins), `orders.server.ts` |
 | Server functions | `src/lib/shop/store.ts`, `src/lib/shop/orders.ts` |
 | Client access to settings + catalog | `useShop()` from `src/lib/shop/use-shop.tsx` (root route loader) |
 | Colors | `@theme` block at the top of `src/styles.css` |
-| Logo / favicon | `public/favicon.svg` |
+| Logo / favicon, hero mascot | `public/logo.webp`, `public/mascot.webp` (navy/red/white theme) |
+| Package card tags ("ขายดี") | DB `packages.tag`, edited in /admin → เกมและราคา |
+| Home page pack tiers, savings | `src/lib/shop/pack-display.ts` |
 | PromptPay QR payload | `src/lib/shop/promptpay.ts` |
 | Slip amount reader (OCR) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
 

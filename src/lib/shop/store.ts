@@ -120,6 +120,7 @@ export const adminSavePackage = createServerFn({ method: "POST" })
       label: str(row.label, 80),
       price: int(row.price, 0, 1_000_000),
       fullPrice,
+      tag: str(row.tag, 20),
       usdValue: moneyOrNull(row.usdValue),
       cost: moneyOrNull(row.cost),
       active: row.active !== false,

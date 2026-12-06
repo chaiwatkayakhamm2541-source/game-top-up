@@ -189,6 +189,7 @@ function GameEditor({
             <span>{tx("ชื่อแพ็กเกจ", "Package")}</span>
             <span>{tx("ราคาขาย ฿", "Price ฿")}</span>
             <span>{tx("ราคาเว็บทางการ ฿", "Official ฿")}</span>
+            <span>{tx("ป้าย", "Tag")}</span>
             <span>{tx("มูลค่า USD", "USD value")}</span>
             <span>{tx("ต้นทุนคงที่ ฿", "Fixed cost ฿")}</span>
             <span>{tx("ต้นทุน / กำไร", "Cost / profit")}</span>
@@ -207,6 +208,7 @@ function GameEditor({
               label: "",
               price: 0,
               fullPrice: null,
+              tag: "",
               usdValue: null,
               cost: null,
               active: true,
@@ -278,6 +280,13 @@ function PackageRow({
         min={1}
         value={form.fullPrice ?? ""}
         onChange={(e) => setForm({ ...form, fullPrice: e.target.value ? Number(e.target.value) : null })}
+      />
+      <input
+        aria-label={tx("ป้ายบนการ์ด", "Card tag")}
+        placeholder={tx("เช่น ขายดี", "e.g. Best seller")}
+        maxLength={20}
+        value={form.tag}
+        onChange={(e) => setForm({ ...form, tag: e.target.value })}
       />
       <input
         aria-label={tx("มูลค่า USD", "USD value")}
