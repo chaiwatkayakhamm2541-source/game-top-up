@@ -500,3 +500,15 @@ img.game-badge-img { object-fit: cover; background: var(--color-surface-2); box-
 .link-cell { word-break: break-all; font-family: ui-monospace, monospace; font-size: .8rem; }
 .razer-cell { display: flex; flex-wrap: wrap; gap: .3rem; max-width: 16rem; }
 .field-wide { grid-column: 1 / -1; }
+
+/* ---- One step per screen ---------------------------------------------- */
+.flow-bar li { padding: 0; }
+.flow-bar li > button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: center; gap: .45rem;
+  padding: .45rem .3rem; border-radius: .7rem; cursor: pointer; }
+.flow-bar li > button:disabled { cursor: default; }
+.flow-bar li > button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.flow-bar li.is-locked { opacity: .55; }
+@media (width < 560px) { .flow-bar li > button { flex-direction: column; gap: .2rem; } }
+.step-nav { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap;
+  margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--color-line); }
+.step-next { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }

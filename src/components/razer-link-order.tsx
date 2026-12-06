@@ -41,8 +41,24 @@ export function RazerLinkOrder({
     return () => URL.revokeObjectURL(url);
   }, [slip]);
 
-  const done = { pack: Boolean(selected), pay: Boolean(slip), link: linkOk };
-  const current = !done.pack ? 1 : !done.pay ? 2 : !done.link ? 3 : 5;
+  // One step per screen. A step opens only when the ones before it are done.
+  const [step, setStep] = useState(1);
+  const maxStep = !selected ? 1 : !slip || !user ? 2 : 4;
+  const doneSteps = [Boolean(selected), Boolean(slip), linkOk, false];
+  function go(n: number) {
+    setError("");
+    setStep(Math.max(1, Math.min(n, maxStep)));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  // Picking a pack finishes step 1: move on to paying.
+  const lastPack = useRef(packageId);
+  useEffect(() => {
+    if (packageId && packageId !== lastPack.current && step === 1) {
+      setStep(2);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    lastPack.current = packageId;
+  }, [packageId, step]);
 
   async function pasteLink() {
     try {
@@ -57,19 +73,27 @@ export function RazerLinkOrder({
     event.preventDefault();
     setError("");
     if (!selected) return setError(tx("เลือกแพ็กก่อน", "Pick a pack first"));
-    if (!slip) return setError(tx("แนบสลิปโอนเงินในขั้นที่ 2", "Attach your transfer slip in step 2"));
+    if (!slip)
+      return setError(tx("แนบสลิปโอนเงินในขั้นที่ 2", "Attach your transfer slip in step 2"));
     if (!linkOk)
       return setError(
-        tx("ลิงค์ต้องขึ้นต้นด้วย https://pay.gold.razer.com/", "The link must start with https://pay.gold.razer.com/"),
+        tx(
+          "ลิงค์ต้องขึ้นต้นด้วย https://pay.gold.razer.com/",
+          "The link must start with https://pay.gold.razer.com/",
+        ),
       );
     setBusy(true);
     try {
       const payload = await slipPayload(slip).catch(() => null);
       if (!payload) {
-        setError(tx("อ่านไฟล์สลิปไม่ได้ ลองรูปอื่น", "Couldn't read the slip image. Try another one."));
+        setError(
+          tx("อ่านไฟล์สลิปไม่ได้ ลองรูปอื่น", "Couldn't read the slip image. Try another one."),
+        );
         return;
       }
-      const result = await createOrder({ data: { gameId: game.id, packageId: selected.id, razerLink: link } });
+      const result = await createOrder({
+        data: { gameId: game.id, packageId: selected.id, razerLink: link },
+      });
       if (!result.ok) {
         setError(tx("ส่งออเดอร์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the order. Try again."));
         return;
@@ -95,114 +119,238 @@ export function RazerLinkOrder({
     <form className="order-form" onSubmit={onSubmit}>
       <ol className="flow-bar" aria-label={tx("ขั้นตอน", "Steps")}>
         {steps.map((label, i) => (
-          <li key={label} className={i + 1 < current ? "is-done" : i + 1 === current ? "is-current" : ""}>
-            <span className="flow-num">{i + 1 < current ? "✓" : i + 1}</span>
-            {label}
+          <li
+            key={label}
+            className={
+              i + 1 === step
+                ? "is-current"
+                : doneSteps[i]
+                  ? "is-done"
+                  : i + 1 > maxStep
+                    ? "is-locked"
+                    : ""
+            }
+          >
+            <button
+              type="button"
+              onClick={() => go(i + 1)}
+              disabled={i + 1 > maxStep}
+              aria-current={i + 1 === step ? "step" : undefined}
+            >
+              <span className="flow-num">{doneSteps[i] && i + 1 !== step ? "✓" : i + 1}</span>
+              {label}
+            </button>
           </li>
         ))}
       </ol>
 
-      <section className="card flow-card">
-        <StepHead n={1} title={tx("เลือกแพ็ก", "Choose a pack")} />
-        {packageGrid}
-      </section>
-
-      <section className="card flow-card">
-        <StepHead
-          n={2}
-          title={tx("โอนเงินผ่าน QR", "Pay with the QR")}
-          sub={tx("ยอดใน QR ตรงกับแพ็กที่เลือก สแกนจากแอปธนาคารไหนก็ได้", "The amount is built in. Scan with any bank app.")}
-        />
-        {!user ? (
-          <div className="flow-empty">
-            <p>{tx("เข้าสู่ระบบก่อนโอน เพื่อให้ออเดอร์ผูกกับบัญชีคุณ", "Sign in before paying so the order is linked to you.")}</p>
-            {isPending ? null : (
-              <Link to="/login" className="btn btn-primary">
-                {tx("เข้าสู่ระบบ", "Sign in")}
-              </Link>
+      {step === 1 ? (
+        <section className="card flow-card">
+          <StepHead
+            n={1}
+            title={tx("เลือกแพ็ก", "Choose a pack")}
+            sub={tx(
+              "แตะแพ็กที่ต้องการ แล้วไปหน้าโอนเงินอัตโนมัติ",
+              "Tap a pack to go on to paying",
             )}
-          </div>
-        ) : !selected ? (
-          <p className="flow-empty">{tx("เลือกแพ็กในขั้นที่ 1 แล้ว QR จะขึ้นพร้อมยอดเงิน", "Pick a pack in step 1 to get the QR.")}</p>
-        ) : (
-          <PayBox gameId={game.id} pack={selected} slip={slip} slipUrl={slipUrl} onSlip={setSlip} />
-        )}
-      </section>
+          />
+          {packageGrid}
+          <StepNav
+            next={selected ? () => go(2) : undefined}
+            nextLabel={tx("ถัดไป: โอนเงิน", "Next: pay")}
+          />
+        </section>
+      ) : null}
 
-      <section className="card flow-card">
-        <StepHead
-          n={3}
-          title={tx("ส่งลิงค์ Razer Gold", "Send the Razer Gold link")}
-          sub={tx("ยังไม่มีลิงค์? ดูวิธีสร้างในขั้นที่ 4 ด้านล่าง", "No link yet? See how to make one in step 4 below")}
-        />
-        <label className="field">
-          {tx("ลิงค์ Razer Gold", "Razer Gold link")}
-          <span className="link-input">
-            <input
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              placeholder={RAZER_LINK_EXAMPLE}
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={link !== "" && !linkOk}
+      {step === 2 ? (
+        <section className="card flow-card">
+          <StepHead
+            n={2}
+            title={tx("โอนเงินผ่าน QR", "Pay with the QR")}
+            sub={tx(
+              "ยอดใน QR ตรงกับแพ็กที่เลือก สแกนจากแอปธนาคารไหนก็ได้",
+              "The amount is built in. Scan with any bank app.",
+            )}
+          />
+          {!user ? (
+            <div className="flow-empty">
+              <p>
+                {tx(
+                  "เข้าสู่ระบบก่อนโอน เพื่อให้ออเดอร์ผูกกับบัญชีคุณ",
+                  "Sign in before paying so the order is linked to you.",
+                )}
+              </p>
+              {isPending ? null : (
+                <Link to="/login" className="btn btn-primary">
+                  {tx("เข้าสู่ระบบ", "Sign in")}
+                </Link>
+              )}
+            </div>
+          ) : !selected ? (
+            <p className="flow-empty">
+              {tx(
+                "เลือกแพ็กในขั้นที่ 1 แล้ว QR จะขึ้นพร้อมยอดเงิน",
+                "Pick a pack in step 1 to get the QR.",
+              )}
+            </p>
+          ) : (
+            <PayBox
+              gameId={game.id}
+              pack={selected}
+              slip={slip}
+              slipUrl={slipUrl}
+              onSlip={setSlip}
             />
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => void pasteLink()}>
-              {tx("วาง", "Paste")}
-            </button>
-          </span>
-        </label>
-        <p className={`hint ${link && !linkOk ? "error" : ""}`}>
-          {link && linkOk
-            ? "✓ " + tx("ลิงค์ถูกต้อง", "Link looks right")
-            : link
-              ? tx("ลิงค์ต้องขึ้นต้นด้วย https://pay.gold.razer.com/", "Must start with https://pay.gold.razer.com/")
-              : tx("ตัวอย่าง: ", "Example: ") + RAZER_LINK_EXAMPLE}
-        </p>
-
-        <div className="flow-summary">
-          <dl>
-            <div>
-              <dt>{tx("แพ็ก", "Pack")}</dt>
-              <dd>{selected?.label ?? "—"}</dd>
-            </div>
-            <div>
-              <dt>{tx("ยอดโอน", "Paid")}</dt>
-              <dd className="total">{selected ? <Baht value={selected.price} /> : "—"}</dd>
-            </div>
-            <div>
-              <dt>{tx("สลิป", "Slip")}</dt>
-              <dd>{slip ? "✓ " + tx("แนบแล้ว", "attached") : tx("ยังไม่แนบ", "missing")}</dd>
-            </div>
-          </dl>
-          {user ? (
-            <button className="btn btn-primary btn-lg" type="submit" disabled={busy}>
-              {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งออเดอร์ให้แอดมินเติม", "Send order")}
-            </button>
-          ) : null}
-        </div>
-        <p className="hint">
-          {tx(
-            `ส่งแล้วแอดมินจะเติมให้ภายใน ${TOPUP_MINUTES} นาที หน้าออเดอร์จะขึ้น "เติมสำเร็จ" ให้เอง`,
-            `We top up within ${TOPUP_MINUTES} minutes. The order page changes to "Completed" on its own.`,
           )}
-        </p>
-        {error ? (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </section>
-      <section className="card flow-card" id="link-guide">
-        <StepHead
-          n={4}
-          title={tx("วิธีเติม: สร้างลิงค์ชำระเงิน Razer Gold", "How to make the Razer Gold payment link")}
-          sub={tx("ทำในเว็บเติมทางการของเกม ไม่ต้องให้รหัสเกมกับร้าน", "Done on the game's official site. We never need your password.")}
-        />
-        <LinkGuide game={game} packLabel={selected?.label ?? null} />
-      </section>
+          <StepNav
+            back={() => go(1)}
+            next={slip && user ? () => go(3) : undefined}
+            nextLabel={tx("ถัดไป: ส่งลิงค์", "Next: send link")}
+            waiting={tx("แนบสลิปก่อนถึงไปต่อได้", "Attach the slip to continue")}
+          />
+        </section>
+      ) : null}
 
+      {step === 3 ? (
+        <section className="card flow-card">
+          <StepHead
+            n={3}
+            title={tx("ส่งลิงค์ Razer Gold", "Send the Razer Gold link")}
+            sub={tx(
+              "วางลิงค์ชำระเงินที่สร้างจากเว็บเติมทางการ",
+              "Paste the payment link from the official site",
+            )}
+          />
+          <label className="field">
+            {tx("ลิงค์ Razer Gold", "Razer Gold link")}
+            <span className="link-input">
+              <input
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                placeholder={RAZER_LINK_EXAMPLE}
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={link !== "" && !linkOk}
+              />
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => void pasteLink()}
+              >
+                {tx("วาง", "Paste")}
+              </button>
+            </span>
+          </label>
+          <p className={`hint ${link && !linkOk ? "error" : ""}`}>
+            {link && linkOk
+              ? "✓ " + tx("ลิงค์ถูกต้อง", "Link looks right")
+              : link
+                ? tx(
+                    "ลิงค์ต้องขึ้นต้นด้วย https://pay.gold.razer.com/",
+                    "Must start with https://pay.gold.razer.com/",
+                  )
+                : tx("ตัวอย่าง: ", "Example: ") + RAZER_LINK_EXAMPLE}
+          </p>
+
+          <div className="flow-summary">
+            <dl>
+              <div>
+                <dt>{tx("แพ็ก", "Pack")}</dt>
+                <dd>{selected?.label ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>{tx("ยอดโอน", "Paid")}</dt>
+                <dd className="total">{selected ? <Baht value={selected.price} /> : "—"}</dd>
+              </div>
+              <div>
+                <dt>{tx("สลิป", "Slip")}</dt>
+                <dd>{slip ? "✓ " + tx("แนบแล้ว", "attached") : tx("ยังไม่แนบ", "missing")}</dd>
+              </div>
+            </dl>
+            {user ? (
+              <button className="btn btn-primary btn-lg" type="submit" disabled={busy}>
+                {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งออเดอร์ให้แอดมินเติม", "Send order")}
+              </button>
+            ) : null}
+          </div>
+          <p className="hint">
+            {tx(
+              `ส่งแล้วแอดมินจะเติมให้ภายใน ${TOPUP_MINUTES} นาที หน้าออเดอร์จะขึ้น "เติมสำเร็จ" ให้เอง`,
+              `We top up within ${TOPUP_MINUTES} minutes. The order page changes to "Completed" on its own.`,
+            )}
+          </p>
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <div className="step-nav">
+            <button type="button" className="btn" onClick={() => go(2)}>
+              ← {tx("ย้อนกลับ", "Back")}
+            </button>
+            <button type="button" className="btn btn-outline" onClick={() => go(4)}>
+              {tx("ยังไม่มีลิงค์? ดูวิธีเติม", "No link yet? See how")} →
+            </button>
+          </div>
+        </section>
+      ) : null}
+      {step === 4 ? (
+        <section className="card flow-card" id="link-guide">
+          <StepHead
+            n={4}
+            title={tx(
+              "วิธีเติม: สร้างลิงค์ชำระเงิน Razer Gold",
+              "How to make the Razer Gold payment link",
+            )}
+            sub={tx(
+              "ทำในเว็บเติมทางการของเกม ไม่ต้องให้รหัสเกมกับร้าน",
+              "Done on the game's official site. We never need your password.",
+            )}
+          />
+          <LinkGuide game={game} packLabel={selected?.label ?? null} />
+          <StepNav
+            back={() => go(3)}
+            backLabel={tx("ได้ลิงค์แล้ว กลับไปส่งลิงค์", "Got the link? Back to send it")}
+          />
+        </section>
+      ) : null}
     </form>
+  );
+}
+
+function StepNav({
+  back,
+  backLabel,
+  next,
+  nextLabel,
+  waiting,
+}: {
+  back?: () => void;
+  backLabel?: string;
+  next?: () => void;
+  nextLabel?: string;
+  waiting?: string;
+}) {
+  const { tx } = useLang();
+  return (
+    <div className="step-nav">
+      {back ? (
+        <button type="button" className={backLabel ? "btn btn-primary" : "btn"} onClick={back}>
+          ← {backLabel ?? tx("ย้อนกลับ", "Back")}
+        </button>
+      ) : (
+        <span />
+      )}
+      {nextLabel ? (
+        <span className="step-next">
+          {!next && waiting ? <small className="muted">{waiting}</small> : null}
+          <button type="button" className="btn btn-primary" onClick={next} disabled={!next}>
+            {nextLabel} →
+          </button>
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -232,7 +380,9 @@ function PayBox({
   onSlip: (file: File | null) => void;
 }) {
   const { tx } = useLang();
-  const [qr, setQr] = useState<{ qr: string | null; payeeName: string | null } | null | undefined>(undefined);
+  const [qr, setQr] = useState<{ qr: string | null; payeeName: string | null } | null | undefined>(
+    undefined,
+  );
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -254,7 +404,12 @@ function PayBox({
         ) : qr?.qr ? (
           <img src={qr.qr} alt={tx("QR PromptPay", "PromptPay QR")} className="qr" />
         ) : (
-          <p className="error">{tx("ร้านยังไม่ได้ตั้งค่าบัญชีรับเงิน", "The shop hasn't set up its payment account yet.")}</p>
+          <p className="error">
+            {tx(
+              "ร้านยังไม่ได้ตั้งค่าบัญชีรับเงิน",
+              "The shop hasn't set up its payment account yet.",
+            )}
+          </p>
         )}
         <div className="pay-amount">
           <span className="muted">{tx("ยอดที่ต้องโอน", "Amount")}</span>
@@ -271,7 +426,9 @@ function PayBox({
       </div>
       <div className="slip-box">
         <p className="slip-title">{tx("แนบสลิปหลังโอน", "Attach the slip after paying")}</p>
-        {slipUrl ? <img src={slipUrl} alt={tx("สลิปที่แนบ", "Attached slip")} className="slip-preview" /> : null}
+        {slipUrl ? (
+          <img src={slipUrl} alt={tx("สลิปที่แนบ", "Attached slip")} className="slip-preview" />
+        ) : null}
         <label className="btn btn-outline">
           {slip ? tx("เปลี่ยนรูปสลิป", "Change slip") : tx("เลือกรูปสลิป", "Choose slip image")}
           <input
@@ -283,7 +440,10 @@ function PayBox({
           />
         </label>
         <p className="hint">
-          {tx("โอนให้ตรงยอด ระบบอ่านยอดในสลิป แล้วแอดมินเช็กกับธนาคารอีกครั้ง", "Pay the exact amount. We read the slip and check the bank.")}
+          {tx(
+            "โอนให้ตรงยอด ระบบอ่านยอดในสลิป แล้วแอดมินเช็กกับธนาคารอีกครั้ง",
+            "Pay the exact amount. We read the slip and check the bank.",
+          )}
         </p>
       </div>
     </div>
@@ -296,28 +456,45 @@ function LinkGuide({ game, packLabel }: { game: Game; packLabel: string | null }
   const steps: [string, string][] = [
     [
       tx("เข้าเว็บทางการ + ล็อกอิน", "Open the official site and log in"),
-      tx(`เปิด ${site} แล้วล็อกอินด้วยบัญชีเกมของคุณ`, `Open ${site} and log in with your game account`),
+      tx(
+        `เปิด ${site} แล้วล็อกอินด้วยบัญชีเกมของคุณ`,
+        `Open ${site} and log in with your game account`,
+      ),
     ],
-    [tx("กดเมนู Top up", "Tap Top up"), tx("มุมขวาบน เลือกประเทศ Thailand", "Top right, choose Thailand")],
+    [
+      tx("กดเมนู Top up", "Tap Top up"),
+      tx("มุมขวาบน เลือกประเทศ Thailand", "Top right, choose Thailand"),
+    ],
     [
       tx("เลือกเซิร์ฟเวอร์ + ตัวละคร", "Pick server + character"),
       tx("ช่องทางชำระ เลือก Razer-Gold-TH เท่านั้น", "Payment method: Razer-Gold-TH only"),
     ],
     [
       tx("เลือกแพ็กให้ตรงกับที่โอน", "Pick the same pack you paid for"),
-      (packLabel ? tx(`(${packLabel}) `, `(${packLabel}) `) : "") + tx("แล้วกด Go to pay", "then tap Go to pay"),
+      (packLabel ? tx(`(${packLabel}) `, `(${packLabel}) `) : "") +
+        tx("แล้วกด Go to pay", "then tap Go to pay"),
     ],
-    [tx("ตรวจข้อมูลอีกครั้ง", "Check the details"), tx("ชื่อเซิร์ฟเวอร์ ตัวละคร แพ็ก แล้วกด Confirm", "Server, character, pack, then Confirm")],
+    [
+      tx("ตรวจข้อมูลอีกครั้ง", "Check the details"),
+      tx("ชื่อเซิร์ฟเวอร์ ตัวละคร แพ็ก แล้วกด Confirm", "Server, character, pack, then Confirm"),
+    ],
     [
       tx("กด Copy ลิงค์", "Copy the link"),
-      tx("คัดลอกลิงค์ pay.gold.razer.com/order/… ไปวางในขั้นที่ 3", "Copy the pay.gold.razer.com/order/… link into step 3"),
+      tx(
+        "คัดลอกลิงค์ pay.gold.razer.com/order/… ไปวางในขั้นที่ 3",
+        "Copy the pay.gold.razer.com/order/… link into step 3",
+      ),
     ],
   ];
   return (
     <div className="guide">
-      <a className="btn btn-primary guide-site" href={game.topupUrl} target="_blank" rel="noopener noreferrer">
-        {tx("เปิดเว็บเติมทางการ", "Open the official top-up site")} ↗
-        <small>{site}</small>
+      <a
+        className="btn btn-primary guide-site"
+        href={game.topupUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {tx("เปิดเว็บเติมทางการ", "Open the official top-up site")} ↗<small>{site}</small>
       </a>
       <div className="guide-grid">
         <ol className="guide-steps">
@@ -332,7 +509,12 @@ function LinkGuide({ game, packLabel }: { game: Game; packLabel: string | null }
           ))}
         </ol>
         {game.guideImage ? (
-          <a className="guide-image" href={game.guideImage} target="_blank" rel="noopener noreferrer">
+          <a
+            className="guide-image"
+            href={game.guideImage}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <img
               src={game.guideImage}
               alt={tx("ภาพขั้นตอนสร้างลิงค์ชำระเงิน", "Picture guide to making the payment link")}
@@ -349,7 +531,10 @@ function LinkGuide({ game, packLabel }: { game: Game; packLabel: string | null }
         </li>
         <li>
           <b>!</b>
-          {tx("ราคาในลิงค์สูงกว่ายอดโอน = ปกติ", "The link price is higher than what you paid. That's normal.")}
+          {tx(
+            "ราคาในลิงค์สูงกว่ายอดโอน = ปกติ",
+            "The link price is higher than what you paid. That's normal.",
+          )}
         </li>
         <li>
           <b>!</b>
