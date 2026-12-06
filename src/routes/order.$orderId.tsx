@@ -59,6 +59,13 @@ function OrderDetail() {
   if (view === undefined) return <p className="muted">{tx("กำลังโหลด…", "Loading…")}</p>;
   if (view === null) return <p className="card">{tx("ไม่พบออเดอร์นี้", "Order not found.")}</p>;
   const { order, qr, payeeName } = view;
+  const lastCheck = order.slipCheck?.result;
+  const slipProblem =
+    order.status === "pending" && (lastCheck === "receiver" || lastCheck === "invalid" || lastCheck === "duplicate")
+      ? lastCheck === "invalid"
+        ? ("fake" as const)
+        : lastCheck
+      : null;
   
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -71,13 +78,17 @@ function OrderDetail() {
         setMessage(tx("ได้รับสลิปแล้ว ยอดตรง รอทีมงานเติมให้", "Slip received and the amount matches. We're topping you up."));
       } else if (result.error === "amount") {
         setMessage(
-          tx(
-            `ยอดในสลิป (฿${result.amount}) ไม่ตรงกับยอดออเดอร์ ทีมงานจะตรวจให้`,
-            `The slip shows ฿${result.amount}, which doesn't match this order. We'll check it.`,
-          ),
+          result.amount != null
+            ? tx(
+                `ยอดในสลิป (฿${result.amount}) ไม่ตรงกับยอดออเดอร์ ทีมงานจะตรวจให้`,
+                `The slip shows ฿${result.amount}, which doesn't match this order. We'll check it.`,
+              )
+            : tx("ยอดในสลิปไม่ตรงกับยอดออเดอร์ ทีมงานจะตรวจให้", "The slip amount doesn't match this order. We'll check it."),
         );
       } else if (result.error === "duplicate") {
         setMessage(tx("สลิปนี้เคยใช้แล้ว", "This slip was already used."));
+      } else if (result.error === "receiver" || result.error === "fake") {
+        setMessage(slipProblemText(result.error, tx));
       } else if (result.error === "unread") {
         setMessage(tx("อ่านยอดในสลิปไม่ได้ ลองรูปที่ชัดกว่านี้", "Couldn't read the slip. Try a clearer image."));
       } else {
@@ -137,7 +148,11 @@ function OrderDetail() {
       {order.status === "pending" && order.slipAmount == null ? (
         <section className="card pay-card">
           <h2>{order.razerLink || order.accountInfo ? tx("ยังไม่ได้รับสลิป แนบใหม่อีกครั้ง", "We still need your slip") : tx("สแกนจ่ายผ่าน PromptPay", "Pay with PromptPay")}</h2>
-          {order.razerLink || order.accountInfo ? (
+          {slipProblem ? (
+            <p className="error" role="alert">
+              {slipProblemText(slipProblem, tx)}
+            </p>
+          ) : order.razerLink || order.accountInfo ? (
             <p className="hint">
               {tx(
                 "ระบบอ่านสลิปไม่ได้หรือยังไม่ได้แนบ ถ้าโอนแล้วไม่ต้องโอนซ้ำ แนบรูปสลิปเดิมที่ชัดขึ้นได้เลย",
@@ -181,6 +196,23 @@ function OrderDetail() {
         </p>
       ) : null}
     </div>
+  );
+}
+
+type Tx = (th: string, en: string) => string;
+
+/** Why the bank check (SlipOK) refused the slip, in words the customer can act on. */
+function slipProblemText(problem: "receiver" | "fake" | "duplicate", tx: Tx) {
+  if (problem === "receiver")
+    return tx(
+      "สลิปนี้โอนเข้าบัญชีอื่น ไม่ใช่บัญชีร้าน กรุณาสแกน QR ด้านล่างแล้วแนบสลิปใหม่",
+      "This slip was paid to another account, not the shop's. Scan the QR below and attach the new slip.",
+    );
+  if (problem === "duplicate")
+    return tx("สลิปนี้เคยใช้แล้ว แนบสลิปของการโอนครั้งนี้", "This slip was already used. Attach the slip for this payment.");
+  return tx(
+    "ตรวจกับธนาคารไม่พบรายการนี้ แนบรูปสลิปเต็มใบจากแอปธนาคาร (ต้องเห็น QR ที่มุมสลิป)",
+    "The bank has no record of this slip. Attach the full slip from your bank app (the QR code must show).",
   );
 }
 

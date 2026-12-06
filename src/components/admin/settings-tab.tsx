@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useLang } from "@/lib/i18n";
 import { adminGetSettings, adminSaveSettings } from "@/lib/shop/store";
+import { SlipOkCard } from "./slipok-card";
 import { SupplierRateCard } from "./supplier-rate-card";
 import type { CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
 
@@ -80,6 +81,7 @@ export function SettingsTab() {
           tx("ต้องเป็นบัญชีของร้านนี้ ไม่ใช่ของเว็บเดิม", "Must be this shop's own account"),
         )}
         {field("promptPayName", tx("ชื่อบัญชี (แสดงใต้ QR)", "Account name (shown under the QR)"))}
+        <SlipOkCard />
       </fieldset>
       <fieldset className="card">
         <legend>{tx("ต้นทุน (เห็นเฉพาะแอดมิน)", "Costs (admins only)")}</legend>

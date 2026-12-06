@@ -545,3 +545,14 @@ a.cover-card:hover .cover-img { transform: scale(1.05); }
 .confirm-check { display: flex; gap: .6rem; align-items: flex-start; margin-top: 1rem; padding: .8rem; border-radius: .8rem;
   border: 1px solid var(--color-line); background: var(--color-surface-2); font-weight: 600; font-size: .9rem; cursor: pointer; }
 .confirm-check input { width: 1.2rem; height: 1.2rem; flex: none; margin-top: .1rem; accent-color: var(--color-red); }
+
+/* SlipOK result under the slip amount in /admin → ออเดอร์ */
+.slip-check { display: grid; gap: 2px; margin-top: 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--color-line); font-size: .8rem; max-width: 260px; }
+.slip-check small { color: var(--color-muted); overflow-wrap: anywhere; }
+.slip-check-ok { border-color: color-mix(in srgb, var(--color-ok) 40%, transparent); background: color-mix(in srgb, var(--color-ok) 8%, transparent); }
+.slip-check-ok b { color: var(--color-ok); }
+.slip-check-bad { border-color: color-mix(in srgb, var(--color-bad) 40%, transparent); background: color-mix(in srgb, var(--color-bad) 7%, transparent); }
+.slip-check-bad b { color: var(--color-bad); }
+.slip-check-warn { border-color: color-mix(in srgb, var(--color-warn) 40%, transparent); background: color-mix(in srgb, var(--color-warn) 8%, transparent); }
+.slip-check-warn b { color: var(--color-warn); }
+.slipok-card { margin-top: 12px; }

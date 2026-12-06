@@ -227,3 +227,12 @@ export const adminAckRateChanges = createServerFn({ method: "POST" })
     await acknowledgeRateChanges(email, data.applyId);
     return { ok: true as const };
   });
+
+/** SlipOK slip check: set up in Vercel? quota left? Keys never leave the server. */
+export const adminSlipOkStatus = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await admin(context.userId);
+    const { slipOkStatus } = await import("./slipok.server");
+    return slipOkStatus();
+  });

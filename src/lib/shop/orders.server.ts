@@ -5,6 +5,7 @@ import { checkFieldValues } from "./game-fields";
 import { formatOrderNumber, periodOf, type Channel } from "./order-number";
 import { promptPayPayload } from "./promptpay";
 import { findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } from "./store.server";
+import type { SlipCheck } from "./slipok";
 import type { Order, OrderStatus, OrderView } from "./types";
 
 type Row = {
@@ -21,6 +22,7 @@ type Row = {
   price: number;
   status: OrderStatus;
   slip_amount: string | null;
+  slip_check: SlipCheck | null;
   admin_note: string | null;
   bank_checked_by: string | null;
   channel: Channel;
@@ -63,6 +65,7 @@ function toOrder(row: Row): Order {
     profit: unitCost == null ? null : Math.round((price - unitCost * quantity) * 100) / 100,
     status: row.status,
     slipAmount: num(row.slip_amount),
+    slipCheck: row.slip_check && typeof row.slip_check === "object" ? row.slip_check : null,
     adminNote: row.admin_note,
     bankCheckedBy: row.bank_checked_by,
     customerName: row.customer_name ?? row.account_name ?? null,
@@ -245,12 +248,32 @@ export async function attachSlip(userId: string, id: string, imageHash: string, 
     if (!row) return { ok: false as const, error: "missing" as const };
     if (row.status !== "pending") return { ok: false as const, error: "closed" as const };
     const used = await sql<{ id: string }>`select id from orders where slip_hash = ${imageHash}`;
-    if (used.length && used[0]?.id !== id) return { ok: false as const, error: "duplicate" as const };
+    if (used.length && used[0]?.id !== id) {
+      // Same image as another order: remember why, so the order page can say so.
+      const { unavailableCheck } = await import("./slipok");
+      const check = { ...unavailableCheck("same slip image as another order"), result: "duplicate" as const };
+      await sql`update orders set slip_check = ${JSON.stringify(check)}::jsonb, updated_at = now() where id = ${id}`;
+      return { ok: false as const, error: "duplicate" as const };
+    }
 
+    const price = Number(row.price);
+    const payment = await getPaymentSettings();
+    const { verifySlipWithSlipOk } = await import("./slipok.server");
+    let check = await verifySlipWithSlipOk(bytes, price, payment.promptPayId);
+    if (check?.transRef) {
+      const sameTransfer = await sql<{ id: string }>`
+        select id from orders where slip_trans_ref = ${check.transRef} and id <> ${id}
+      `;
+      if (sameTransfer.length) check = { ...check, result: "duplicate" };
+    }
+    if (check && check.result !== "unavailable") return await saveSlipOkResult(sql, id, imageHash, check);
+
+    // SlipOK not set up or not reachable: read the amount ourselves, admin checks the bank.
     const { readSlipImage } = await import("@/lib/slip-ocr.server");
     const amount = await readSlipImage(bytes);
+    if (check) await sql`update orders set slip_check = ${JSON.stringify(check)}::jsonb where id = ${id}`;
     if (amount == null) return { ok: false as const, error: "unread" as const };
-    const matches = Math.abs(amount - Number(row.price)) < 0.005;
+    const matches = Math.abs(amount - price) < 0.005;
     // A readable, matching amount is NOT proof of payment: slips can be edited.
     // The order moves to slip_ok and an admin confirms the money arrived in the bank.
     await sql`
@@ -266,6 +289,40 @@ export async function attachSlip(userId: string, id: string, imageHash: string, 
     console.error("[orders] attach slip failed", error);
     return { ok: false as const, error: "failed" as const };
   }
+}
+
+/** Save what SlipOK said about the slip and tell the customer. */
+async function saveSlipOkResult(sql: Sql, id: string, imageHash: string, check: SlipCheck) {
+  const json = JSON.stringify(check);
+  if (check.result === "verified") {
+    try {
+      // Bank-confirmed slip. The admin still checks the bank before "done".
+      await sql`
+        update orders
+        set slip_hash = ${imageHash}, slip_amount = ${check.amount}, slip_check = ${json}::jsonb,
+            slip_trans_ref = ${check.transRef}, status = 'slip_ok', updated_at = now()
+        where id = ${id}
+      `;
+      return { ok: true as const, amount: check.amount ?? 0 };
+    } catch (error) {
+      // Unique slip_trans_ref: the same transfer was saved on another order a moment ago.
+      console.error("[orders] slip save failed", error);
+      await sql`update orders set slip_check = ${JSON.stringify({ ...check, result: "duplicate" })}::jsonb where id = ${id}`;
+      return { ok: false as const, error: "duplicate" as const };
+    }
+  }
+  if (check.result === "amount") {
+    await sql`
+      update orders set slip_hash = ${imageHash}, slip_amount = ${check.amount}, slip_check = ${json}::jsonb,
+        updated_at = now()
+      where id = ${id}
+    `;
+    return { ok: false as const, error: "amount" as const, amount: check.amount };
+  }
+  await sql`update orders set slip_check = ${json}::jsonb, updated_at = now() where id = ${id}`;
+  if (check.result === "duplicate") return { ok: false as const, error: "duplicate" as const };
+  if (check.result === "receiver") return { ok: false as const, error: "receiver" as const };
+  return { ok: false as const, error: "fake" as const };
 }
 
 export type OrderFilter = { status: OrderStatus | "all"; channel: Channel | "all" };

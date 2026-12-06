@@ -1,3 +1,5 @@
+import type { SlipCheck } from "./slipok";
+
 export type OrderStatus = "pending" | "slip_ok" | "done" | "rejected";
 
 export const ORDER_STATUSES: OrderStatus[] = ["pending", "slip_ok", "done", "rejected"];
@@ -28,6 +30,8 @@ export type Order = {
   profit: number | null;
   status: OrderStatus;
   slipAmount: number | null;
+  /** Latest SlipOK check of the customer's slip; null when SlipOK wasn't used. */
+  slipCheck: SlipCheck | null;
   adminNote: string | null;
   bankCheckedBy: string | null;
   customerName: string | null;
