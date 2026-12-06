@@ -301,7 +301,6 @@ h1, h2, h3 { font-family: var(--font-display); }
 .pack-compare { font-size: .78rem; color: var(--color-muted); margin: .25rem 0 .9rem !important; min-height: 1.2em; flex: 1; }
 .pack-tag { display: inline-block; padding: .1rem .55rem; border-radius: 999px; background: var(--color-red); color: #fff; font-size: .72rem; font-weight: 700; }
 .pack-card > .pack-tag { position: absolute; top: .75rem; right: .75rem; }
-.pack-tag-inline { margin-left: .35rem; vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) { .pack-card { transition: none; } .pack-card:hover { transform: none; } }
 @media (width < 560px) {
   .pack-grid { grid-template-columns: 1fr 1fr; gap: .6rem; }
@@ -311,15 +310,6 @@ h1, h2, h3 { font-family: var(--font-display); }
   .pack-compare { font-size: .7rem; }
 }
 
-.price-table-wrap { position: relative; overflow-x: auto; background: #fff; border: 1px solid var(--color-line); border-radius: 1rem; }
-.price-table { width: 100%; border-collapse: collapse; }
-.price-table th, .price-table td { padding: .75rem 1rem; border-bottom: 1px solid var(--color-line); text-align: left; white-space: nowrap; }
-.price-table thead th { font-size: .8rem; color: var(--color-muted); font-weight: 600; background: var(--color-surface-2); }
-.price-table tbody th { font-weight: 700; color: var(--color-navy); }
-.price-table tr:last-child > * { border-bottom: 0; }
-.price-table .num { text-align: right; }
-.price-cell { color: var(--color-red); font-weight: 800; }
-.save-cell { color: var(--color-ok); font-weight: 700; }
 
 .how-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.5rem; align-items: start; }
 @media (width < 860px) { .how-grid { grid-template-columns: 1fr; } }
@@ -373,9 +363,6 @@ html, body { background: var(--color-bg); }
 .pack-card:hover { border-top-color: var(--color-red); }
 
 /* Price table: navy header */
-.price-table-wrap { border-color: var(--color-navy); }
-.price-table thead th { background: var(--color-navy); color: #fff; }
-.price-table tbody tr:nth-child(even) > * { background: #f5f7fc; }
 
 /* How-to: red step numbers, navy track card */
 .how-num { background: var(--color-red); }

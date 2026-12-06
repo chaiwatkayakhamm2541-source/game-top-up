@@ -73,7 +73,6 @@ function HomePage() {
       <div className="page-inner">
         <GameList games={games} />
         {main ? <PackSection game={main} /> : null}
-        {main && packs.some((p) => p.fullPrice) ? <PriceTable game={main} /> : null}
         <HowTo />
       </div>
     </ShopShell>
@@ -195,53 +194,6 @@ function PackCard({ game, pack }: { game: Game; pack: Package }) {
         {tx("เลือกแพ็กนี้", "Choose")}
       </Link>
     </div>
-  );
-}
-
-function PriceTable({ game }: { game: Game }) {
-  const { tx } = useLang();
-  return (
-    <section aria-labelledby="prices-title" className="section">
-      <div className="section-head">
-        <h2 id="prices-title">{tx("ราคาทั้งหมด", "All prices")}</h2>
-        <p className="muted">{tx("เทียบราคากับเว็บทางการ", "Compared with the official store")}</p>
-      </div>
-      <div className="price-table-wrap">
-        <table className="price-table">
-          <thead>
-            <tr>
-              <th scope="col">{tx("แพ็ก", "Pack")}</th>
-              <th scope="col" className="num">{tx("เว็บทางการ", "Official")}</th>
-              <th scope="col" className="num">{tx("ราคาร้าน", "Our price")}</th>
-              <th scope="col" className="num">{tx("ถูกกว่า", "Save")}</th>
-              <th scope="col">
-                <span className="sr-only">{tx("เลือก", "Choose")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {game.packages.map((pack) => {
-              const save = saving(pack);
-              return (
-                <tr key={pack.id}>
-                  <th scope="row">
-                    {pack.label} {pack.tag ? <span className="pack-tag pack-tag-inline">{pack.tag}</span> : null}
-                  </th>
-                  <td className="num">{pack.fullPrice ? <s className="muted">{pack.fullPrice.toLocaleString("en-US")}</s> : "—"}</td>
-                  <td className="num price-cell">{pack.price.toLocaleString("en-US")} ฿</td>
-                  <td className="num save-cell">{save ? `−${fmt(save.pct)}%` : "—"}</td>
-                  <td className="num">
-                    <Link to="/game/$gameId" params={{ gameId: game.id }} search={{ pack: pack.id }} className="btn btn-primary btn-sm">
-                      {tx("เลือก", "Choose")}
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }
 
