@@ -337,3 +337,69 @@ h1, h2, h3 { font-family: var(--font-display); }
 .help-card { display: flex; flex-direction: column; gap: .2rem; padding: 1rem 1.25rem; border-radius: 1rem; background: var(--color-navy); color: #fff; text-decoration: none; }
 .help-card span { color: #c9d1ee; font-size: .9rem; }
 .footer { margin-top: 2rem; background: #fff; }
+
+/* ── More navy + red (owner asked 2026-12-06: page was "mostly white") ── */
+:root { --color-bg: #e9edf6; }
+html, body { background: var(--color-bg); }
+
+/* Header: navy bar, white text, red underline */
+.topbar { background: var(--color-navy-2); border-bottom: 3px solid var(--color-red); box-shadow: 0 2px 12px -4px #0a143888; }
+.brand-name { color: #fff; }
+.brand-sub { color: #aab4d8; }
+.topnav a { color: #dfe4f7; }
+.topnav a:hover { background: #ffffff14; color: #fff; }
+.topnav a[data-status="active"] { color: #fff; background: var(--color-red); }
+.topbar .btn-outline { background: transparent; border-color: #ffffffb3; color: #fff; }
+.topbar .btn-outline:hover { background: #ffffff1a; }
+.topbar .lang-btn { background: transparent; border-color: #ffffff55; color: #dfe4f7; }
+
+/* Section titles: red accent bar */
+.section-head h2 { display: flex; align-items: center; gap: .6rem; }
+.section-head h2::before { content: ""; width: 6px; height: 1.2em; border-radius: 3px; background: var(--color-red); }
+
+/* Game cards: navy card */
+.game-card:not(.is-soon) { background: linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-2) 100%); border-color: var(--color-navy); color: #fff; }
+.game-card:not(.is-soon) .muted, .game-card:not(.is-soon) .game-from { color: #aab4d8; }
+.game-card:not(.is-soon):hover { border-color: var(--color-red); box-shadow: 0 10px 24px -12px #dc263899; }
+
+/* Tier chips: navy when selected */
+.tier-chip { border-color: #c9d1e6; }
+.tier-chip:hover { border-color: var(--color-navy); }
+.tier-chip.is-selected { background: var(--color-navy); border-color: var(--color-navy); box-shadow: none; color: #fff; }
+.tier-chip.is-selected span { color: #c9d1ee; }
+
+/* Pack cards: navy top edge, navy hover */
+.pack-card { border-top: 4px solid var(--color-navy); }
+.pack-card:hover { border-top-color: var(--color-red); }
+
+/* Price table: navy header */
+.price-table-wrap { border-color: var(--color-navy); }
+.price-table thead th { background: var(--color-navy); color: #fff; }
+.price-table tbody tr:nth-child(even) > * { background: #f5f7fc; }
+
+/* How-to: red step numbers, navy track card */
+.how-num { background: var(--color-red); }
+.how-steps li { border-left: 4px solid var(--color-navy); }
+.track-card { background: linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-2) 100%); border-color: var(--color-navy); color: #fff; }
+.track-card h3 { color: #fff; }
+.track-card .muted, .track-card .small-link { color: #c9d1ee; }
+.track-row input { border-color: transparent; }
+.help-card { background: var(--color-red); }
+.help-card span { color: #ffe1e4; }
+
+/* Footer: navy */
+.footer { background: var(--color-navy-2); color: #aab4d8; border-top: 3px solid var(--color-red); }
+.footer a { color: #dfe4f7; }
+.track-row input { background: #fff; color: var(--color-text); }
+
+/* Packs section sits on a full-width navy band */
+#packs { position: relative; padding: 2rem 0 2.5rem; color: #fff;
+  background: var(--color-navy); box-shadow: 0 0 0 100vmax var(--color-navy); clip-path: inset(0 -100vmax); }
+#packs .section-head h2 { color: #fff; }
+#packs .section-head .muted { color: #aab4d8; }
+#packs .tier-chip:not(.is-selected) { background: #ffffff12; border-color: #ffffff33; color: #fff; }
+#packs .tier-chip:not(.is-selected) span { color: #aab4d8; }
+#packs .tier-chip.is-selected { background: var(--color-red); border-color: var(--color-red); }
+#packs .tier-chip.is-selected span { color: #ffe1e4; }
+#packs .pack-card { border: 0; border-top: 4px solid var(--color-red); color: var(--color-text); }
+#packs .pack-card:hover { box-shadow: 0 14px 28px -12px #000a; }
