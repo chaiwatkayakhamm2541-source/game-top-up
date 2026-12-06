@@ -3,7 +3,9 @@ import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties 
 import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
-import { getOrder, submitSlip } from "@/lib/shop/orders";
+import { AutoPay } from "@/components/auto-pay";
+import { getOrder, setOrderLink, submitSlip } from "@/lib/shop/orders";
+import { razerLinkOf } from "@/lib/shop/razer-link";
 import { slipPayload } from "@/lib/shop/slip-upload";
 import { useShop } from "@/lib/shop/use-shop";
 import { STATUS_TEXT, TOPUP_MINUTES, type Order, type OrderView } from "@/lib/shop/types";
@@ -105,6 +107,9 @@ function OrderDetail() {
 
   return (
     <div className="order-layout">
+      {order.autoPay && !order.razerLink && !order.accountInfo && order.status === "slip_ok" ? (
+        <SendLinkCard orderId={order.id} onSaved={load} />
+      ) : null}
       {(order.razerLink || order.accountInfo) && (order.status !== "pending" || order.slipAmount != null) ? <TopupStatus view={view} /> : null}
       <section className="card">
         <h1 className="order-title">
@@ -145,7 +150,12 @@ function OrderDetail() {
         {order.adminNote ? <p className="hint">{order.adminNote}</p> : null}
       </section>
 
-      {order.status === "pending" && order.slipAmount == null ? (
+      {order.autoPay && order.status === "pending" && order.slipAmount == null ? (
+        <section className="card pay-card">
+          <h2>{tx("โอนเงินแล้วรอระบบตรวจ", "Pay, then we check it")}</h2>
+          <AutoPay orderId={order.id} onPaid={load} />
+        </section>
+      ) : order.status === "pending" && order.slipAmount == null ? (
         <section className="card pay-card">
           <h2>{order.razerLink || order.accountInfo ? tx("ยังไม่ได้รับสลิป แนบใหม่อีกครั้ง", "We still need your slip") : tx("สแกนจ่ายผ่าน PromptPay", "Pay with PromptPay")}</h2>
           {slipProblem ? (
@@ -300,6 +310,33 @@ function TopupStatus({ view }: { view: OrderView }) {
           {tx("ทักแอดมิน", "Message us")}
         </a>
       ) : null}
+    </section>
+  );
+}
+
+/** Paid automatically but the Razer link wasn't sent yet (customer left the game page). */
+function SendLinkCard({ orderId, onSaved }: { orderId: string; onSaved: () => void }) {
+  const { tx } = useLang();
+  const [link, setLink] = useState("");
+  const [error, setError] = useState("");
+  const ok = razerLinkOf(link) !== "";
+  async function save() {
+    setError("");
+    const r = await setOrderLink({ data: { id: orderId, link } }).catch(() => null);
+    if (r?.ok) onSaved();
+    else setError(tx("ส่งลิงค์ไม่สำเร็จ ลองอีกครั้ง", "Couldn't send the link. Try again."));
+  }
+  return (
+    <section className="card">
+      <h2>{tx("ได้รับเงินแล้ว ส่งลิงค์ Razer Gold เพื่อให้เติม", "Paid. Send your Razer Gold link")}</h2>
+      <label className="field">
+        {tx("ลิงค์ Razer Gold", "Razer Gold link")}
+        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://pay.gold.razer.com/…" inputMode="url" />
+      </label>
+      <button type="button" className="btn btn-primary" disabled={!ok} onClick={() => void save()}>
+        {tx("ส่งลิงค์", "Send link")}
+      </button>
+      {error ? <p className="error">{error}</p> : null}
     </section>
   );
 }

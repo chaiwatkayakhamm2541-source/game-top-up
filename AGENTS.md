@@ -53,6 +53,7 @@ and other agents (Codex, Cursor) follow the same rules.
 | Supplier rate sync (SuperSix → `usdRate`) | `src/lib/shop/supplier-rate.ts` (pure), `supplier-rate.server.ts`, `/api/cron/supplier-rate`, `.github/workflows/supplier-rate.yml`, card in ตั้งค่าร้าน |
 | PromptPay QR payload | `src/lib/shop/promptpay.ts` |
 | Slip amount reader (OCR, fallback) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
+| Automatic payment, no slip (PlernPay) | `src/lib/shop/plernpay.ts` (pure), `plernpay.server.ts`, `startAutoOrder` / `refreshPayment` / `renewPayment` in `orders.server.ts`, `src/components/auto-pay.tsx`, `src/lib/shop/use-auto-order.ts`; columns `orders.pay_*` |
 | SlipOK bank slip check | `src/lib/shop/slipok.ts` (pure), `slipok.server.ts`, `orders.slip_check`, card in ตั้งค่าร้าน (`slipok-card.tsx`) |
 | Sign in / register / forgot password | `src/routes/login.tsx`, `reset-password.tsx`, `src/components/auth-panel.tsx`; reset emails via Gmail SMTP (`SMTP_USER` + `SMTP_PASS`, Vercel only) in `src/lib/auth/mailer.server.ts`. Sessions last 60 days, refreshed daily (`session` in `src/lib/auth/server.ts`) |
 
@@ -74,6 +75,17 @@ shown as a banner in /admin until acknowledged.
 The owner's Google Sheet "บันทึกการขาย (โครงสร้างตรงกับเว็บ)" has the same
 columns as the CSV export (`EXPORT_HEADERS` in `orders.server.ts`); keep them in
 sync when adding columns.
+
+Automatic payment (owner's choice, 2026-12-07): with `PLERNPAY_CLIENT_ID` +
+`PLERNPAY_CLIENT_SECRET` set (Vercel only), the order is created when the
+customer reaches the pay step, with a PlernPay QR for price + random satang
+(`pay_amount`) that expires in 15 minutes. The page shows a countdown and polls;
+`getOrderView` asks PlernPay at most every 10 s per order (rate limit 30/min).
+Confirmed → `slip_ok` (`paid_at`, `slip_check.provider = "plernpay"`) and the
+flow moves on by itself (link games: step 3 send link via `setOrderLink`; UID
+games: order page). Expired → "ขอ QR ใหม่" (same order) or "แนบสลิปแทน" (SlipOK,
+expected amount = `pay_amount`). Without the keys, or if PlernPay refuses, the
+old slip flow is used. Admins still tick the bank checkbox before `done`.
 
 Slip check: with `SLIPOK_BRANCH_ID` + `SLIPOK_API_KEY` set (Vercel env vars
 only), every slip goes to SlipOK with `amount` = order price and `log: true`.

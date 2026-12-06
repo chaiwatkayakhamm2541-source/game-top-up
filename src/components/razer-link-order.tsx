@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
-import { createOrder, getPayQr, submitSlip } from "@/lib/shop/orders";
+import { AutoPayStep } from "@/components/auto-pay";
+import { createOrder, getPayQr, setOrderLink, submitSlip } from "@/lib/shop/orders";
+import { useAutoOrder } from "@/lib/shop/use-auto-order";
 import { razerLinkOf } from "@/lib/shop/razer-link";
 import { slipPayload } from "@/lib/shop/slip-upload";
 import { TOPUP_MINUTES, type Game, type Package } from "@/lib/shop/types";
@@ -33,6 +35,7 @@ export function RazerLinkOrder({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const linkOk = razerLinkOf(link) !== "";
+  const auto = useAutoOrder(game.id, selected?.id ?? null, [], Boolean(user));
 
   useEffect(() => {
     if (!slip) return setSlipUrl("");
@@ -43,8 +46,16 @@ export function RazerLinkOrder({
 
   // One step per screen. A step opens only when the ones before it are done.
   const [step, setStep] = useState(1);
-  const maxStep = !selected ? 1 : !slip || !user ? 2 : 4;
-  const doneSteps = [Boolean(selected), Boolean(slip), linkOk, false];
+  const payDone = auto.on ? auto.paid : Boolean(slip);
+  const maxStep = !selected ? 1 : !payDone || !user ? 2 : 4;
+  const doneSteps = [Boolean(selected), payDone, linkOk, false];
+  // Money seen in the bank: go on to sending the link by itself.
+  useEffect(() => {
+    if (auto.paid && step === 2) {
+      setStep(3);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [auto.paid, step]);
   function go(n: number) {
     setError("");
     setStep(Math.max(1, Math.min(n, maxStep)));
@@ -73,8 +84,12 @@ export function RazerLinkOrder({
     event.preventDefault();
     setError("");
     if (!selected) return setError(tx("เลือกแพ็กก่อน", "Pick a pack first"));
-    if (!slip)
-      return setError(tx("แนบสลิปโอนเงินในขั้นที่ 2", "Attach your transfer slip in step 2"));
+    if (!payDone)
+      return setError(
+        auto.on
+          ? tx("รอระบบเช็กเงินเข้าในขั้นที่ 2 ก่อน", "Wait for the payment check in step 2")
+          : tx("แนบสลิปโอนเงินในขั้นที่ 2", "Attach your transfer slip in step 2"),
+      );
     if (!linkOk)
       return setError(
         tx(
@@ -83,6 +98,14 @@ export function RazerLinkOrder({
         ),
       );
     setBusy(true);
+    if (auto.on && auto.orderId) {
+      const saved = await setOrderLink({ data: { id: auto.orderId, link } }).catch(() => null);
+      setBusy(false);
+      if (!saved?.ok) return setError(tx("ส่งลิงค์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the link. Try again."));
+      await navigate({ to: "/order/$orderId", params: { orderId: auto.orderId } });
+      return;
+    }
+    if (!slip) return setBusy(false);
     try {
       const payload = await slipPayload(slip).catch(() => null);
       if (!payload) {
@@ -193,6 +216,8 @@ export function RazerLinkOrder({
                 "Pick a pack in step 1 to get the QR.",
               )}
             </p>
+          ) : auto.on || auto.loading ? (
+            <AutoPayStep auto={auto} />
           ) : (
             <PayBox
               gameId={game.id}
@@ -204,9 +229,13 @@ export function RazerLinkOrder({
           )}
           <StepNav
             back={() => go(1)}
-            next={slip && user ? () => go(3) : undefined}
+            next={payDone && user ? () => go(3) : undefined}
             nextLabel={tx("ถัดไป: ส่งลิงค์", "Next: send link")}
-            waiting={tx("แนบสลิปก่อนถึงไปต่อได้", "Attach the slip to continue")}
+            waiting={
+              auto.on
+                ? tx("รอระบบเช็กเงินเข้า แล้วจะไปต่อให้เอง", "We'll move on once the money arrives")
+                : tx("แนบสลิปก่อนถึงไปต่อได้", "Attach the slip to continue")
+            }
           />
         </section>
       ) : null}
@@ -264,8 +293,16 @@ export function RazerLinkOrder({
                 <dd className="total">{selected ? <Baht value={selected.price} /> : "—"}</dd>
               </div>
               <div>
-                <dt>{tx("สลิป", "Slip")}</dt>
-                <dd>{slip ? "✓ " + tx("แนบแล้ว", "attached") : tx("ยังไม่แนบ", "missing")}</dd>
+                <dt>{auto.on ? tx("การชำระ", "Payment") : tx("สลิป", "Slip")}</dt>
+                <dd>
+                  {auto.on
+                    ? auto.paid
+                      ? "✓ " + tx("เงินเข้าแล้ว", "received")
+                      : tx("ยังไม่เข้า", "not yet")
+                    : slip
+                      ? "✓ " + tx("แนบแล้ว", "attached")
+                      : tx("ยังไม่แนบ", "missing")}
+                </dd>
               </div>
             </dl>
             {user ? (
@@ -544,3 +581,4 @@ function LinkGuide({ game, packLabel }: { game: Game; packLabel: string | null }
     </div>
   );
 }
+

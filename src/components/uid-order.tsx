@@ -1,6 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { AutoPayStep } from "@/components/auto-pay";
 import { PayBox, StepHead, StepNav } from "@/components/razer-link-order";
+import { useAutoOrder } from "@/lib/shop/use-auto-order";
 import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
@@ -35,6 +37,11 @@ export function UidOrder({
   const [busy, setBusy] = useState(false);
   const valuesOk = checkFieldValues(fields, values) !== null;
   const accountOk = valuesOk && confirmed;
+  const auto = useAutoOrder(game.id, selected?.id ?? null, values, Boolean(user) && accountOk);
+  // Money seen in the bank: the order is complete, show it.
+  useEffect(() => {
+    if (auto.paid && auto.orderId) void navigate({ to: "/order/$orderId", params: { orderId: auto.orderId } });
+  }, [auto.paid, auto.orderId, navigate]);
 
   useEffect(() => {
     if (!slip) return setSlipUrl("");
@@ -204,6 +211,8 @@ export function UidOrder({
                 </Link>
               )}
             </div>
+          ) : selected && (auto.on || auto.loading) ? (
+            <AutoPayStep auto={auto} />
           ) : selected ? (
             <PayBox gameId={game.id} pack={selected} slip={slip} slipUrl={slipUrl} onSlip={setSlip} />
           ) : null}
@@ -224,14 +233,19 @@ export function UidOrder({
                 <dd className="total">{selected ? <Baht value={selected.price} /> : "—"}</dd>
               </div>
             </dl>
-            {user ? (
+            {user && !auto.on ? (
               <button className="btn btn-primary btn-lg" type="submit" disabled={busy || !slip}>
                 {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งออเดอร์ให้แอดมินเติม", "Send order")}
               </button>
             ) : null}
           </div>
           <p className="hint">
-            {tx(
+            {auto.on
+              ? tx(
+                  `เงินเข้าแล้วระบบจะส่งออเดอร์ให้เอง แอดมินเติมให้ภายใน ${TOPUP_MINUTES} นาที`,
+                  `Once the money arrives the order is sent by itself. We top up within ${TOPUP_MINUTES} minutes.`,
+                )
+              : tx(
               `แนบสลิปแล้วกดส่ง แอดมินจะตรวจยอดและเติมให้ภายใน ${TOPUP_MINUTES} นาที`,
               `Attach the slip and send. We check the payment and top up within ${TOPUP_MINUTES} minutes.`,
             )}

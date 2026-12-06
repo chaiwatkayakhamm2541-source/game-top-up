@@ -33,6 +33,50 @@ export const createOrder = createServerFn({ method: "POST" })
     return create(context.userId, data);
   });
 
+/** Is automatic payment (PlernPay) on? Public: no secrets, just yes/no. */
+export const getPayMode = createServerFn({ method: "GET" }).handler(async () => {
+  const { plernPayConfigured } = await import("./plernpay.server");
+  return { auto: plernPayConfigured() };
+});
+
+const orderInput = (data: unknown) => {
+  const row = (data ?? {}) as Record<string, unknown>;
+  return {
+    gameId: str(row.gameId, 64),
+    packageId: str(row.packageId, 64),
+    fields: Array.isArray(row.fields) ? row.fields.slice(0, 5).map((v) => str(v, 64)) : [],
+    razerLink: razerLinkOf(row.razerLink),
+  };
+};
+
+/** Make the order and its PlernPay QR before the customer pays. */
+export const startAutoOrder = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(orderInput)
+  .handler(async ({ data, context }) => {
+    const { startAutoOrder: start } = await import("./orders.server");
+    return start(context.userId, data);
+  });
+
+export const setOrderLink = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const row = (data ?? {}) as Record<string, unknown>;
+    return { id: str(row.id, 32), link: razerLinkOf(row.link) };
+  })
+  .handler(async ({ data, context }) => {
+    const { setOrderLink: save } = await import("./orders.server");
+    return save(context.userId, data.id, data.link);
+  });
+
+export const renewPayment = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))
+  .handler(async ({ data, context }) => {
+    const { renewPayment: renew } = await import("./orders.server");
+    return renew(context.userId, data.id);
+  });
+
 export const getOrder = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))

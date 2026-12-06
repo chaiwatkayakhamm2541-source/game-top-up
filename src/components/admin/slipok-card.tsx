@@ -7,11 +7,15 @@ import type { SlipOkStatus } from "@/lib/shop/slipok.server";
 export function SlipOkCard() {
   const { tx } = useLang();
   const [status, setStatus] = useState<SlipOkStatus | null | undefined>(undefined);
+  const [plernPay, setPlernPay] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     setBusy(true);
     adminSlipOkStatus()
-      .then(setStatus)
+      .then((r) => {
+        setStatus(r.slipOk);
+        setPlernPay(r.plernPay);
+      })
       .catch(() => setStatus(null))
       .finally(() => setBusy(false));
   }, []);
@@ -46,20 +50,49 @@ export function SlipOkCard() {
     };
 
   return (
-    <div className={`slip-check slip-check-${line.tone} slipok-card`} style={{ maxWidth: "none" }}>
-      <b>{tx("ตรวจสลิปอัตโนมัติ (SlipOK)", "Automatic slip check (SlipOK)")}</b>
-      <small>{line.text}</small>
-      <small>
-        {tx(
-          "SlipOK เช็กกับธนาคารว่า ยอดตรง โอนเข้าบัญชีร้าน และสลิปไม่เคยใช้ ตั้งบัญชีหลักร้านในหน้า SlipOK ให้ตรงกับ PromptPay ด้านบนด้วย",
-          "SlipOK checks the amount, the receiver and reuse with the bank. Set the shop's main account in SlipOK to match the PromptPay above.",
-        )}
-      </small>
-      <div>
-        <button type="button" className="btn btn-outline btn-sm" onClick={load} disabled={busy}>
-          {tx("เช็กอีกครั้ง", "Check again")}
-        </button>
+    <>
+      <div
+        className={`slip-check slip-check-${plernPay ? "ok" : "warn"} slipok-card`}
+        style={{ maxWidth: "none" }}
+      >
+        <b>
+          {tx(
+            "ตรวจเงินเข้าอัตโนมัติ ไม่ต้องแนบสลิป (PlernPay)",
+            "Automatic payment check, no slip (PlernPay)",
+          )}
+        </b>
+        <small>
+          {plernPay === null
+            ? tx("กำลังเช็ก…", "Checking…")
+            : plernPay
+              ? tx(
+                  "เปิดอยู่: ลูกค้าสแกน QR ยอดเศษสตางค์ แล้วระบบรอเงินเข้า 15 นาที ไม่ต้องแนบสลิป",
+                  "On: customers pay a QR with extra satang and the site waits up to 15 minutes. No slip.",
+                )
+              : tx(
+                  "ยังไม่ได้เปิด: ใส่ PLERNPAY_CLIENT_ID และ PLERNPAY_CLIENT_SECRET ใน Vercel แล้ว Redeploy (ระหว่างนี้ลูกค้าแนบสลิปแบบเดิม)",
+                  "Off: add PLERNPAY_CLIENT_ID and PLERNPAY_CLIENT_SECRET in Vercel, then Redeploy.",
+                )}
+        </small>
       </div>
-    </div>
+      <div
+        className={`slip-check slip-check-${line.tone} slipok-card`}
+        style={{ maxWidth: "none" }}
+      >
+        <b>{tx("ตรวจสลิปอัตโนมัติ (SlipOK)", "Automatic slip check (SlipOK)")}</b>
+        <small>{line.text}</small>
+        <small>
+          {tx(
+            "SlipOK เช็กกับธนาคารว่า ยอดตรง โอนเข้าบัญชีร้าน และสลิปไม่เคยใช้ ตั้งบัญชีหลักร้านในหน้า SlipOK ให้ตรงกับ PromptPay ด้านบนด้วย",
+            "SlipOK checks the amount, the receiver and reuse with the bank. Set the shop's main account in SlipOK to match the PromptPay above.",
+          )}
+        </small>
+        <div>
+          <button type="button" className="btn btn-outline btn-sm" onClick={load} disabled={busy}>
+            {tx("เช็กอีกครั้ง", "Check again")}
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
