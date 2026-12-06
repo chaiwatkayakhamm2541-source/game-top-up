@@ -404,3 +404,11 @@ html, body { background: var(--color-bg); }
 #packs .pack-card { border: 0; border-top: 4px solid var(--color-red); color: var(--color-text); }
 #packs .pack-card:hover { box-shadow: 0 14px 28px -12px #000a; }
 .error-detail { display: block; opacity: .75; font-size: .8em; word-break: break-word; }
+
+/* Supplier rate sync (admin) */
+.rate-alert { border-color: var(--color-red); margin-bottom: 1rem; }
+.rate-sync { display: grid; gap: .4rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--color-line); }
+.rate-toggle { display: flex; gap: .5rem; align-items: center; font-weight: 600; }
+.rate-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .4rem; }
+.rate-error { color: var(--color-bad); }
+.rate-history { margin: .4rem 0 0; padding-left: 1.2rem; font-size: .9rem; }

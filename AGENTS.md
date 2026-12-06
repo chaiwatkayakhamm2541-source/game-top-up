@@ -48,6 +48,7 @@ and other agents (Codex, Cursor) follow the same rules.
 | Logo / favicon, hero mascot | `public/logo.webp`, `public/mascot.webp` (navy/red/white theme) |
 | Package card tags ("ขายดี") | DB `packages.tag`, edited in /admin → เกมและราคา |
 | Home page pack tiers, savings | `src/lib/shop/pack-display.ts` |
+| Supplier rate sync (SuperSix → `usdRate`) | `src/lib/shop/supplier-rate.ts` (pure), `supplier-rate.server.ts`, `/api/cron/supplier-rate`, `.github/workflows/supplier-rate.yml`, card in ตั้งค่าร้าน |
 | PromptPay QR payload | `src/lib/shop/promptpay.ts` |
 | Slip amount reader (OCR) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
 
@@ -58,6 +59,13 @@ channels and the last number = orders this month. Web orders are W; admins
 record LINE/Discord orders in /admin → ออเดอร์. Unit cost is snapshotted on the
 order (fixed package cost, else USD value × `usdRate` + `feePerPack`).
 Costs never reach customers or the public catalog.
+
+Supplier rate: `/api/cron/supplier-rate` (Bearer `CRON_SECRET`) reads SuperSix
+`reseller_rate` (baht per Razer Gold, treated as baht per USD) and writes
+`usdRate`. Runs every 15 min from GitHub Actions and daily from Vercel Cron.
+Changes over 15% wait for an admin; a rate an admin types stays until the
+supplier changes again. Every change is logged in `supplier_rate_changes` and
+shown as a banner in /admin until acknowledged.
 
 The owner's Google Sheet "บันทึกการขาย (โครงสร้างตรงกับเว็บ)" has the same
 columns as the CSV export (`EXPORT_HEADERS` in `orders.server.ts`); keep them in

@@ -1,0 +1,28 @@
+# Checks the SuperSix supplier rate every 15 minutes by calling the live site.
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   SITE_URL     e.g. https://game-top-up-eosin.vercel.app
+#   CRON_SECRET  the same value as CRON_SECRET in Vercel's environment variables
+name: Supplier rate sync
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call /api/cron/supplier-rate
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "SITE_URL or CRON_SECRET secret not set; skipping."
+            exit 0
+          fi
+          curl -fsS --max-time 30 -H "Authorization: Bearer $CRON_SECRET" "${SITE_URL%/}/api/cron/supplier-rate"
