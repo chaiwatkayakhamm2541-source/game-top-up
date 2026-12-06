@@ -506,3 +506,33 @@ img.game-badge-img { object-fit: cover; background: var(--color-surface-2); box-
 .rate-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .4rem; }
 .rate-error { color: var(--color-bad); }
 .rate-history { margin: .4rem 0 0; padding-left: 1.2rem; font-size: .9rem; }
+
+/* ---------- Home game picker: portrait cover cards ---------- */
+.cover-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.cover-card { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 1rem; color: #fff; text-decoration: none;
+  background: var(--color-navy-2); border: 2px solid transparent; box-shadow: 0 6px 18px #0a14381f;
+  transition: transform .18s, border-color .18s, box-shadow .18s; }
+a.cover-card:hover, a.cover-card:focus-visible { transform: translateY(-3px); border-color: var(--color-red); box-shadow: 0 12px 28px #0a143840; outline: none; }
+/* Square (1:1) and portrait art both fill the same card; extra is cropped. */
+.cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; transition: transform .3s; }
+a.cover-card:hover .cover-img { transform: scale(1.05); }
+.cover-blank { display: grid; place-items: center; background: linear-gradient(160deg, var(--color-navy), var(--color-navy-2)); }
+.cover-fade { position: absolute; inset: auto 0 0 0; height: 62%;
+  background: linear-gradient(to top, #000 0%, #000000d9 28%, #00000080 58%, transparent 100%); }
+/* Name plate: an elongated hexagon (pointed left/right ends) with a red rim. */
+.cover-plate { position: absolute; left: .6rem; right: .6rem; bottom: .75rem; padding: 2px; background: var(--color-red);
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); }
+.cover-name { display: block; padding: .45rem 1.1rem; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: .95rem; line-height: 1.25;
+  background: linear-gradient(180deg, #1a2a6c, var(--color-navy-2)); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 13px 100%, 0 50%); }
+.cover-chip { position: absolute; top: .55rem; left: .55rem; padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 700;
+  background: var(--color-red); color: #fff; box-shadow: 0 2px 6px #0006; }
+.cover-chip.is-soon { background: #0a1438cc; border: 1px solid #ffffff40; }
+.cover-card.is-soon { cursor: default; }
+.cover-card.is-soon .cover-img { filter: saturate(.55) brightness(.8); }
+@media (width < 520px) {
+  .cover-grid { grid-template-columns: repeat(2, 1fr); gap: .7rem; }
+  .cover-name { font-size: .82rem; padding: .4rem .9rem; }
+}
+@media (prefers-reduced-motion: reduce) { .cover-card, .cover-img { transition: none; } a.cover-card:hover, a.cover-card:hover .cover-img { transform: none; } }

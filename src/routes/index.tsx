@@ -1,10 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { GameBadge, Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
-import { saving, savingRange, splitLabel, tierOf, type Tier } from "@/lib/shop/pack-display";
-import type { Game, Package } from "@/lib/shop/types";
+import { savingRange } from "@/lib/shop/pack-display";
+import type { Game } from "@/lib/shop/types";
 
 export const Route = createFileRoute("/")({ component: HomePage });
 
@@ -16,7 +16,7 @@ function HomePage() {
   const { tx } = useLang();
   const { settings, games } = useShop();
   usePageTitle(settings.nameTh, settings.nameEn);
-  const main = games[0] ?? null;
+  const main = games.find((g) => g.packages.length) ?? null;
   const packs = main?.packages ?? [];
   const range = savingRange(packs);
   const rangeText = range ? `${fmt(range.min)}–${fmt(range.max)}%` : null;
@@ -36,8 +36,8 @@ function HomePage() {
             )}
           </p>
           <div className="hero-actions">
-            <a href="#packs" className="btn btn-primary">
-              {tx("เลือกแพ็ก", "Choose a pack")} →
+            <a href="#games" className="btn btn-primary">
+              {tx("เลือกเกม", "Choose a game")} →
             </a>
             <Link to="/orders" className="btn btn-ghost-light">
               {tx("ติดตามคำสั่งซื้อ", "Track order")}
@@ -51,8 +51,8 @@ function HomePage() {
               </div>
             ) : null}
             <div>
-              <dt>{packs.length}</dt>
-              <dd>{tx("แพ็กให้เลือก", "packs")}</dd>
+              <dt>{games.length}</dt>
+              <dd>{tx("เกมในร้าน", "games")}</dd>
             </div>
             <div>
               <dt>PromptPay</dt>
@@ -71,95 +71,26 @@ function HomePage() {
       </p>
 
       <div className="page-inner">
-        <GameList games={games} />
-        {main ? <PackSection game={main} /> : null}
+        <GameGrid games={games} />
         <HowTo />
       </div>
     </ShopShell>
   );
 }
 
-function GameList({ games }: { games: Game[] }) {
+function GameGrid({ games }: { games: Game[] }) {
   const { tx } = useLang();
   return (
-    <section aria-labelledby="games-title" className="section">
+    <section id="games" aria-labelledby="games-title" className="section">
       <div className="section-head">
-        <h2 id="games-title">{tx("หมวดหมู่", "Games")}</h2>
-        <p className="muted">{tx("เลือกเกม แล้วเลือกขนาดแพ็ก", "Pick a game, then a pack")}</p>
+        <h2 id="games-title">{tx("เลือกเกม", "Choose a game")}</h2>
+        <p className="muted">{tx("กดที่เกม แล้วเลือกแพ็กที่ต้องการ", "Tap a game, then pick a pack")}</p>
       </div>
       {!games.length ? <p className="card muted">{tx("ยังไม่มีเกมในร้าน", "No games yet.")}</p> : null}
-      <ul className="game-grid">
+      <ul className="cover-grid">
         {games.map((game) => (
           <li key={game.id}>
-            <Link to="/game/$gameId" params={{ gameId: game.id }} className="game-card">
-              <GameBadge game={game} />
-              <span>
-                <span className="game-name">{game.name}</span>
-                <span className="game-from">
-                  {tx("โทเคน", "Tokens")} · {game.packages.length} {tx("แพ็ก", "packs")}
-                </span>
-              </span>
-            </Link>
-          </li>
-        ))}
-        <li>
-          <div className="game-card is-soon" aria-disabled="true">
-            <span className="game-badge game-badge-soon">?</span>
-            <span>
-              <span className="game-name">{tx("เกมถัดไป", "More games")}</span>
-              <span className="game-from">{tx("เร็ว ๆ นี้", "Coming soon")}</span>
-            </span>
-          </div>
-        </li>
-      </ul>
-    </section>
-  );
-}
-
-const TIER_TEXT: Record<Tier, { th: string; en: string }> = {
-  starter: { th: "แพ็กเริ่มต้น", en: "Starter" },
-  popular: { th: "แพ็กยอดนิยม", en: "Popular" },
-  value: { th: "แพ็กคุ้มค่า", en: "Best value" },
-};
-
-function PackSection({ game }: { game: Game }) {
-  const { tx } = useLang();
-  const [tier, setTier] = useState<Tier | "all">("all");
-  const tiers = useMemo(() => tierOf(game.packages), [game.packages]);
-  const ranges = useMemo(() => {
-    const out = {} as Record<Tier, string>;
-    for (const t of ["starter", "popular", "value"] as Tier[]) {
-      const list = game.packages.filter((p) => tiers.get(p.id) === t);
-      if (list.length) out[t] = `${splitLabel(list[0].label).amount}–${splitLabel(list[list.length - 1].label).amount}`;
-    }
-    return out;
-  }, [game.packages, tiers]);
-  const shown = tier === "all" ? game.packages : game.packages.filter((p) => tiers.get(p.id) === tier);
-
-  return (
-    <section id="packs" aria-labelledby="packs-title" className="section">
-      <div className="section-head">
-        <h2 id="packs-title">{tx("แพ็กแนะนำ", "Packs")}</h2>
-        <p className="muted">{game.name}</p>
-      </div>
-      <div className="tier-chips" role="group" aria-label={tx("กรองแพ็ก", "Filter packs")}>
-        <button type="button" className={`tier-chip ${tier === "all" ? "is-selected" : ""}`} aria-pressed={tier === "all"} onClick={() => setTier("all")}>
-          <strong>{tx("ทั้งหมด", "All")}</strong>
-          <span>{game.packages.length} {tx("แพ็ก", "packs")}</span>
-        </button>
-        {(["starter", "popular", "value"] as Tier[]).map((t) =>
-          ranges[t] ? (
-            <button key={t} type="button" className={`tier-chip ${tier === t ? "is-selected" : ""}`} aria-pressed={tier === t} onClick={() => setTier(t)}>
-              <strong>{tx(TIER_TEXT[t].th, TIER_TEXT[t].en)}</strong>
-              <span>{ranges[t]}</span>
-            </button>
-          ) : null,
-        )}
-      </div>
-      <ul className="pack-grid">
-        {shown.map((pack) => (
-          <li key={pack.id}>
-            <PackCard game={game} pack={pack} />
+            <GameCover game={game} />
           </li>
         ))}
       </ul>
@@ -167,34 +98,49 @@ function PackSection({ game }: { game: Game }) {
   );
 }
 
-function PackCard({ game, pack }: { game: Game; pack: Package }) {
+/** Portrait cover card: art fills the card, a black fade rises from the bottom, the name sits on a hexagon plate. */
+function GameCover({ game }: { game: Game }) {
   const { tx } = useLang();
-  const { amount, unit } = splitLabel(pack.label);
-  const save = saving(pack);
-  return (
-    <div className="pack-card">
-      {pack.tag ? <span className="pack-tag">{pack.tag}</span> : null}
-      <p className="pack-amount">
-        {amount} <span>{unit}</span>
-      </p>
-      <p className="pack-price">
-        {pack.price.toLocaleString("en-US")} <span>{tx("บาท", "THB")}</span>
-      </p>
-      <p className="pack-compare">
-        {save && pack.fullPrice ? (
-          <>
-            {tx("เว็บทางการ", "Official")} <s>{pack.fullPrice.toLocaleString("en-US")}</s> · {tx("ถูกกว่า", "save")}{" "}
-            {save.baht.toLocaleString("en-US")} ฿
-          </>
-        ) : (
-          " "
-        )}
-      </p>
-      <Link to="/game/$gameId" params={{ gameId: game.id }} search={{ pack: pack.id }} className="btn btn-primary btn-block">
-        {tx("เลือกแพ็กนี้", "Choose")}
-      </Link>
-    </div>
+  const from = minPrice(game);
+  const body = (
+    <>
+      {game.image ? (
+        <img className="cover-img" src={game.image} alt="" loading="lazy" />
+      ) : (
+        <span className="cover-img cover-blank">
+          <GameBadge game={game} className="game-badge-lg" />
+        </span>
+      )}
+      <span className="cover-fade" aria-hidden="true" />
+      {from === null ? (
+        <span className="cover-chip is-soon">{tx("เร็วๆ นี้", "Coming soon")}</span>
+      ) : (
+        <span className="cover-chip">
+          {tx("เริ่ม", "from")} ฿{from.toLocaleString("en-US")}
+        </span>
+      )}
+      <span className="cover-plate">
+        <span className="cover-name">{game.name}</span>
+      </span>
+    </>
   );
+  if (from === null) {
+    return (
+      <div className="cover-card is-soon" aria-disabled="true" aria-label={`${game.name} · ${tx("เร็วๆ นี้", "coming soon")}`}>
+        {body}
+      </div>
+    );
+  }
+  return (
+    <Link to="/game/$gameId" params={{ gameId: game.id }} className="cover-card" aria-label={game.name}>
+      {body}
+    </Link>
+  );
+}
+
+function minPrice(game: Game): number | null {
+  if (!game.packages.length) return null;
+  return Math.min(...game.packages.map((p) => p.price));
 }
 
 function HowTo() {
@@ -203,7 +149,7 @@ function HowTo() {
   const navigate = useNavigate();
   const [orderNo, setOrderNo] = useState("");
   const steps = [
-    [tx("เลือกแพ็ก", "Pick a pack"), tx("เลือกขนาดแพ็กที่ต้องการ", "Choose the pack you want")],
+    [tx("เลือกเกมและแพ็ก", "Pick a game and pack"), tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack")],
     [tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in")],
     [tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it")],
     [tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\"")],
