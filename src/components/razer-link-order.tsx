@@ -92,7 +92,7 @@ export function RazerLinkOrder({
         return;
       }
       const result = await createOrder({
-        data: { gameId: game.id, packageId: selected.id, razerLink: link },
+        data: { gameId: game.id, packageId: selected.id, fields: [], razerLink: link },
       });
       if (!result.ok) {
         setError(tx("ส่งออเดอร์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the order. Try again."));
@@ -319,7 +319,7 @@ export function RazerLinkOrder({
   );
 }
 
-function StepNav({
+export function StepNav({
   back,
   backLabel,
   next,
@@ -354,7 +354,7 @@ function StepNav({
   );
 }
 
-function StepHead({ n, title, sub }: { n: number; title: string; sub?: string }) {
+export function StepHead({ n, title, sub }: { n: number; title: string; sub?: string }) {
   return (
     <header className="flow-head">
       <span className="flow-step">{n}</span>
@@ -366,7 +366,7 @@ function StepHead({ n, title, sub }: { n: number; title: string; sub?: string })
   );
 }
 
-function PayBox({
+export function PayBox({
   gameId,
   pack,
   slip,

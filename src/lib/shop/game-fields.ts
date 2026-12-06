@@ -1,0 +1,48 @@
+import type { Game, GameField } from "./types";
+
+type FieldSource = Pick<Game, "fields" | "playerIdLabelTh" | "needsServer">;
+
+/** The boxes a customer fills in for a UID game (falls back to the old ID + server boxes). */
+export function gameFields(game: FieldSource): GameField[] {
+  if (game.fields.length) return game.fields;
+  const out: GameField[] = [{ label: game.playerIdLabelTh || "Player ID", placeholder: "", options: [] }];
+  if (game.needsServer) out.push({ label: "เซิร์ฟเวอร์ / โซน", placeholder: "", options: [] });
+  return out;
+}
+
+/** Check typed values against the fields. Returns the cleaned values, or null when something is missing. */
+export function checkFieldValues(fields: GameField[], values: unknown): string[] | null {
+  if (!Array.isArray(values) || values.length !== fields.length) return null;
+  const out: string[] = [];
+  for (let i = 0; i < fields.length; i++) {
+    const value = typeof values[i] === "string" ? values[i].trim().slice(0, 64) : "";
+    if (!value) return null;
+    if (fields[i].options.length && !fields[i].options.includes(value)) return null;
+    out.push(value);
+  }
+  return out;
+}
+
+/** Admin text box <-> fields. One line per field: label | example | option1, option2 */
+export function fieldsToText(fields: GameField[]): string {
+  return fields
+    .map((f) => [f.label, f.placeholder, f.options.join(", ")].join(" | ").replace(/( \| )+$/, ""))
+    .join("\n");
+}
+
+export function parseFieldsText(text: string): GameField[] {
+  return text
+    .split("\n")
+    .map((line) => line.split("|").map((part) => part.trim()))
+    .filter((parts) => parts[0])
+    .slice(0, 5)
+    .map((parts) => ({
+      label: parts[0].slice(0, 60),
+      placeholder: (parts[1] ?? "").slice(0, 60),
+      options: (parts[2] ?? "")
+        .split(",")
+        .map((o) => o.trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 60),
+    }));
+}

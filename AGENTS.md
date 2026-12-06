@@ -77,6 +77,17 @@ admin checks the bank, ticks the bank checkbox and marks `done` (or `rejected`).
 The server refuses `done` without that confirmation and records who confirmed.
 The OCR only reads the image; a matching slip is not proof of payment.
 
+UID games (no `topup_url`; Animo, Blood Strike, Roblox, Mobile Legends, Sword of
+Justice, PUBG Mobile, ROV, Free Fire, Heartopia): `src/components/uid-order.tsx`
+runs 1 choose pack → 2 fill the game's boxes + tick "ข้อมูลถูกต้อง" → 3 PromptPay
+QR + slip. The boxes per game are `games.fields` (JSON `{label, placeholder,
+options}`; options = dropdown), edited in /admin → เกมและราคา as one line per box
+(`label | example | option, option`). What the customer typed is saved in
+`orders.account_info`; `player_id` = first box, `server_id` = the rest. Packs are
+grouped by `packages.category`. Migration 0009 seeds the packs HIDDEN with
+placeholder prices (supplier cost + 10%): the owner sets real prices and ticks
+"แสดง" in /admin. Supplier costs are not in git.
+
 Razer link games (`games.topup_url` set, e.g. Conquest of Nine Kingdoms): the
 game page runs 1 choose pack → 2 pay the PromptPay QR (amount = pack price) and
 attach the slip → 3 paste the `pay.gold.razer.com` link (`orders.razer_link`)

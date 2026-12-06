@@ -146,6 +146,12 @@ export function AdminOrders() {
                   <td>
                     {order.razerLink ? (
                       <RazerLinkCell link={order.razerLink} />
+                    ) : order.accountInfo ? (
+                      order.accountInfo.map((item) => (
+                        <div key={item.label}>
+                          <small className="muted">{item.label}:</small> <code>{item.value}</code>
+                        </div>
+                      ))
                     ) : (
                       <>
                         <code>{order.playerId}</code>

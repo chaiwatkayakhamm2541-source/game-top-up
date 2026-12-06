@@ -208,7 +208,7 @@ h1, h2, h3 { font-family: var(--font-display); }
 .editor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 1rem; margin-top: .5rem; }
 .package-editor { margin-top: 1.25rem; border-top: 1px solid var(--color-line); padding-top: 1rem; }
 .package-editor h3 { margin: 0 0 .5rem; font-size: 1rem; }
-.package-row { display: grid; grid-template-columns: minmax(120px, 1fr) 92px 92px 92px 92px 92px 110px 56px 44px 120px; gap: .5rem; align-items: center; margin-bottom: .4rem; }
+.package-row { display: grid; grid-template-columns: minmax(120px, 1fr) 100px 92px 92px 92px 92px 92px 110px 56px 44px 120px; gap: .5rem; align-items: center; margin-bottom: .4rem; }
 .package-row input:not([type="checkbox"]) { width: 100%; padding: .45rem .6rem; border-radius: .5rem; border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-text); }
 .package-row input[type="checkbox"] { width: 1.1rem; height: 1.1rem; justify-self: center; }
 .package-row-head { color: var(--color-muted); font-size: .8rem; font-weight: 700; }
@@ -535,3 +535,13 @@ a.cover-card:hover .cover-img { transform: scale(1.05); }
   .cover-name { font-size: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) { .cover-card, .cover-img { transition: none; } a.cover-card:hover, a.cover-card:hover .cover-img { transform: none; } }
+
+/* UID top-up flow */
+.flow-bar-3 { grid-template-columns: repeat(3, 1fr); }
+.pack-groups { display: grid; gap: 1.1rem; margin-top: .5rem; }
+.pack-cat { margin: 0 0 .1rem; font-size: .95rem; font-weight: 800; color: var(--color-ink); padding-left: .6rem; border-left: 4px solid var(--color-red); }
+.uid-pack { margin: 0 0 .25rem; padding: .6rem .8rem; border-radius: .7rem; background: var(--color-surface-2); }
+.field select, .field textarea { width: 100%; }
+.confirm-check { display: flex; gap: .6rem; align-items: flex-start; margin-top: 1rem; padding: .8rem; border-radius: .8rem;
+  border: 1px solid var(--color-line); background: var(--color-surface-2); font-weight: 600; font-size: .9rem; cursor: pointer; }
+.confirm-check input { width: 1.2rem; height: 1.2rem; flex: none; margin-top: .1rem; accent-color: var(--color-red); }

@@ -34,3 +34,14 @@ export function tierOf(packs: Pick<Package, "id" | "price">[]): Map<string, Tier
   sorted.forEach((pack, i) => tiers.set(pack.id, i < size ? "starter" : i < size * 2 ? "popular" : "value"));
   return tiers;
 }
+
+/** Packs grouped by their category heading, in first-seen order (packs without one come as one unnamed group). */
+export function groupPacks<T extends Pick<Package, "category">>(packs: T[]): { category: string; packs: T[] }[] {
+  const groups: { category: string; packs: T[] }[] = [];
+  for (const pack of packs) {
+    const found = groups.find((g) => g.category === pack.category);
+    if (found) found.packs.push(pack);
+    else groups.push({ category: pack.category, packs: [pack] });
+  }
+  return groups;
+}

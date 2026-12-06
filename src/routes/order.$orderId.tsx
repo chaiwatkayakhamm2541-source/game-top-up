@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
@@ -49,7 +49,7 @@ function OrderDetail() {
   useEffect(load, [load]);
 
   // Waiting for the admin: check every 5 seconds so "เติมสำเร็จ" shows up on its own.
-  const waiting = view ? Boolean(view.order.razerLink) && ["pending", "slip_ok"].includes(view.order.status) : false;
+  const waiting = view ? Boolean(view.order.razerLink || view.order.accountInfo) && ["pending", "slip_ok"].includes(view.order.status) : false;
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(load, 5000);
@@ -94,7 +94,7 @@ function OrderDetail() {
 
   return (
     <div className="order-layout">
-      {order.razerLink && (order.status !== "pending" || order.slipAmount != null) ? <TopupStatus view={view} /> : null}
+      {(order.razerLink || order.accountInfo) && (order.status !== "pending" || order.slipAmount != null) ? <TopupStatus view={view} /> : null}
       <section className="card">
         <h1 className="order-title">
           {tx("ออเดอร์", "Order")} <code>{order.id}</code>
@@ -110,6 +110,13 @@ function OrderDetail() {
               <dt>{tx("ลิงค์ Razer Gold", "Razer Gold link")}</dt>
               <dd className="link-cell">{order.razerLink}</dd>
             </>
+          ) : order.accountInfo ? (
+            order.accountInfo.map((item) => (
+              <Fragment key={item.label}>
+                <dt>{item.label}</dt>
+                <dd>{item.value}</dd>
+              </Fragment>
+            ))
           ) : (
             <>
               <dt>{tx("ไอดีผู้เล่น", "Player ID")}</dt>
@@ -129,8 +136,8 @@ function OrderDetail() {
 
       {order.status === "pending" && order.slipAmount == null ? (
         <section className="card pay-card">
-          <h2>{order.razerLink ? tx("ยังไม่ได้รับสลิป แนบใหม่อีกครั้ง", "We still need your slip") : tx("สแกนจ่ายผ่าน PromptPay", "Pay with PromptPay")}</h2>
-          {order.razerLink ? (
+          <h2>{order.razerLink || order.accountInfo ? tx("ยังไม่ได้รับสลิป แนบใหม่อีกครั้ง", "We still need your slip") : tx("สแกนจ่ายผ่าน PromptPay", "Pay with PromptPay")}</h2>
+          {order.razerLink || order.accountInfo ? (
             <p className="hint">
               {tx(
                 "ระบบอ่านสลิปไม่ได้หรือยังไม่ได้แนบ ถ้าโอนแล้วไม่ต้องโอนซ้ำ แนบรูปสลิปเดิมที่ชัดขึ้นได้เลย",

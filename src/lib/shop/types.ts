@@ -16,6 +16,8 @@ export type Order = {
   serverId: string | null;
   /** Razer Gold payment link the customer sent (link-flow games). */
   razerLink: string | null;
+  /** What the customer filled in (UID, server...), with the label shown at the time. */
+  accountInfo: { label: string; value: string }[] | null;
   quantity: number;
   unitPrice: number;
   /** Total price (unitPrice x quantity). */
@@ -67,6 +69,8 @@ export type Package = {
   fullPrice: number | null;
   /** Short label shown on the package card, e.g. "ขายดี". Empty = none. */
   tag: string;
+  /** Group heading on the game page (e.g. "Diamonds", "Pass"). Empty = no group. */
+  category: string;
   active: boolean;
   sort: number;
   /** Admin only (stripped from the public catalog). USD face value. */
@@ -74,6 +78,9 @@ export type Package = {
   /** Admin only. Fixed cost per pack; when null, usdValue x usdRate + fee. */
   cost: number | null;
 };
+
+/** One box the customer fills in on a UID game. options set = dropdown, else a text box. */
+export type GameField = { label: string; placeholder: string; options: string[] };
 
 export type Game = {
   id: string;
@@ -84,6 +91,8 @@ export type Game = {
   playerIdLabelTh: string;
   playerIdLabelEn: string;
   needsServer: boolean;
+  /** Boxes on the UID form. Empty = the single legacy player-ID box (+ server when needsServer). */
+  fields: GameField[];
   /** Cover art URL for the game tile; empty = show the text badge. */
   image: string;
   /** Official top-up site. When set, customers send a Razer Gold link instead of a player ID. */

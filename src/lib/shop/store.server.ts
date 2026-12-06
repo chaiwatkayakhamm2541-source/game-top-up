@@ -1,8 +1,10 @@
 import { getSql } from "@/lib/db";
+import { gameFields } from "./game-fields";
 import {
   type CostSettings,
   DEFAULT_SETTINGS,
   type Game,
+  type GameField,
   type Package,
   type PaymentSettings,
   type ShopData,
@@ -63,6 +65,7 @@ type GameRow = {
   player_id_label_th: string;
   player_id_label_en: string;
   needs_server: boolean;
+  fields: GameField[] | null;
   image: string | null;
   topup_url: string | null;
   guide_image: string | null;
@@ -76,6 +79,7 @@ type PackageRow = {
   price: number;
   full_price: number | null;
   tag: string | null;
+  category: string | null;
   usd_value: string | null;
   cost: string | null;
   active: boolean;
@@ -97,6 +101,7 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       price: Number(row.price),
       fullPrice: row.full_price == null ? null : Number(row.full_price),
       tag: row.tag ?? "",
+      category: row.category ?? "",
       active: row.active,
       sort: Number(row.sort),
       // Costs are business data: only the admin catalog carries them.
@@ -115,6 +120,7 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       playerIdLabelTh: row.player_id_label_th,
       playerIdLabelEn: row.player_id_label_en,
       needsServer: row.needs_server,
+      fields: Array.isArray(row.fields) ? row.fields : [],
       image: row.image ?? "",
       topupUrl: row.topup_url ?? "",
       guideImage: row.guide_image ?? "",
@@ -142,7 +148,17 @@ export async function findActivePackage(gameId: string, packageId: string, allow
   const row = rows[0];
   if (!row || (!allowHidden && !(row.active && row.pack_active))) return null;
   return {
-    game: { id: row.id, name: row.name, needsServer: row.needs_server, linkFlow: Boolean(row.topup_url) },
+    game: {
+      id: row.id,
+      name: row.name,
+      needsServer: row.needs_server,
+      linkFlow: Boolean(row.topup_url),
+      fields: gameFields({
+        fields: Array.isArray(row.fields) ? row.fields : [],
+        playerIdLabelTh: row.player_id_label_th,
+        needsServer: row.needs_server,
+      }),
+    },
     pack: {
       id: row.pack_id,
       label: row.label,
@@ -170,15 +186,16 @@ export async function upsertGame(input: GameInput) {
   const id = input.id || slug(input.name);
   await sql`
     insert into games (id, name, badge, color, player_id_label_th, player_id_label_en, needs_server,
-                       image, topup_url, guide_image, active, sort)
+                       image, topup_url, guide_image, active, sort, fields)
     values (${id}, ${input.name}, ${input.badge}, ${input.color}, ${input.playerIdLabelTh},
             ${input.playerIdLabelEn}, ${input.needsServer}, ${input.image}, ${input.topupUrl},
-            ${input.guideImage}, ${input.active}, ${input.sort})
+            ${input.guideImage}, ${input.active}, ${input.sort}, ${JSON.stringify(input.fields)}::jsonb)
     on conflict (id) do update set
       name = excluded.name, badge = excluded.badge, color = excluded.color,
       player_id_label_th = excluded.player_id_label_th, player_id_label_en = excluded.player_id_label_en,
       needs_server = excluded.needs_server, image = excluded.image, topup_url = excluded.topup_url,
-      guide_image = excluded.guide_image, active = excluded.active, sort = excluded.sort
+      guide_image = excluded.guide_image, active = excluded.active, sort = excluded.sort,
+      fields = excluded.fields
   `;
   return id;
 }
@@ -192,11 +209,11 @@ export async function upsertPackage(input: PackageInput) {
   const sql = await getSql();
   const id = input.id || slug(input.label);
   await sql`
-    insert into packages (id, game_id, label, price, full_price, tag, usd_value, cost, active, sort)
-    values (${id}, ${input.gameId}, ${input.label}, ${input.price}, ${input.fullPrice}, ${input.tag},
+    insert into packages (id, game_id, label, price, full_price, tag, category, usd_value, cost, active, sort)
+    values (${id}, ${input.gameId}, ${input.label}, ${input.price}, ${input.fullPrice}, ${input.tag}, ${input.category},
             ${input.usdValue}, ${input.cost}, ${input.active}, ${input.sort})
     on conflict (id) do update set
-      label = excluded.label, price = excluded.price, full_price = excluded.full_price, tag = excluded.tag,
+      label = excluded.label, price = excluded.price, full_price = excluded.full_price, tag = excluded.tag, category = excluded.category,
       usd_value = excluded.usd_value, cost = excluded.cost,
       active = excluded.active, sort = excluded.sort
   `;
