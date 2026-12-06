@@ -70,9 +70,9 @@ The OCR only reads the image; a matching slip is not proof of payment.
 
 Razer link games (`games.topup_url` set, e.g. Conquest of Nine Kingdoms): the
 game page runs 1 choose pack → 2 pay the PromptPay QR (amount = pack price) and
-attach the slip → 3 guide to making the Razer Gold link on the official site
-(`games.guide_image`) → 4 paste the `pay.gold.razer.com` link (`orders.razer_link`)
-and send. No player ID is asked. The order page counts down 15 minutes
+attach the slip → 3 paste the `pay.gold.razer.com` link (`orders.razer_link`)
+and send → 4 how to make that link on the official site (`games.guide_image`);
+owner's chosen order. No player ID is asked. The order page counts down 15 minutes
 (`TOPUP_MINUTES`) and polls until the admin marks `done`, then shows "เติมสำเร็จ".
 Game cover art: `games.image` (files in `public/games/`).
 

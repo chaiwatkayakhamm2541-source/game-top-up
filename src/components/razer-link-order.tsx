@@ -12,7 +12,7 @@ const RAZER_LINK_EXAMPLE = "https://pay.gold.razer.com/order/AbC123xYz…";
 
 /**
  * Order flow for games the shop tops up with a Razer Gold link:
- * 1 choose pack → 2 pay the QR (amount fixed) + slip → 3 how to make the link → 4 send the link.
+ * 1 choose pack → 2 pay the QR (amount fixed) + slip → 3 send the link → 4 how to make the link.
  */
 export function RazerLinkOrder({
   game,
@@ -42,7 +42,7 @@ export function RazerLinkOrder({
   }, [slip]);
 
   const done = { pack: Boolean(selected), pay: Boolean(slip), link: linkOk };
-  const current = !done.pack ? 1 : !done.pay ? 2 : !done.link ? 3 : 4;
+  const current = !done.pack ? 1 : !done.pay ? 2 : !done.link ? 3 : 5;
 
   async function pasteLink() {
     try {
@@ -87,8 +87,8 @@ export function RazerLinkOrder({
   const steps = [
     tx("เลือกแพ็ก", "Pack"),
     tx("โอนเงิน", "Pay"),
-    tx("สร้างลิงค์", "Make link"),
     tx("ส่งลิงค์", "Send link"),
+    tx("วิธีเติม", "How to"),
   ];
 
   return (
@@ -132,17 +132,8 @@ export function RazerLinkOrder({
       <section className="card flow-card">
         <StepHead
           n={3}
-          title={tx("สร้างลิงค์ชำระเงิน Razer Gold", "Make the Razer Gold payment link")}
-          sub={tx("ทำในเว็บเติมทางการของเกม ไม่ต้องให้รหัสเกมกับร้าน", "Done on the game's official site. We never need your password.")}
-        />
-        <LinkGuide game={game} packLabel={selected?.label ?? null} />
-      </section>
-
-      <section className="card flow-card">
-        <StepHead
-          n={4}
           title={tx("ส่งลิงค์ Razer Gold", "Send the Razer Gold link")}
-          sub={tx("วางลิงค์ที่คัดลอกมาจากขั้นที่ 3", "Paste the link you copied in step 3")}
+          sub={tx("ยังไม่มีลิงค์? ดูวิธีสร้างในขั้นที่ 4 ด้านล่าง", "No link yet? See how to make one in step 4 below")}
         />
         <label className="field">
           {tx("ลิงค์ Razer Gold", "Razer Gold link")}
@@ -202,6 +193,15 @@ export function RazerLinkOrder({
           </p>
         ) : null}
       </section>
+      <section className="card flow-card" id="link-guide">
+        <StepHead
+          n={4}
+          title={tx("วิธีเติม: สร้างลิงค์ชำระเงิน Razer Gold", "How to make the Razer Gold payment link")}
+          sub={tx("ทำในเว็บเติมทางการของเกม ไม่ต้องให้รหัสเกมกับร้าน", "Done on the game's official site. We never need your password.")}
+        />
+        <LinkGuide game={game} packLabel={selected?.label ?? null} />
+      </section>
+
     </form>
   );
 }
@@ -310,7 +310,7 @@ function LinkGuide({ game, packLabel }: { game: Game; packLabel: string | null }
     [tx("ตรวจข้อมูลอีกครั้ง", "Check the details"), tx("ชื่อเซิร์ฟเวอร์ ตัวละคร แพ็ก แล้วกด Confirm", "Server, character, pack, then Confirm")],
     [
       tx("กด Copy ลิงค์", "Copy the link"),
-      tx("คัดลอกลิงค์ pay.gold.razer.com/order/… มาวางในขั้นที่ 4", "Copy the pay.gold.razer.com/order/… link into step 4"),
+      tx("คัดลอกลิงค์ pay.gold.razer.com/order/… ไปวางในขั้นที่ 3", "Copy the pay.gold.razer.com/order/… link into step 3"),
     ],
   ];
   return (
