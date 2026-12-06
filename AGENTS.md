@@ -45,7 +45,7 @@ and other agents (Codex, Cursor) follow the same rules.
 | Server functions | `src/lib/shop/store.ts`, `src/lib/shop/orders.ts` |
 | Client access to settings + catalog | `useShop()` from `src/lib/shop/use-shop.tsx` (root route loader) |
 | Colors | `@theme` block at the top of `src/styles.css` |
-| Page background (gray gradient + diagonal stroke pattern) | `public/bg-pattern.svg` (our own art) + last block of `src/styles.css` |
+| Page background (dark Discord-like grays, angled bands + circuit tile; text on the page is light, white cards keep dark text) | `public/bg-pattern.svg`, `public/bg-circuit.svg` (our own art) + last block of `src/styles.css` |
 | Logo / favicon, hero mascot | `public/logo.webp`, `public/mascot.webp` (dark gray/red/white theme; `--color-ink` = dark gray) |
 | Package card tags ("ขายดี") | DB `packages.tag`, edited in /admin → เกมและราคา |
 | Home page game picker (portrait covers, black fade, bold white name (no frame); games with no packs = "เร็วๆ นี้") | `src/routes/index.tsx` `GameGrid`, `.cover-*` in `src/styles.css`; covers in `games.image` |
