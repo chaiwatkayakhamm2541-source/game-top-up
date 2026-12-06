@@ -91,7 +91,24 @@ export const authConfigured = !authDisabled;
 // it derives the origin per-request from the (proxied) host, validated against the
 // preview allowlist, which makes the OAuth `redirect_uri` the concrete preview URL
 // the broker's preview client accepts.
-const explicitBaseURL = env("BETTER_AUTH_URL");
+// Tolerate common copy/paste mistakes in the Vercel value: a trailing slash or
+// path, or a missing "https://". On Vercel, fall back to the production domain
+// when BETTER_AUTH_URL is unset so OAuth redirect URIs never point at localhost.
+function normalizeOrigin(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    return new URL(withScheme).origin;
+  } catch {
+    return undefined;
+  }
+}
+const explicitBaseURL =
+  normalizeOrigin(env("BETTER_AUTH_URL")) ?? normalizeOrigin(env("VERCEL_PROJECT_PRODUCTION_URL"));
+// Vercel deployment URLs (per-commit previews) are also trusted for auth POSTs.
+const vercelOrigins = [env("VERCEL_URL"), env("VERCEL_BRANCH_URL"), env("VERCEL_PROJECT_PRODUCTION_URL")]
+  .map(normalizeOrigin)
+  .filter((origin): origin is string => Boolean(origin));
 // Explicit `string[]` (not a readonly tuple) — Better Auth's DynamicBaseURLConfig
 // requires a mutable `allowedHosts: string[]`.
 const previewAllowedHosts: string[] = [...PREVIEW_ALLOWED_HOSTS];
@@ -116,7 +133,7 @@ const baseURL = explicitBaseURL ?? {
 // Origins Better Auth accepts on credentialed POSTs (sign-up/sign-in, etc.).
 // Missing entries here surface as FORBIDDEN "Invalid origin".
 const trustedOrigins: string[] = explicitBaseURL
-  ? [explicitBaseURL, ...LOCAL_DEV_ORIGINS]
+  ? [...new Set([explicitBaseURL, ...vercelOrigins, ...LOCAL_DEV_ORIGINS])]
   : [
       // Host wildcards (matched against Origin's host)
       ...previewAllowedHosts,

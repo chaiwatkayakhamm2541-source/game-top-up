@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ShopShell } from "@/components/shop-shell";
 import { useShop } from "@/lib/shop/use-shop";
 import { GROK_PROVIDERS, authClient, authEnabled, signIn } from "@/lib/auth/client";
@@ -35,6 +35,18 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
+  // Raw reason from the server or Google, shown small so the owner can screenshot it.
+  const [detail, setDetail] = useState("");
+
+  // Google sends failures back to /login?error=... (errorCallbackURL below).
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("error");
+    if (code) {
+      setError("google");
+      setDetail(code);
+    }
+  }, []);
 
   const errorText =
     error === "creds"
@@ -55,6 +67,8 @@ function LoginPage() {
               ? tx("เบราว์เซอร์บล็อกหน้าต่างลงชื่อ อนุญาตป๊อปอัปแล้วลองอีกครั้ง", "The browser blocked the sign-in window. Allow pop-ups and try again")
               : error === "cancel"
                 ? tx("ลงชื่อไม่สำเร็จ ลองอีกครั้ง", "Sign-in did not finish. Try again")
+                : error === "google"
+                  ? tx("เข้าสู่ระบบด้วย Google ไม่สำเร็จ", "Google sign-in failed")
                 : error === "fail"
                     ? tx("ลงชื่อไม่สำเร็จ ลองอีกครั้ง", "Sign-in failed. Try again")
                     : "";
@@ -91,20 +105,32 @@ function LoginPage() {
                 <button
                   className="btn btn-google"
                   type="button"
+                  disabled={googlePending}
                   onClick={() => {
                     setError("");
-                    void signIn(google.providerId, { callbackURL: "/" }).catch((caught: unknown) => {
-                      const message = caught instanceof Error ? caught.message : "";
-                      if (/pop-up blocked/i.test(message)) setError("popup");
-                      else setError("cancel");
-                    });
+                    setDetail("");
+                    setGooglePending(true);
+                    void signIn(google.providerId, { callbackURL: "/", errorCallbackURL: "/login" })
+                      .catch((caught: unknown) => {
+                        const message = caught instanceof Error ? caught.message : String(caught);
+                        setDetail(message);
+                        if (/pop-up blocked/i.test(message)) setError("popup");
+                        else setError("google");
+                      })
+                      .finally(() => setGooglePending(false));
                   }}
                 >
-                  {tx("เข้าสู่ระบบด้วย Google", "Continue with Google")}
+                  {googlePending ? tx("กำลังไปที่ Google…", "Opening Google…") : tx("เข้าสู่ระบบด้วย Google", "Continue with Google")}
                 </button>
               ) : (
                 null
               )}
+              {errorText ? (
+                <p className="error" role="alert">
+                  {errorText}
+                  {detail ? <small className="error-detail">({detail})</small> : null}
+                </p>
+              ) : null}
               <button className="btn" type="button" onClick={() => setStep("email")}>
                 {tx("ใช้อีเมล", "Use email")}
               </button>
