@@ -598,3 +598,19 @@ a.cover-card:hover .cover-img { transform: scale(1.05); }
   .auth-perks { display: none; }
   .auth-card { padding: 1.5rem 1.15rem; }
 }
+
+/* ── Page background (owner 2026-12-06: "too white") ──
+   Gray gradient, light at the top (so it stands apart from the dark header)
+   to mid gray at the bottom, with our own diagonal stroke pattern
+   (public/bg-pattern.svg) on the right. Stays still while scrolling. */
+:root { --color-bg: #d7d9dd; }
+html { background: var(--color-bg); }
+body {
+  background:
+    url("/bg-pattern.svg") right center / auto 100% no-repeat fixed,
+    linear-gradient(160deg, #eceef0 0%, #d3d5da 45%, #b3b6bd 100%) fixed;
+}
+@media (width < 700px) {
+  body { background-size: auto 70%, auto; background-position: right 30% bottom, 0 0; }
+}
+.section-head .muted { color: #4b5058; }
