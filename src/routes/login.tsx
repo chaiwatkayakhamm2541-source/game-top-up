@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { AuthPanel, PasswordField } from "@/components/auth-panel";
 import { ShopShell } from "@/components/shop-shell";
+import { PageBackdrop } from "@/components/page-backdrop";
 import { useShop } from "@/lib/shop/use-shop";
 import { GROK_PROVIDERS, authClient, authEnabled, signIn } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -130,6 +131,7 @@ function LoginPage() {
 
   return (
     <ShopShell>
+      <PageBackdrop />
       <AuthPanel>
         {mode !== "forgot" ? (
           <div className="auth-tabs" role="tablist">

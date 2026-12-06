@@ -605,17 +605,16 @@ a.cover-card:hover .cover-img { transform: scale(1.05); }
 :root { --color-bg: #313338; }
 html { background: var(--color-bg); }
 body { background: transparent; }
-/* Game-cover bands (src/components/page-backdrop.tsx), owner 2026-12-06:
-   one game per slanted band, picture tilted with the band, light black fade
-   top and bottom, dimmed so cards and text stay readable. */
+/* Login page only: four game-cover bands (src/components/page-backdrop.tsx),
+   owner 2026-12-06. Picture tilted with the band, light black fade top and
+   bottom, kept bright and sharp (no blur, little dimming). */
 .backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--color-bg); pointer-events: none; }
-.backdrop-bands { position: absolute; inset: 0 -20vh; display: flex; gap: 6px; }
-.backdrop-band { position: relative; flex: 1; transform: skewX(-16deg); background: center / cover no-repeat;
-  box-shadow: 0 0 0 1px #ffffff14; }
+.backdrop-bands { position: absolute; inset: 0 -12vw; display: flex; gap: 8px; }
+.backdrop-band { position: relative; flex: 1; transform: skewX(-14deg); background: center / cover no-repeat;
+  filter: contrast(1.08) saturate(1.1); box-shadow: 0 0 0 1px #ffffff1f; }
 .backdrop-band::after { content: ""; position: absolute; inset: 0;
-  background: linear-gradient(to bottom, #000000b3 0%, transparent 22%, transparent 78%, #000000b3 100%); }
-.backdrop::after { content: ""; position: absolute; inset: 0; background: #1e1f22a6; }
-@media (width < 700px) { .backdrop-band:nth-child(n + 5) { display: none; } }
+  background: linear-gradient(to bottom, #00000099 0%, transparent 20%, transparent 80%, #00000099 100%); }
+.backdrop::after { content: ""; position: absolute; inset: 0; background: #1e1f2255; }
 .page, .page-wide { color: #f2f3f5; --color-muted: #b5bac1; }
 .section-head h2, .page h1, .page h2, .page h3 { color: #fff; }
 .page :is(.card, .how-steps li, .pack-card, .step, .uid-pack, .flow-empty, .admin-list li, .admin-table, .topup-track li, .footer),
