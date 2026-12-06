@@ -53,6 +53,7 @@ and other agents (Codex, Cursor) follow the same rules.
 | PromptPay QR payload | `src/lib/shop/promptpay.ts` |
 | Slip amount reader (OCR, fallback) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
 | SlipOK bank slip check | `src/lib/shop/slipok.ts` (pure), `slipok.server.ts`, `orders.slip_check`, card in ตั้งค่าร้าน (`slipok-card.tsx`) |
+| Sign in / register / forgot password | `src/routes/login.tsx`, `reset-password.tsx`, `src/components/auth-panel.tsx`; reset emails via Gmail SMTP (`SMTP_USER` + `SMTP_PASS`, Vercel only) in `src/lib/auth/mailer.server.ts`. Sessions last 60 days, refreshed daily (`session` in `src/lib/auth/server.ts`) |
 
 Order numbers: `ORD-{W|L|D}-YYMM-NNNNN` (W web, L LINE, D Discord; YYMM in
 Bangkok time). **One running number per month shared by all channels**
