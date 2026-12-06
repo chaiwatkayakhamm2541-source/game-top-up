@@ -83,8 +83,12 @@ customer reaches the pay step, with a PlernPay QR for price + random satang
 `getOrderView` asks PlernPay at most every 10 s per order (rate limit 30/min).
 Confirmed → `slip_ok` (`paid_at`, `slip_check.provider = "plernpay"`) and the
 flow moves on by itself (link games: step 3 send link via `setOrderLink`; UID
-games: order page). Expired → "ขอ QR ใหม่" (same order) or "แนบสลิปแทน" (SlipOK,
-expected amount = `pay_amount`). Without the keys, or if PlernPay refuses, the
+games: order page). No slip box at first: the site checks for 5 minutes
+(`CHECK_SECONDS` in `auto-pay.tsx`, owner asked 3-5). After that (or when the
+QR expires) it shows "แนบสลิปให้แอดมินตรวจ" + "ขอ QR ใหม่". A slip sent there is
+kept (`order_slips`, "ดูสลิป" in /admin → ออเดอร์) and lets the customer go on;
+an admin checks it by hand (SlipOK still runs if set). /admin → ตั้งค่าร้าน has a
+"ทดสอบการเชื่อมต่อ PlernPay" button that shows PlernPay's error code. Without the keys, or if PlernPay refuses, the
 old slip flow is used. Admins still tick the bank checkbox before `done`.
 
 Slip check: with `SLIPOK_BRANCH_ID` + `SLIPOK_API_KEY` set (Vercel env vars

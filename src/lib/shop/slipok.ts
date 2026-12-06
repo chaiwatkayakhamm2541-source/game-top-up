@@ -148,6 +148,6 @@ export function slipCheckLabel(check: SlipCheck): { th: string; en: string; tone
     case "invalid":
       return { th: "SlipOK: ไม่ใช่สลิปจริง / ไม่พบรายการ", en: "SlipOK: not a valid slip", tone: "bad" };
     default:
-      return { th: "SlipOK ตรวจไม่ได้ ตรวจเองในแอปธนาคาร", en: "SlipOK unavailable, check by hand", tone: "warn" };
+      return { th: "ตรวจอัตโนมัติไม่ได้ ดูสลิปแล้วเช็กแอปธนาคารเอง", en: "Not checked automatically: check by hand", tone: "warn" };
   }
 }

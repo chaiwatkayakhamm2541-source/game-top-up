@@ -4,7 +4,7 @@ import { Baht } from "@/components/shop-shell";
 import { useLang } from "@/lib/i18n";
 import { CHANNELS } from "@/lib/shop/order-number";
 import { slipCheckLabel, type SlipCheck } from "@/lib/shop/slipok";
-import { adminExportCsv, adminListOrders, adminSetBonus, adminSetStatus } from "@/lib/shop/orders";
+import { adminExportCsv, adminSlipImage, adminListOrders, adminSetBonus, adminSetStatus } from "@/lib/shop/orders";
 import { ORDER_STATUSES, STATUS_TEXT, type Channel, type Order, type OrderStatus } from "@/lib/shop/types";
 import { ManualOrderForm } from "./manual-order";
 
@@ -168,9 +168,12 @@ export function AdminOrders() {
                         ? tx("บันทึกโดยแอดมิน", "entered by admin")
                         : order.slipAmount != null
                           ? `${tx("สลิป", "slip")} ฿${order.slipAmount}`
-                          : tx("ยังไม่มีสลิป", "no slip")}
+                          : order.slipReceived
+                            ? tx("มีสลิป รอตรวจ", "slip to check")
+                            : tx("ยังไม่มีสลิป", "no slip")}
                     </small>
                     {order.slipCheck ? <SlipCheckBadge check={order.slipCheck} /> : null}
+                    {order.slipReceived ? <SlipImageButton orderId={order.id} /> : null}
                   </td>
                   <td>
                     {order.cost != null ? (
@@ -294,6 +297,33 @@ function SlipCheckBadge({ check }: { check: SlipCheck }) {
       {details.map((line) => (
         <small key={line}>{line}</small>
       ))}
+    </div>
+  );
+}
+
+/** Opens the customer's slip so the admin can check it by hand. */
+function SlipImageButton({ orderId }: { orderId: string }) {
+  const { tx } = useLang();
+  const [src, setSrc] = useState<string | null>(null);
+  const [state, setState] = useState<"idle" | "loading" | "none">("idle");
+  async function open() {
+    setState("loading");
+    const image = await adminSlipImage({ data: { id: orderId } }).catch(() => null);
+    setSrc(image);
+    setState(image ? "idle" : "none");
+  }
+  return (
+    <div className="slip-view">
+      {src ? (
+        <a href={src} target="_blank" rel="noopener noreferrer">
+          <img src={src} alt={tx("สลิปของลูกค้า", "Customer's slip")} />
+        </a>
+      ) : (
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => void open()} disabled={state === "loading"}>
+          {state === "loading" ? tx("กำลังโหลด…", "Loading…") : tx("ดูสลิป", "View slip")}
+        </button>
+      )}
+      {state === "none" ? <small className="muted">{tx("ไม่มีรูปสลิป (ออเดอร์เก่า)", "No image (older order)")}</small> : null}
     </div>
   );
 }
