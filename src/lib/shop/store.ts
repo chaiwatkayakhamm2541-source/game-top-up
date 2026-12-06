@@ -235,5 +235,6 @@ export const adminSlipOkStatus = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await admin(context.userId);
     const { slipOkStatus } = await import("./slipok.server");
-    return slipOkStatus();
+    const { plernPayConfigured } = await import("./plernpay.server");
+    return { slipOk: await slipOkStatus(), plernPay: plernPayConfigured() };
   });

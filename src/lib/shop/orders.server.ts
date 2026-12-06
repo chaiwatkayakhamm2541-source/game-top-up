@@ -5,7 +5,8 @@ import { checkFieldValues } from "./game-fields";
 import { formatOrderNumber, periodOf, type Channel } from "./order-number";
 import { promptPayPayload } from "./promptpay";
 import { findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } from "./store.server";
-import type { SlipCheck } from "./slipok";
+import type { CreatedTopup } from "./plernpay";
+import { unavailableCheck, type SlipCheck } from "./slipok";
 import type { Order, OrderStatus, OrderView } from "./types";
 
 type Row = {
@@ -23,6 +24,11 @@ type Row = {
   status: OrderStatus;
   slip_amount: string | null;
   slip_check: SlipCheck | null;
+  pay_ref: string | null;
+  pay_amount: string | null;
+  pay_qr: string | null;
+  pay_expires_at: string | Date | null;
+  paid_at: string | Date | null;
   admin_note: string | null;
   bank_checked_by: string | null;
   channel: Channel;
@@ -65,6 +71,10 @@ function toOrder(row: Row): Order {
     profit: unitCost == null ? null : Math.round((price - unitCost * quantity) * 100) / 100,
     status: row.status,
     slipAmount: num(row.slip_amount),
+    autoPay: Boolean(row.pay_ref),
+    payAmount: num(row.pay_amount),
+    payExpiresAt: row.pay_expires_at ? new Date(row.pay_expires_at).toISOString() : null,
+    paidAt: row.paid_at ? new Date(row.paid_at).toISOString() : null,
     slipCheck: row.slip_check && typeof row.slip_check === "object" ? row.slip_check : null,
     adminNote: row.admin_note,
     bankCheckedBy: row.bank_checked_by,
@@ -138,10 +148,10 @@ export async function packageQr(gameId: string, packageId: string) {
   return { qr: await payQr(found.pack.price), payeeName: payment.promptPayName || null, price: found.pack.price };
 }
 
-export async function createOrder(
-  userId: string,
-  input: { gameId: string; packageId: string; fields: string[]; razerLink: string },
-) {
+type OrderInput = { gameId: string; packageId: string; fields: string[]; razerLink: string };
+
+/** Check what the customer sent and work out the order's fields. */
+async function prepareOrder(input: OrderInput, linkRequired: boolean) {
   const found = await findActivePackage(input.gameId, input.packageId);
   if (!found) return { ok: false as const, error: "package" as const };
   // Link games: server and character come inside the Razer Gold link.
@@ -150,7 +160,7 @@ export async function createOrder(
   let serverId: string | null = null;
   let accountInfo: { label: string; value: string }[] | null = null;
   if (found.game.linkFlow) {
-    if (!input.razerLink) return { ok: false as const, error: "link" as const };
+    if (!input.razerLink && linkRequired) return { ok: false as const, error: "link" as const };
   } else {
     const values = checkFieldValues(found.game.fields, input.fields);
     if (!values) return { ok: false as const, error: "player" as const };
@@ -158,20 +168,115 @@ export async function createOrder(
     playerId = values[0];
     serverId = values.length > 1 ? values.slice(1).join(" · ") : null;
   }
+  return { ok: true as const, found, playerId, serverId, accountInfo };
+}
+
+type Prepared = Extract<Awaited<ReturnType<typeof prepareOrder>>, { ok: true }>;
+
+async function insertWebOrder(userId: string, input: OrderInput, order: Prepared, pay: CreatedTopup | null) {
+  const { found, playerId, serverId, accountInfo } = order;
   const sql = await getSql();
   const id = await nextOrderId(sql, "W");
   const unitCost = await unitCostOf(found.pack);
   const accounts = await sql<{ name: string }>`select name from "user" where id = ${userId}`;
   await sql`
     insert into orders (id, channel, user_id, customer_name, game_id, game_name, package_id, package_label,
-                        player_id, server_id, account_info, razer_link, quantity, unit_price, price, unit_cost)
+                        player_id, server_id, account_info, razer_link, quantity, unit_price, price, unit_cost,
+                        pay_ref, pay_amount, pay_qr, pay_expires_at)
     values (${id}, 'W', ${userId}, ${accounts[0]?.name ?? null}, ${found.game.id}, ${found.game.name},
             ${found.pack.id}, ${found.pack.label}, ${playerId}, ${serverId},
             ${accountInfo ? JSON.stringify(accountInfo) : null}::jsonb,
-            ${found.game.linkFlow ? input.razerLink : null},
-            1, ${found.pack.price}, ${found.pack.price}, ${unitCost})
+            ${found.game.linkFlow ? input.razerLink || null : null},
+            1, ${found.pack.price}, ${found.pack.price}, ${unitCost},
+            ${pay?.ref ?? null}, ${pay?.amount ?? null}, ${pay?.qr ?? null}, ${pay?.expiresAt ?? null})
   `;
-  return { ok: true as const, id };
+  return id;
+}
+
+export async function createOrder(userId: string, input: OrderInput) {
+  const prepared = await prepareOrder(input, true);
+  if (!prepared.ok) return prepared;
+  return { ok: true as const, id: await insertWebOrder(userId, input, prepared, null) };
+}
+
+/**
+ * Automatic payment (PlernPay): the order is made BEFORE paying, with a QR for
+ * the price + random satang. PlernPay sees that exact amount arrive in the bank.
+ * Link games send their Razer link after paying (setOrderLink).
+ */
+export async function startAutoOrder(userId: string, input: OrderInput) {
+  const { createTopup, plernPayConfigured } = await import("./plernpay.server");
+  if (!plernPayConfigured()) return { ok: false as const, error: "off" as const };
+  const prepared = await prepareOrder(input, false);
+  if (!prepared.ok) return prepared;
+  const topup = await createTopup(prepared.found.pack.price, `${prepared.found.game.name} ${prepared.found.pack.label}`);
+  if (!topup) return { ok: false as const, error: "pay" as const };
+  return { ok: true as const, id: await insertWebOrder(userId, input, prepared, topup) };
+}
+
+/** Link games on automatic payment: the customer adds the Razer link after paying. */
+export async function setOrderLink(userId: string, id: string, link: string) {
+  if (!link) return { ok: false as const, error: "link" as const };
+  const sql = await getSql();
+  const rows = await sql<{ id: string }>`
+    update orders set razer_link = ${link}, updated_at = now()
+    where id = ${id} and user_id = ${userId} and status in ('pending', 'slip_ok') and razer_link is null
+    returning id
+  `;
+  return rows.length ? { ok: true as const } : { ok: false as const, error: "closed" as const };
+}
+
+/** New QR on the same order after the old one expired. */
+export async function renewPayment(userId: string, id: string) {
+  const sql = await getSql();
+  const rows = await sql<Row>`select * from orders where id = ${id} and user_id = ${userId}`;
+  const row = rows[0];
+  if (!row || row.status !== "pending" || !row.pay_ref) return { ok: false as const, error: "closed" as const };
+  const { cancelTopup, createTopup, topupState } = await import("./plernpay.server");
+  // Paid at the last second? Count it instead of making a new QR.
+  if ((await topupState(row.pay_ref)) === "confirmed") {
+    await markPaid(sql, row);
+    return { ok: true as const };
+  }
+  await cancelTopup(row.pay_ref);
+  const topup = await createTopup(Number(row.price), `${row.game_name ?? row.game_id} ${row.package_label}`);
+  if (!topup) return { ok: false as const, error: "pay" as const };
+  await sql`
+    update orders set pay_ref = ${topup.ref}, pay_amount = ${topup.amount}, pay_qr = ${topup.qr},
+      pay_expires_at = ${topup.expiresAt}, pay_checked_at = null, updated_at = now()
+    where id = ${id} and status = 'pending'
+  `;
+  return { ok: true as const };
+}
+
+async function markPaid(sql: Sql, row: Row) {
+  const check: SlipCheck = {
+    ...unavailableCheck("PlernPay: money received"),
+    provider: "plernpay",
+    result: "verified",
+    transRef: row.pay_ref,
+    amount: num(row.pay_amount),
+  };
+  await sql`
+    update orders set status = 'slip_ok', paid_at = now(), slip_amount = ${row.pay_amount},
+      slip_check = ${JSON.stringify(check)}::jsonb, updated_at = now()
+    where id = ${row.id} and status = 'pending'
+  `;
+}
+
+/** Ask PlernPay whether the money arrived (at most every 10 s per order). */
+async function refreshPayment(sql: Sql, row: Row) {
+  if (row.status !== "pending" || !row.pay_ref || row.paid_at) return false;
+  const claimed = await sql<{ id: string }>`
+    update orders set pay_checked_at = now()
+    where id = ${row.id} and (pay_checked_at is null or pay_checked_at < now() - interval '10 seconds')
+    returning id
+  `;
+  if (!claimed.length) return false;
+  const { topupState } = await import("./plernpay.server");
+  if ((await topupState(row.pay_ref)) !== "confirmed") return false;
+  await markPaid(sql, row);
+  return true;
 }
 
 export type ManualOrderInput = {
@@ -217,16 +322,22 @@ export async function adminCreateOrder(userId: string, input: ManualOrderInput) 
 
 export async function getOrderView(userId: string, id: string): Promise<OrderView | null> {
   const sql = await getSql();
-  const rows = await sql<Row>`select * from orders where id = ${id}`;
-  const row = rows[0];
-  if (!row) return null;
+  let rows = await sql<Row>`select * from orders where id = ${id}`;
+  if (!rows[0]) return null;
   const admin = await isAdminUser(userId);
-  if (row.user_id !== userId && !admin) return null;
+  if (rows[0].user_id !== userId && !admin) return null;
+  if (await refreshPayment(sql, rows[0])) rows = await sql<Row>`select * from orders where id = ${id}`;
+  const row = rows[0];
   const order = toOrder(row);
   if (!admin) Object.assign(order, { unitCost: null, cost: null, profit: null });
   const payment = await getPaymentSettings();
   // The QR is only needed while the slip is missing.
-  const qr = order.status === "pending" && order.slipAmount == null ? await payQr(order.price) : null;
+  const qr =
+    order.status !== "pending" || order.slipAmount != null
+      ? null
+      : row.pay_qr
+        ? await QRCode.toDataURL(row.pay_qr, { margin: 1, width: 320 }).catch(() => null)
+        : await payQr(order.price);
   return { order, qr, payeeName: payment.promptPayName || null, serverNow: new Date().toISOString() };
 }
 
@@ -250,13 +361,13 @@ export async function attachSlip(userId: string, id: string, imageHash: string, 
     const used = await sql<{ id: string }>`select id from orders where slip_hash = ${imageHash}`;
     if (used.length && used[0]?.id !== id) {
       // Same image as another order: remember why, so the order page can say so.
-      const { unavailableCheck } = await import("./slipok");
       const check = { ...unavailableCheck("same slip image as another order"), result: "duplicate" as const };
       await sql`update orders set slip_check = ${JSON.stringify(check)}::jsonb, updated_at = now() where id = ${id}`;
       return { ok: false as const, error: "duplicate" as const };
     }
 
-    const price = Number(row.price);
+    // Automatic-payment orders show price + satang in the QR: that is what the slip should say.
+    const price = num(row.pay_amount) ?? Number(row.price);
     const payment = await getPaymentSettings();
     const { verifySlipWithSlipOk } = await import("./slipok.server");
     let check = await verifySlipWithSlipOk(bytes, price, payment.promptPayId);

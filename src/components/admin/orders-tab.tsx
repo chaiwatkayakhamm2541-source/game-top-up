@@ -163,7 +163,7 @@ export function AdminOrders() {
                   <td>
                     <Baht value={order.price} />
                     <br />
-                    <small className={order.slipAmount != null && order.slipAmount !== order.price ? "error" : "muted"}>
+                    <small className={order.slipAmount != null && order.slipAmount !== (order.payAmount ?? order.price) ? "error" : "muted"}>
                       {order.channel !== "W"
                         ? tx("บันทึกโดยแอดมิน", "entered by admin")
                         : order.slipAmount != null
