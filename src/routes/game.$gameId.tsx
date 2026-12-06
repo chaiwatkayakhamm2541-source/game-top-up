@@ -3,13 +3,14 @@ import { useState, type FormEvent } from "react";
 import { Baht, ShopShell } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang, usePageTitle } from "@/lib/i18n";
-import { findGame } from "@/lib/shop/catalog";
+import { useShop } from "@/lib/shop/use-shop";
 import { createOrder } from "@/lib/shop/orders";
 
 export const Route = createFileRoute("/game/$gameId")({ component: GamePage });
 
 function GamePage() {
   const { gameId } = Route.useParams();
+  const { findGame } = useShop();
   const game = findGame(gameId);
   const { tx } = useLang();
   const navigate = useNavigate();

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
-import { findGame } from "@/lib/shop/catalog";
 import { listMyOrders } from "@/lib/shop/orders";
 import { STATUS_TEXT, type Order } from "@/lib/shop/types";
 
@@ -52,7 +51,7 @@ function OrderList() {
         <li key={order.id}>
           <Link to="/order/$orderId" params={{ orderId: order.id }} className="card order-row">
             <span>
-              <strong>{findGame(order.gameId)?.name ?? order.gameId}</strong> · {order.packageLabel}
+              <strong>{order.gameName ?? order.gameId}</strong> · {order.packageLabel}
               <br />
               <small className="muted">
                 {order.id} · {new Date(order.createdAt).toLocaleString()}

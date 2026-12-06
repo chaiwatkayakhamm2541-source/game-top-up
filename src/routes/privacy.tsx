@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
-import { SHOP } from "@/lib/shop/config";
+import { useShop } from "@/lib/shop/use-shop";
 
 export const Route = createFileRoute("/privacy")({ component: PrivacyPage });
 
 // DRAFT — have this reviewed before launch (Thai PDPA applies to customer data).
 function PrivacyPage() {
   const { tx } = useLang();
-  usePageTitle(`นโยบายความเป็นส่วนตัว · ${SHOP.nameTh}`, `Privacy policy · ${SHOP.name}`);
+  const { settings } = useShop();
+  usePageTitle(`นโยบายความเป็นส่วนตัว · ${settings.nameTh}`, `Privacy policy · ${settings.nameEn}`);
   return (
     <ShopShell>
       <article className="card legal">

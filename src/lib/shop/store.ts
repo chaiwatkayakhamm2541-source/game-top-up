@@ -1,0 +1,161 @@
+import { createServerFn } from "@tanstack/react-start";
+import { authMiddleware } from "@/lib/auth/middleware";
+import { DEFAULT_SETTINGS, type ShopSettings } from "./types";
+
+const str = (value: unknown, max: number) =>
+  typeof value === "string" ? value.trim().slice(0, max) : "";
+const int = (value: unknown, min: number, max: number) => {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+};
+const obj = (data: unknown) => (data && typeof data === "object" ? (data as Record<string, unknown>) : {});
+
+async function admin(userId: string) {
+  const { requireAdmin } = await import("./orders.server");
+  return requireAdmin(userId);
+}
+
+/** Public: settings + visible catalog. Used by the root loader. */
+export const getShopData = createServerFn({ method: "GET" }).handler(async () => {
+  const { getShopData: load } = await import("./store.server");
+  return load();
+});
+
+export const adminGetSettings = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await admin(context.userId);
+    const { getShopSettings, getPaymentSettings } = await import("./store.server");
+    const [settings, payment] = await Promise.all([getShopSettings(), getPaymentSettings()]);
+    return { ...settings, ...payment };
+  });
+
+export const adminSaveSettings = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const row = obj(data);
+    const out: Partial<ShopSettings> & { promptPayId?: string; promptPayName?: string } = {};
+    for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof ShopSettings)[]) {
+      if (key in row) out[key] = str(row[key], key === "noticeTh" ? 500 : 200);
+    }
+    if ("promptPayId" in row) out.promptPayId = str(row.promptPayId, 20).replace(/[^\d]/g, "");
+    if ("promptPayName" in row) out.promptPayName = str(row.promptPayName, 100);
+    return out;
+  })
+  .handler(async ({ data, context }) => {
+    await admin(context.userId);
+    if (data.promptPayId && ![10, 13, 15].includes(data.promptPayId.length)) {
+      return { ok: false as const, error: "promptpay" as const };
+    }
+    if (data.contactUrl && !/^https:\/\//i.test(data.contactUrl)) {
+      return { ok: false as const, error: "url" as const };
+    }
+    const { saveSettings } = await import("./store.server");
+    await saveSettings(data);
+    return { ok: true as const };
+  });
+
+export const adminGetCatalog = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await admin(context.userId);
+    const { getCatalog } = await import("./store.server");
+    return getCatalog(true);
+  });
+
+export const adminSaveGame = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const row = obj(data);
+    const color = str(row.color, 7);
+    return {
+      id: str(row.id, 40) || undefined,
+      name: str(row.name, 80),
+      badge: str(row.badge, 4),
+      color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#6d5dfc",
+      playerIdLabelTh: str(row.playerIdLabelTh, 60) || "ไอดีผู้เล่น",
+      playerIdLabelEn: str(row.playerIdLabelEn, 60) || "Player ID",
+      needsServer: row.needsServer === true,
+      active: row.active !== false,
+      sort: int(row.sort, 0, 9999),
+    };
+  })
+  .handler(async ({ data, context }) => {
+    await admin(context.userId);
+    if (!data.name) return { ok: false as const, error: "name" as const };
+    const { upsertGame } = await import("./store.server");
+    return { ok: true as const, id: await upsertGame(data) };
+  });
+
+export const adminDeleteGame = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ id: str(obj(data).id, 40) }))
+  .handler(async ({ data, context }) => {
+    await admin(context.userId);
+    const { deleteGame } = await import("./store.server");
+    await deleteGame(data.id);
+    return { ok: true as const };
+  });
+
+export const adminSavePackage = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const row = obj(data);
+    const fullPrice = row.fullPrice == null || row.fullPrice === "" ? null : int(row.fullPrice, 1, 1_000_000);
+    return {
+      id: str(row.id, 40) || undefined,
+      gameId: str(row.gameId, 40),
+      label: str(row.label, 80),
+      price: int(row.price, 0, 1_000_000),
+      fullPrice,
+      active: row.active !== false,
+      sort: int(row.sort, 0, 9999),
+    };
+  })
+  .handler(async ({ data, context }) => {
+    await admin(context.userId);
+    if (!data.label) return { ok: false as const, error: "label" as const };
+    if (data.price < 1) return { ok: false as const, error: "price" as const };
+    const { upsertPackage } = await import("./store.server");
+    return { ok: true as const, id: await upsertPackage(data) };
+  });
+
+export const adminDeletePackage = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ id: str(obj(data).id, 40) }))
+  .handler(async ({ data, context }) => {
+    await admin(context.userId);
+    const { deletePackage } = await import("./store.server");
+    await deletePackage(data.id);
+    return { ok: true as const };
+  });
+
+export const adminListAdmins = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await admin(context.userId);
+    const { listAdmins } = await import("./store.server");
+    return listAdmins();
+  });
+
+export const adminAddAdmin = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ email: str(obj(data).email, 200).toLowerCase() }))
+  .handler(async ({ data, context }) => {
+    await admin(context.userId);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return { ok: false as const, error: "email" as const };
+    const { addAdmin } = await import("./store.server");
+    await addAdmin(data.email);
+    return { ok: true as const };
+  });
+
+export const adminRemoveAdmin = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ email: str(obj(data).email, 200).toLowerCase() }))
+  .handler(async ({ data, context }) => {
+    const me = await admin(context.userId);
+    if (me.trim().toLowerCase() === data.email) return { ok: false as const, error: "self" as const };
+    const { removeAdmin } = await import("./store.server");
+    await removeAdmin(data.email);
+    return { ok: true as const };
+  });

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
-import { SHOP } from "@/lib/shop/config";
+import { useShop } from "@/lib/shop/use-shop";
 
 export const Route = createFileRoute("/terms")({ component: TermsPage });
 
@@ -9,7 +9,8 @@ export const Route = createFileRoute("/terms")({ component: TermsPage });
 // publisher allows reselling its in-game currency.
 function TermsPage() {
   const { tx } = useLang();
-  usePageTitle(`เงื่อนไขการใช้บริการ · ${SHOP.nameTh}`, `Terms · ${SHOP.name}`);
+  const { settings } = useShop();
+  usePageTitle(`เงื่อนไขการใช้บริการ · ${settings.nameTh}`, `Terms · ${settings.nameEn}`);
   return (
     <ShopShell>
       <article className="card legal">

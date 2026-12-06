@@ -3,13 +3,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { UserButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
-import { SHOP } from "@/lib/shop/config";
+import { useShop } from "@/lib/shop/use-shop";
 import { amIAdmin } from "@/lib/shop/orders";
 
 export function ShopShell({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <ShopHeader />
+      <ShopNotice />
       <main className="page">{children}</main>
     </div>
   );
@@ -17,6 +18,7 @@ export function ShopShell({ children }: { children: ReactNode }) {
 
 function ShopHeader() {
   const { tx, lang, setLang } = useLang();
+  const { settings } = useShop();
   const { user, isPending } = useCurrentUserState();
   const [admin, setAdmin] = useState(false);
   useEffect(() => {
@@ -30,7 +32,7 @@ function ShopHeader() {
     <header className="topbar">
       <Link to="/" className="brand">
         <img src="/favicon.svg" alt="" className="brand-logo" />
-        <span>{lang === "en" ? SHOP.name : SHOP.nameTh}</span>
+        <span>{lang === "en" ? settings.nameEn : settings.nameTh}</span>
       </Link>
       <nav className="topnav">
         <Link to="/" activeOptions={{ exact: true }}>
@@ -57,4 +59,10 @@ function ShopHeader() {
 
 export function Baht({ value }: { value: number }) {
   return <>฿{value.toLocaleString("en-US", { maximumFractionDigits: 2 })}</>;
+}
+
+function ShopNotice() {
+  const { settings } = useShop();
+  if (!settings.noticeTh) return null;
+  return <p className="shop-notice">{settings.noticeTh}</p>;
 }

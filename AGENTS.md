@@ -15,7 +15,10 @@ and other agents (Codex, Cursor) follow the same rules.
   commit a QR image or account number.
 - **Before adding a game**, check that the publisher's terms allow reselling
   its in-game currency or top-ups.
-- Admins come from `ADMIN_EMAILS` in `.env`, never hard-coded emails.
+- Admins come from `ADMIN_EMAILS` in `.env` plus the `admin_emails` table
+  (managed in /admin), never hard-coded emails.
+- Anything the owner may want to change (shop text, PromptPay, games, prices,
+  admins) belongs in the database with an /admin editor, not in code.
 - Report progress with a percentage and the current step.
 
 ## Stack
@@ -23,6 +26,7 @@ and other agents (Codex, Cursor) follow the same rules.
 - TanStack Start (React 19, file routes in `src/routes/`), Vite, Tailwind v4.
 - Postgres via `getSql()` from `@/lib/db`. With `DATABASE_URL` set it uses that
   database; without it, an in-memory PGlite (data resets on restart).
+- `npm run dev` and `npm run build` apply `migrations/*.sql` to `DATABASE_URL`.
 - Schema lives only in `migrations/*.sql` (applied in name order, tracked in
   `_migrations`). Add a new numbered file; never edit an applied one.
 - Better Auth (`src/lib/auth/`): email/password always on; Google when
@@ -32,20 +36,23 @@ and other agents (Codex, Cursor) follow the same rules.
 
 ## Where the shop lives
 
-| What | File |
+| What | Where |
 | --- | --- |
-| Shop name, tagline, contact link | `src/lib/shop/config.ts` |
-| Games, packages, prices | `src/lib/shop/catalog.ts` |
+| Shop name, tagline, contact, notice, PromptPay | DB `shop_settings`, edited in /admin → ตั้งค่าร้าน (`src/components/admin/settings-tab.tsx`) |
+| Games, packages, prices | DB `games` / `packages`, edited in /admin → เกมและราคา (`catalog-tab.tsx`) |
+| Admins | `ADMIN_EMAILS` + DB `admin_emails`, edited in /admin → แอดมิน |
+| Server logic | `src/lib/shop/store.server.ts` (settings, catalog, admins), `orders.server.ts` |
+| Server functions | `src/lib/shop/store.ts`, `src/lib/shop/orders.ts` |
+| Client access to settings + catalog | `useShop()` from `src/lib/shop/use-shop.tsx` (root route loader) |
 | Colors | `@theme` block at the top of `src/styles.css` |
 | Logo / favicon | `public/favicon.svg` |
-| Orders (server) | `src/lib/shop/orders.server.ts`, server fns in `orders.ts` |
 | PromptPay QR payload | `src/lib/shop/promptpay.ts` |
 | Slip amount reader (OCR) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
-| Pages | `src/routes/index.tsx`, `game.$gameId.tsx`, `order.$orderId.tsx`, `orders.tsx`, `admin.tsx` |
 
 Order flow: `pending` → customer uploads slip → amount matches → `slip_ok` →
-admin checks the bank and marks `done` (or `rejected`). The OCR only reads the
-image; a matching slip is not proof of payment.
+admin checks the bank, ticks the bank checkbox and marks `done` (or `rejected`).
+The server refuses `done` without that confirmation and records who confirmed.
+The OCR only reads the image; a matching slip is not proof of payment.
 
 ## Checks before you call work done
 

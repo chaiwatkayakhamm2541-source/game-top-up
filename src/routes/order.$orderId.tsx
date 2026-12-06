@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
-import { findGame } from "@/lib/shop/catalog";
 import { getOrder, submitSlip } from "@/lib/shop/orders";
 import { slipPayload } from "@/lib/shop/slip-upload";
 import { STATUS_TEXT, type OrderView } from "@/lib/shop/types";
@@ -51,8 +50,7 @@ function OrderDetail() {
   if (view === undefined) return <p className="muted">{tx("กำลังโหลด…", "Loading…")}</p>;
   if (view === null) return <p className="card">{tx("ไม่พบออเดอร์นี้", "Order not found.")}</p>;
   const { order, qr, payeeName } = view;
-  const game = findGame(order.gameId);
-
+  
   async function onFile(file: File | undefined) {
     if (!file) return;
     setBusy(true);
@@ -94,7 +92,7 @@ function OrderDetail() {
         <span className={`status status-${order.status}`}>{tx(STATUS_TEXT[order.status].th, STATUS_TEXT[order.status].en)}</span>
         <dl className="order-facts">
           <dt>{tx("เกม", "Game")}</dt>
-          <dd>{game?.name ?? order.gameId}</dd>
+          <dd>{order.gameName ?? order.gameId}</dd>
           <dt>{tx("แพ็กเกจ", "Package")}</dt>
           <dd>{order.packageLabel}</dd>
           <dt>{tx("ไอดีผู้เล่น", "Player ID")}</dt>

@@ -1,18 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
-import { GAMES } from "@/lib/shop/catalog";
-import { SHOP } from "@/lib/shop/config";
+import { useShop } from "@/lib/shop/use-shop";
 
 export const Route = createFileRoute("/")({ component: HomePage });
 
 function HomePage() {
   const { tx } = useLang();
-  usePageTitle(SHOP.nameTh, SHOP.name);
+  const { settings, games } = useShop();
+  usePageTitle(settings.nameTh, settings.nameEn);
   return (
     <ShopShell>
       <section className="hero">
-        <h1>{tx(SHOP.taglineTh, SHOP.taglineEn)}</h1>
+        <h1>{tx(settings.taglineTh, settings.taglineEn)}</h1>
         <p>
           {tx(
             "เลือกเกม ใส่ไอดี จ่ายผ่าน PromptPay แล้วอัปโหลดสลิป ทีมงานเติมให้ทันที",
@@ -24,9 +24,10 @@ function HomePage() {
         <h2 id="games-title" className="section-title">
           {tx("เลือกเกม", "Choose a game")}
         </h2>
+        {!games.length ? <p className="card muted">{tx("ยังไม่มีเกมในร้าน", "No games yet.")}</p> : null}
         <ul className="game-grid">
-          {GAMES.map((game) => {
-            const from = Math.min(...game.packages.map((p) => p.price));
+          {games.map((game) => {
+            const from = game.packages.length ? Math.min(...game.packages.map((p) => p.price)) : null;
             return (
               <li key={game.id}>
                 <Link to="/game/$gameId" params={{ gameId: game.id }} className="game-card">
@@ -34,9 +35,11 @@ function HomePage() {
                     {game.badge}
                   </span>
                   <span className="game-name">{game.name}</span>
-                  <span className="game-from">
-                    {tx("เริ่มต้น", "From")} ฿{from}
-                  </span>
+                  {from != null ? (
+                    <span className="game-from">
+                      {tx("เริ่มต้น", "From")} ฿{from}
+                    </span>
+                  ) : null}
                 </Link>
               </li>
             );

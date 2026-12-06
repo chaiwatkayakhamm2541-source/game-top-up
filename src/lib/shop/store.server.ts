@@ -1,0 +1,208 @@
+import { getSql } from "@/lib/db";
+import {
+  DEFAULT_SETTINGS,
+  type Game,
+  type Package,
+  type PaymentSettings,
+  type ShopData,
+  type ShopSettings,
+} from "./types";
+
+const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof ShopSettings)[];
+
+async function readSettingRows() {
+  const sql = await getSql();
+  const rows = await sql<{ key: string; value: string }>`select key, value from shop_settings`;
+  return new Map(rows.map((row) => [row.key, row.value]));
+}
+
+export async function getShopSettings(): Promise<ShopSettings> {
+  const rows = await readSettingRows();
+  const settings = { ...DEFAULT_SETTINGS };
+  for (const key of SETTING_KEYS) {
+    const value = rows.get(key);
+    if (value != null) settings[key] = value;
+  }
+  return settings;
+}
+
+/** Web setting wins; the .env value is only a fallback. */
+export async function getPaymentSettings(): Promise<PaymentSettings> {
+  const rows = await readSettingRows();
+  return {
+    promptPayId: rows.get("promptPayId") ?? process.env.PROMPTPAY_ID?.trim() ?? "",
+    promptPayName: rows.get("promptPayName") ?? process.env.PROMPTPAY_NAME?.trim() ?? "",
+  };
+}
+
+export async function saveSettings(values: Partial<ShopSettings & PaymentSettings>) {
+  const sql = await getSql();
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) continue;
+    await sql`
+      insert into shop_settings (key, value, updated_at) values (${key}, ${value}, now())
+      on conflict (key) do update set value = excluded.value, updated_at = now()
+    `;
+  }
+}
+
+type GameRow = {
+  id: string;
+  name: string;
+  badge: string;
+  color: string;
+  player_id_label_th: string;
+  player_id_label_en: string;
+  needs_server: boolean;
+  active: boolean;
+  sort: number;
+};
+type PackageRow = {
+  id: string;
+  game_id: string;
+  label: string;
+  price: number;
+  full_price: number | null;
+  active: boolean;
+  sort: number;
+};
+
+export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
+  const sql = await getSql();
+  const games = await sql<GameRow>`select * from games order by sort, created_at`;
+  const packs = await sql<PackageRow>`select * from packages order by sort, price, created_at`;
+  const byGame = new Map<string, Package[]>();
+  for (const row of packs) {
+    if (!includeHidden && !row.active) continue;
+    const list = byGame.get(row.game_id) ?? [];
+    list.push({
+      id: row.id,
+      gameId: row.game_id,
+      label: row.label,
+      price: Number(row.price),
+      fullPrice: row.full_price == null ? null : Number(row.full_price),
+      active: row.active,
+      sort: Number(row.sort),
+    });
+    byGame.set(row.game_id, list);
+  }
+  return games
+    .filter((row) => includeHidden || row.active)
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      badge: row.badge,
+      color: row.color,
+      playerIdLabelTh: row.player_id_label_th,
+      playerIdLabelEn: row.player_id_label_en,
+      needsServer: row.needs_server,
+      active: row.active,
+      sort: Number(row.sort),
+      packages: byGame.get(row.id) ?? [],
+    }));
+}
+
+export async function getShopData(): Promise<ShopData> {
+  const [settings, games] = await Promise.all([getShopSettings(), getCatalog(false)]);
+  return { settings, games };
+}
+
+/** An active game + active package, for creating orders. */
+export async function findActivePackage(gameId: string, packageId: string) {
+  const sql = await getSql();
+  const rows = await sql<GameRow & { pack_id: string; label: string; price: number }>`
+    select g.*, p.id as pack_id, p.label, p.price
+    from packages p join games g on g.id = p.game_id
+    where g.id = ${gameId} and p.id = ${packageId} and g.active and p.active
+  `;
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    game: { id: row.id, name: row.name, needsServer: row.needs_server },
+    pack: { id: row.pack_id, label: row.label, price: Number(row.price) },
+  };
+}
+
+function slug(text: string) {
+  const base = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24);
+  return `${base || "item"}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export type GameInput = Omit<Game, "id" | "packages"> & { id?: string };
+export type PackageInput = Omit<Package, "id"> & { id?: string };
+
+export async function upsertGame(input: GameInput) {
+  const sql = await getSql();
+  const id = input.id || slug(input.name);
+  await sql`
+    insert into games (id, name, badge, color, player_id_label_th, player_id_label_en, needs_server, active, sort)
+    values (${id}, ${input.name}, ${input.badge}, ${input.color}, ${input.playerIdLabelTh},
+            ${input.playerIdLabelEn}, ${input.needsServer}, ${input.active}, ${input.sort})
+    on conflict (id) do update set
+      name = excluded.name, badge = excluded.badge, color = excluded.color,
+      player_id_label_th = excluded.player_id_label_th, player_id_label_en = excluded.player_id_label_en,
+      needs_server = excluded.needs_server, active = excluded.active, sort = excluded.sort
+  `;
+  return id;
+}
+
+export async function deleteGame(id: string) {
+  const sql = await getSql();
+  await sql`delete from games where id = ${id}`;
+}
+
+export async function upsertPackage(input: PackageInput) {
+  const sql = await getSql();
+  const id = input.id || slug(input.label);
+  await sql`
+    insert into packages (id, game_id, label, price, full_price, active, sort)
+    values (${id}, ${input.gameId}, ${input.label}, ${input.price}, ${input.fullPrice}, ${input.active}, ${input.sort})
+    on conflict (id) do update set
+      label = excluded.label, price = excluded.price, full_price = excluded.full_price,
+      active = excluded.active, sort = excluded.sort
+  `;
+  return id;
+}
+
+export async function deletePackage(id: string) {
+  const sql = await getSql();
+  await sql`delete from packages where id = ${id}`;
+}
+
+// ---- admins ----------------------------------------------------------------
+
+function envAdmins() {
+  return (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export async function listAdmins() {
+  const sql = await getSql();
+  const rows = await sql<{ email: string }>`select email from admin_emails order by added_at`;
+  return { fromEnv: envAdmins(), fromWeb: rows.map((row) => row.email) };
+}
+
+export async function isAdminEmail(email: string | null | undefined) {
+  const clean = email?.trim().toLowerCase();
+  if (!clean) return false;
+  if (envAdmins().includes(clean)) return true;
+  const sql = await getSql();
+  const rows = await sql`select 1 from admin_emails where email = ${clean}`;
+  return rows.length > 0;
+}
+
+export async function addAdmin(email: string) {
+  const sql = await getSql();
+  await sql`insert into admin_emails (email) values (${email.trim().toLowerCase()}) on conflict do nothing`;
+}
+
+export async function removeAdmin(email: string) {
+  const sql = await getSql();
+  await sql`delete from admin_emails where email = ${email.trim().toLowerCase()}`;
+}

@@ -1,4 +1,4 @@
-import { SHOP } from "@/lib/shop/config";
+import { useShop } from "@/lib/shop/use-shop";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type Lang = "th" | "en";
@@ -16,6 +16,7 @@ const LangContext = createContext<LangValue | null>(null);
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("th");
   const [ready, setReady] = useState(false);
+  const { settings } = useShop();
 
   useEffect(() => {
     const saved = localStorage.getItem(KEY);
@@ -31,10 +32,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     if (meta) {
       meta.setAttribute(
         "content",
-        lang === "en" ? SHOP.taglineEn : SHOP.taglineTh,
+        lang === "en" ? settings.taglineEn : settings.taglineTh,
       );
     }
-  }, [lang, ready]);
+  }, [lang, ready, settings]);
 
   const value: LangValue = {
     lang,

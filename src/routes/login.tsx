@@ -1,14 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ShopShell } from "@/components/shop-shell";
-import { SHOP } from "@/lib/shop/config";
+import { useShop } from "@/lib/shop/use-shop";
 import { GROK_PROVIDERS, authClient, authEnabled, signIn } from "@/lib/auth/client";
 import { useLang, usePageTitle } from "@/lib/i18n";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
   head: () => ({
-    meta: [{ title: `เข้าสู่ระบบ · ${SHOP.nameTh}` }],
+    meta: [{ title: "เข้าสู่ระบบ" }],
   }),
 });
 
@@ -25,7 +25,8 @@ function errorCode(message: string) {
 
 function LoginPage() {
   const { tx } = useLang();
-  usePageTitle(`เข้าสู่ระบบ · ${SHOP.nameTh}`, `Sign in · ${SHOP.name}`);
+  const { settings } = useShop();
+  usePageTitle(`เข้าสู่ระบบ · ${settings.nameTh}`, `Sign in · ${settings.nameEn}`);
   const navigate = useNavigate();
   const [step, setStep] = useState<"choose" | "email">("choose");
   const [mode, setMode] = useState<"in" | "up">("up");

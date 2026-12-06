@@ -3,18 +3,19 @@ import { LanguageProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/lib/auth/provider";
 import { LegalFooter } from "@/components/legal-footer";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
-import { SHOP } from "@/lib/shop/config";
+import { getShopData } from "@/lib/shop/store";
+import { ShopDataProvider } from "@/lib/shop/use-shop";
+import { DEFAULT_SETTINGS } from "@/lib/shop/types";
 import appCss from "../styles.css?url";
 
-const APP_NAME = SHOP.nameTh;
-
 export const Route = createRootRoute({
-  head: () => ({
+  loader: () => getShopData(),
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: APP_NAME },
-      { name: "description", content: SHOP.taglineTh },
+      { title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
+      { name: "description", content: loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh },
       { name: "theme-color", content: "#0b1020" },
     ],
     links: [
@@ -30,7 +31,12 @@ export const Route = createRootRoute({
       },
     ],
   }),
-  component: () => (
+  component: RootComponent,
+});
+
+function RootComponent() {
+  const shop = Route.useLoaderData();
+  return (
     <html lang="th" suppressHydrationWarning>
       <head>
         <HeadContent />
@@ -38,13 +44,15 @@ export const Route = createRootRoute({
       <body>
         <PreviewHostBridge />
         <AuthProvider>
-          <LanguageProvider>
-            <Outlet />
-            <LegalFooter />
-          </LanguageProvider>
+          <ShopDataProvider value={shop}>
+            <LanguageProvider>
+              <Outlet />
+              <LegalFooter />
+            </LanguageProvider>
+          </ShopDataProvider>
         </AuthProvider>
         <Scripts />
       </body>
     </html>
-  ),
-});
+  );
+}

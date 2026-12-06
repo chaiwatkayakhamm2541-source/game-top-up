@@ -83,9 +83,14 @@ export const adminSetStatus = createServerFn({ method: "POST" })
     const row = (data ?? {}) as Record<string, unknown>;
     const status = String(row.status);
     if (!(ORDER_STATUSES as string[]).includes(status)) throw new Error("Bad status");
-    return { id: str(row.id, 32), status: status as OrderStatus, note: str(row.note, 300) };
+    return {
+      id: str(row.id, 32),
+      status: status as OrderStatus,
+      note: str(row.note, 300),
+      bankChecked: row.bankChecked === true,
+    };
   })
   .handler(async ({ data, context }) => {
     const { adminSetStatus: set } = await import("./orders.server");
-    return set(context.userId, data.id, data.status, data.note);
+    return set(context.userId, data.id, data.status, data.note, data.bankChecked);
   });

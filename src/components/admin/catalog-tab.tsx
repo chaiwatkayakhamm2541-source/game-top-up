@@ -1,0 +1,253 @@
+import { useRouter } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { useLang } from "@/lib/i18n";
+import {
+  adminDeleteGame,
+  adminDeletePackage,
+  adminGetCatalog,
+  adminSaveGame,
+  adminSavePackage,
+} from "@/lib/shop/store";
+import type { Game, Package } from "@/lib/shop/types";
+
+const NEW_GAME: Game = {
+  id: "",
+  name: "",
+  badge: "",
+  color: "#6d5dfc",
+  playerIdLabelTh: "ไอดีผู้เล่น",
+  playerIdLabelEn: "Player ID",
+  needsServer: false,
+  active: true,
+  sort: 0,
+  packages: [],
+};
+
+export function CatalogTab() {
+  const { tx } = useLang();
+  const router = useRouter();
+  const [games, setGames] = useState<Game[] | null>(null);
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    setGames(await adminGetCatalog());
+  }, []);
+  useEffect(() => {
+    void load().catch(() => setMessage(tx("โหลดไม่สำเร็จ", "Could not load")));
+  }, [load, tx]);
+
+  async function afterChange(text: string) {
+    setMessage(text);
+    await load();
+    await router.invalidate();
+  }
+
+  if (!games) return <p className="muted">{message || tx("กำลังโหลด…", "Loading…")}</p>;
+
+  return (
+    <div className="catalog">
+      <p className="hint">
+        {tx(
+          "ก่อนเพิ่มเกม ตรวจเงื่อนไขของผู้พัฒนาเกมว่าอนุญาตให้ขายเติมเงินต่อหรือไม่ ปิด \"แสดงในร้าน\" เพื่อซ่อนโดยไม่ลบ",
+          "Before adding a game, check its publisher allows reselling top-ups. Untick \"Visible\" to hide without deleting.",
+        )}
+      </p>
+      {message ? (
+        <p className="notice-inline" role="status">
+          {message}
+        </p>
+      ) : null}
+      {games.map((game) => (
+        <GameEditor
+          key={game.id}
+          game={game}
+          onChanged={afterChange}
+        />
+      ))}
+      <GameEditor key={`new-${games.length}`} game={{ ...NEW_GAME, sort: games.length + 1 }} onChanged={afterChange} />
+    </div>
+  );
+}
+
+function GameEditor({ game, onChanged }: { game: Game; onChanged: (message: string) => Promise<void> }) {
+  const { tx } = useLang();
+  const [form, setForm] = useState(game);
+  const [busy, setBusy] = useState(false);
+  const isNew = !game.id;
+  const set = <K extends keyof Game>(key: K, value: Game[K]) => setForm({ ...form, [key]: value });
+
+  async function save() {
+    setBusy(true);
+    try {
+      const result = await adminSaveGame({ data: { ...form, packages: undefined } });
+      await onChanged(result.ok ? tx(`บันทึก "${form.name}" แล้ว`, `Saved "${form.name}"`) : tx("ใส่ชื่อเกมก่อน", "Enter a game name"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm(tx(`ลบ "${game.name}" และแพ็กเกจทั้งหมด? ออเดอร์เก่ายังอยู่`, `Delete "${game.name}" and its packages? Old orders stay.`)))
+      return;
+    await adminDeleteGame({ data: { id: game.id } });
+    await onChanged(tx("ลบแล้ว", "Deleted"));
+  }
+
+  return (
+    <details className="card game-editor" open={isNew ? false : undefined}>
+      <summary>
+        <span className="game-badge game-badge-sm" style={{ background: form.color }}>
+          {form.badge || "+"}
+        </span>
+        <strong>{isNew ? tx("เพิ่มเกมใหม่", "Add a game") : game.name}</strong>
+        {!isNew && !game.active ? <span className="status status-rejected">{tx("ซ่อนอยู่", "Hidden")}</span> : null}
+        {!isNew ? (
+          <span className="muted">
+            {game.packages.length} {tx("แพ็กเกจ", "packages")}
+          </span>
+        ) : null}
+      </summary>
+      <div className="editor-grid">
+        <label className="field">
+          {tx("ชื่อเกม", "Game name")}
+          <input value={form.name} onChange={(e) => set("name", e.target.value)} />
+        </label>
+        <label className="field">
+          {tx("ตัวย่อบนไอคอน", "Icon text")}
+          <input value={form.badge} maxLength={4} onChange={(e) => set("badge", e.target.value)} />
+        </label>
+        <label className="field">
+          {tx("สีไอคอน", "Icon color")}
+          <input type="color" value={form.color} onChange={(e) => set("color", e.target.value)} />
+        </label>
+        <label className="field">
+          {tx("ลำดับ", "Order")}
+          <input type="number" value={form.sort} onChange={(e) => set("sort", Number(e.target.value))} />
+        </label>
+        <label className="field">
+          {tx("ชื่อช่องไอดี (ไทย)", "ID field label (Thai)")}
+          <input value={form.playerIdLabelTh} onChange={(e) => set("playerIdLabelTh", e.target.value)} />
+        </label>
+        <label className="field">
+          {tx("ชื่อช่องไอดี (อังกฤษ)", "ID field label (English)")}
+          <input value={form.playerIdLabelEn} onChange={(e) => set("playerIdLabelEn", e.target.value)} />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={form.needsServer} onChange={(e) => set("needsServer", e.target.checked)} />
+          {tx("ต้องกรอกเซิร์ฟเวอร์ด้วย", "Needs a server / zone")}
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
+          {tx("แสดงในร้าน", "Visible")}
+        </label>
+      </div>
+      <div className="admin-save">
+        <button className="btn btn-primary btn-sm" type="button" disabled={busy} onClick={() => void save()}>
+          {isNew ? tx("เพิ่มเกม", "Add game") : tx("บันทึกเกม", "Save game")}
+        </button>
+        {!isNew ? (
+          <button className="btn btn-sm btn-danger" type="button" onClick={() => void remove()}>
+            {tx("ลบเกม", "Delete game")}
+          </button>
+        ) : null}
+      </div>
+      {!isNew ? (
+        <div className="package-editor">
+          <h3>{tx("แพ็กเกจและราคา", "Packages and prices")}</h3>
+          <div className="package-row package-row-head" aria-hidden="true">
+            <span>{tx("ชื่อแพ็กเกจ", "Package")}</span>
+            <span>{tx("ราคาขาย ฿", "Price ฿")}</span>
+            <span>{tx("ราคาเต็ม ฿", "Full price ฿")}</span>
+            <span>{tx("ลำดับ", "Order")}</span>
+            <span>{tx("แสดง", "Visible")}</span>
+            <span />
+          </div>
+          {game.packages.map((pack) => (
+            <PackageRow key={pack.id} pack={pack} onChanged={onChanged} />
+          ))}
+          <PackageRow
+            key={`new-${game.packages.length}`}
+            pack={{ id: "", gameId: game.id, label: "", price: 0, fullPrice: null, active: true, sort: game.packages.length + 1 }}
+            onChanged={onChanged}
+          />
+        </div>
+      ) : null}
+    </details>
+  );
+}
+
+function PackageRow({ pack, onChanged }: { pack: Package; onChanged: (message: string) => Promise<void> }) {
+  const { tx } = useLang();
+  const [form, setForm] = useState(pack);
+  const [busy, setBusy] = useState(false);
+  const isNew = !pack.id;
+
+  async function save() {
+    setBusy(true);
+    try {
+      const result = await adminSavePackage({ data: form });
+      await onChanged(
+        result.ok
+          ? tx(`บันทึก "${form.label}" แล้ว`, `Saved "${form.label}"`)
+          : result.error === "price"
+            ? tx("ราคาต้องมากกว่า 0", "Price must be above 0")
+            : tx("ใส่ชื่อแพ็กเกจก่อน", "Enter a package name"),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm(tx(`ลบ "${pack.label}"?`, `Delete "${pack.label}"?`))) return;
+    await adminDeletePackage({ data: { id: pack.id } });
+    await onChanged(tx("ลบแล้ว", "Deleted"));
+  }
+
+  return (
+    <div className="package-row">
+      <input
+        aria-label={tx("ชื่อแพ็กเกจ", "Package")}
+        placeholder={isNew ? tx("แพ็กเกจใหม่ เช่น 100 เพชร", "New package, e.g. 100 gems") : ""}
+        value={form.label}
+        onChange={(e) => setForm({ ...form, label: e.target.value })}
+      />
+      <input
+        aria-label={tx("ราคาขาย", "Price")}
+        type="number"
+        min={1}
+        value={form.price || ""}
+        onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
+      />
+      <input
+        aria-label={tx("ราคาเต็ม", "Full price")}
+        type="number"
+        min={1}
+        value={form.fullPrice ?? ""}
+        onChange={(e) => setForm({ ...form, fullPrice: e.target.value ? Number(e.target.value) : null })}
+      />
+      <input
+        aria-label={tx("ลำดับ", "Order")}
+        type="number"
+        value={form.sort}
+        onChange={(e) => setForm({ ...form, sort: Number(e.target.value) })}
+      />
+      <input
+        aria-label={tx("แสดง", "Visible")}
+        type="checkbox"
+        checked={form.active}
+        onChange={(e) => setForm({ ...form, active: e.target.checked })}
+      />
+      <span className="package-actions">
+        <button className="btn btn-sm btn-primary" type="button" disabled={busy} onClick={() => void save()}>
+          {isNew ? tx("เพิ่ม", "Add") : tx("บันทึก", "Save")}
+        </button>
+        {!isNew ? (
+          <button className="btn btn-sm btn-danger" type="button" onClick={() => void remove()}>
+            {tx("ลบ", "Delete")}
+          </button>
+        ) : null}
+      </span>
+    </div>
+  );
+}

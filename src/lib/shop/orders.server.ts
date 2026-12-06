@@ -1,14 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { getSql } from "@/lib/db";
-import { findPackage } from "./catalog";
 import { promptPayPayload } from "./promptpay";
+import { findActivePackage, getPaymentSettings, isAdminEmail } from "./store.server";
 import type { Order, OrderStatus, OrderView } from "./types";
 
 type Row = {
   id: string;
   user_id: string;
   game_id: string;
+  game_name: string | null;
   package_id: string;
   package_label: string;
   player_id: string;
@@ -17,6 +18,7 @@ type Row = {
   status: OrderStatus;
   slip_amount: string | null;
   admin_note: string | null;
+  bank_checked_by: string | null;
   created_at: string | Date;
   account_email?: string | null;
   account_name?: string | null;
@@ -26,6 +28,7 @@ function toOrder(row: Row): Order {
   return {
     id: row.id,
     gameId: row.game_id,
+    gameName: row.game_name,
     packageId: row.package_id,
     packageLabel: row.package_label,
     playerId: row.player_id,
@@ -34,26 +37,28 @@ function toOrder(row: Row): Order {
     status: row.status,
     slipAmount: row.slip_amount == null ? null : Number(row.slip_amount),
     adminNote: row.admin_note,
+    bankCheckedBy: row.bank_checked_by,
     createdAt: new Date(row.created_at).toISOString(),
     accountEmail: row.account_email ?? null,
     accountName: row.account_name ?? null,
   };
 }
 
-/** Admins are listed in ADMIN_EMAILS (comma separated). Never hard-code emails. */
+/** Admins: ADMIN_EMAILS in .env plus emails added in /admin. */
 export async function isAdminUser(userId: string) {
-  const admins = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
-  if (!admins.length) return false;
-  const sql = await getSql();
-  const rows = await sql<{ email: string }>`select email from "user" where id = ${userId}`;
-  return admins.includes(rows[0]?.email?.trim().toLowerCase() ?? "");
+  return isAdminEmail(await userEmail(userId));
 }
 
-async function requireAdmin(userId: string) {
-  if (!(await isAdminUser(userId))) throw new Error("Forbidden");
+async function userEmail(userId: string) {
+  const sql = await getSql();
+  const rows = await sql<{ email: string }>`select email from "user" where id = ${userId}`;
+  return rows[0]?.email ?? null;
+}
+
+export async function requireAdmin(userId: string) {
+  const email = await userEmail(userId);
+  if (!(await isAdminEmail(email))) throw new Error("Forbidden");
+  return email as string;
 }
 
 function newOrderId() {
@@ -68,15 +73,15 @@ export async function createOrder(
   userId: string,
   input: { gameId: string; packageId: string; playerId: string; serverId: string },
 ) {
-  const found = findPackage(input.gameId, input.packageId);
+  const found = await findActivePackage(input.gameId, input.packageId);
   if (!found) return { ok: false as const, error: "package" as const };
   if (!input.playerId) return { ok: false as const, error: "player" as const };
   if (found.game.needsServer && !input.serverId) return { ok: false as const, error: "server" as const };
   const sql = await getSql();
   const id = newOrderId();
   await sql`
-    insert into orders (id, user_id, game_id, package_id, package_label, player_id, server_id, price)
-    values (${id}, ${userId}, ${found.game.id}, ${found.pack.id}, ${found.pack.label},
+    insert into orders (id, user_id, game_id, game_name, package_id, package_label, player_id, server_id, price)
+    values (${id}, ${userId}, ${found.game.id}, ${found.game.name}, ${found.pack.id}, ${found.pack.label},
             ${input.playerId}, ${found.game.needsServer ? input.serverId : null}, ${found.pack.price})
   `;
   return { ok: true as const, id };
@@ -89,16 +94,16 @@ export async function getOrderView(userId: string, id: string): Promise<OrderVie
   if (!row) return null;
   if (row.user_id !== userId && !(await isAdminUser(userId))) return null;
   const order = toOrder(row);
-  const promptPayId = process.env.PROMPTPAY_ID?.trim();
+  const payment = await getPaymentSettings();
   let qr: string | null = null;
-  if (promptPayId && order.status === "pending") {
-    qr = await QRCode.toDataURL(promptPayPayload(promptPayId, order.price), { margin: 1, width: 320 });
+  if (payment.promptPayId && order.status === "pending") {
+    try {
+      qr = await QRCode.toDataURL(promptPayPayload(payment.promptPayId, order.price), { margin: 1, width: 320 });
+    } catch (error) {
+      console.error("[orders] bad PromptPay id", error);
+    }
   }
-  return {
-    order,
-    qr,
-    payeeName: process.env.PROMPTPAY_NAME?.trim() || null,
-  };
+  return { order, qr, payeeName: payment.promptPayName || null };
 }
 
 export async function listMyOrders(userId: string) {
@@ -155,11 +160,21 @@ export async function adminListOrders(userId: string, status: OrderStatus | "all
   return rows.map(toOrder);
 }
 
-export async function adminSetStatus(userId: string, id: string, status: OrderStatus, note: string) {
-  await requireAdmin(userId);
+export async function adminSetStatus(
+  userId: string,
+  id: string,
+  status: OrderStatus,
+  note: string,
+  bankChecked: boolean,
+) {
+  const email = await requireAdmin(userId);
+  // Slips can be faked: "done" requires the admin to confirm the money is in the bank.
+  if (status === "done" && !bankChecked) return { ok: false as const, error: "bank" as const };
   const sql = await getSql();
   await sql`
-    update orders set status = ${status}, admin_note = ${note || null}, updated_at = now()
+    update orders set status = ${status}, admin_note = ${note || null}, updated_at = now(),
+      bank_checked_by = case when ${status} = 'done' then ${email} else bank_checked_by end,
+      bank_checked_at = case when ${status} = 'done' then now() else bank_checked_at end
     where id = ${id}
   `;
   return { ok: true as const };
