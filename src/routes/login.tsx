@@ -60,7 +60,9 @@ function LoginPage() {
     if (!sessionPending && user && !user.isDevFallback) void navigate({ to: "/" });
   }, [sessionPending, user, navigate]);
 
-  const showGoogle = authEnabled && google && (googleSignIn || import.meta.env.VITE_GOOGLE_ENABLED === "true");
+  // Always show the Google button (owner's ask). If the server has no Google
+  // keys (e.g. a Vercel preview without them), clicking explains why instead.
+  const showGoogle = authEnabled && Boolean(google);
 
   const errorText =
     (
@@ -74,6 +76,7 @@ function LoginPage() {
         "need-email": tx("กรุณากรอกอีเมล", "Please enter your email"),
         popup: tx("เบราว์เซอร์บล็อกหน้าต่างลงชื่อ อนุญาตป๊อปอัปแล้วลองอีกครั้ง", "The browser blocked the sign-in window. Allow pop-ups and try again"),
         google: tx("เข้าสู่ระบบด้วย Google ไม่สำเร็จ", "Google sign-in failed"),
+        "google-off": tx("ยังไม่ได้เปิดใช้ Google บนเว็บนี้ (ต้องใส่ GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET ใน Vercel) ใช้อีเมลไปก่อนได้", "Google sign-in isn't set up on this site yet. Use email for now"),
         "mail-fail": tx("ส่งอีเมลไม่สำเร็จ ลองใหม่อีกครั้ง หรือติดต่อแอดมิน", "Could not send the email. Try again or contact us"),
         fail: tx("ลงชื่อไม่สำเร็จ ลองอีกครั้ง", "Sign-in failed. Try again"),
       } as Record<string, string>
@@ -223,6 +226,10 @@ function LoginPage() {
               onClick={() => {
                 setError("");
                 setDetail("");
+                if (!googleSignIn && import.meta.env.VITE_GOOGLE_ENABLED !== "true") {
+                  setError("google-off");
+                  return;
+                }
                 setGooglePending(true);
                 void signIn(google!.providerId, { callbackURL: "/", errorCallbackURL: "/login" })
                   .catch((caught: unknown) => {
