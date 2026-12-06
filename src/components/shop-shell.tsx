@@ -35,7 +35,7 @@ function ShopHeader() {
           <img src="/logo.webp" alt="" className="brand-logo" width={44} height={44} />
           <span className="brand-text">
             <span className="brand-name">{lang === "en" ? settings.nameEn : settings.nameTh}</span>
-            <span className="brand-sub">{tx("ร้านเติมโทเคนเกม", "Game token top-ups")}</span>
+            <span className="brand-sub">{tx("ร้านเติมเกมส์ RTSGAMETOPUP", "RTSGAMETOPUP game top-ups")}</span>
           </span>
         </Link>
         <nav className="topnav" aria-label={tx("เมนูหลัก", "Main menu")}>

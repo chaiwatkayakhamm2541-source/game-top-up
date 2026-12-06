@@ -3,23 +3,15 @@ import { useState, type FormEvent } from "react";
 import { GameBadge, Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
-import { savingRange } from "@/lib/shop/pack-display";
 import type { Game } from "@/lib/shop/types";
 
 export const Route = createFileRoute("/")({ component: HomePage });
-
-function fmt(n: number) {
-  return n.toLocaleString("en-US", { maximumFractionDigits: 1 });
-}
 
 function HomePage() {
   const { tx } = useLang();
   const { settings, games } = useShop();
   usePageTitle(settings.nameTh, settings.nameEn);
   const main = games.find((g) => g.packages.length) ?? null;
-  const packs = main?.packages ?? [];
-  const range = savingRange(packs);
-  const rangeText = range ? `${fmt(range.min)}–${fmt(range.max)}%` : null;
 
   return (
     <ShopShell wide>
@@ -44,19 +36,13 @@ function HomePage() {
             </Link>
           </div>
           <dl className="hero-stats">
-            {rangeText ? (
-              <div>
-                <dt>{rangeText}</dt>
-                <dd>{tx("ถูกกว่าเว็บทางการ", "cheaper than official")}</dd>
-              </div>
-            ) : null}
+            <div>
+              <dt>8–10%</dt>
+              <dd>{tx("ยิ่งเติมเยอะยิ่งถูก", "the more you top up, the cheaper")}</dd>
+            </div>
             <div>
               <dt>{games.length}</dt>
               <dd>{tx("เกมในร้าน", "games")}</dd>
-            </div>
-            <div>
-              <dt>PromptPay</dt>
-              <dd>{tx("ตรวจสลิปอัตโนมัติ", "auto slip check")}</dd>
             </div>
           </dl>
         </div>
@@ -66,8 +52,10 @@ function HomePage() {
       </section>
 
       <p className="promo-strip">
-        {rangeText ? tx(`ราคาถูกกว่าเว็บทางการ ${rangeText}`, `${rangeText} cheaper than official`) + " · " : ""}
-        {tx("ตรวจสลิปกับธนาคาร", "Slips checked with the bank")} · {tx("ไม่ต้องให้รหัสเกม", "No game password needed")}
+        {tx(
+          "ราคาถูกกว่า 8 - 10% ไม่ต้องให้รหัสเกมส์ ใช้เพียง UID และ Razer link",
+          "8–10% cheaper. No game password needed, just your UID and Razer link",
+        )}
       </p>
 
       <div className="page-inner">

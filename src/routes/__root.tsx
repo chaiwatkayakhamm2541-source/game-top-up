@@ -16,7 +16,7 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
       { name: "description", content: loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh },
-      { name: "theme-color", content: "#12205a" },
+      { name: "theme-color", content: "#1a1c20" },
     ],
     links: [
       { rel: "icon", type: "image/webp", href: "/logo.webp" },
