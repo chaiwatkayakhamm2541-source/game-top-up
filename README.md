@@ -40,7 +40,7 @@ npm run dev
 | `BETTER_AUTH_SECRET` | `npm run setup` ใส่ให้แล้ว ตอนขึ้นเว็บจริงให้ใส่ค่าเดียวกันใน Vercel |
 | `BETTER_AUTH_URL` | ที่อยู่เว็บจริง เช่น `https://ร้านคุณ.vercel.app` |
 | `ADMIN_EMAILS` | แอดมินคนแรก (`npm run setup` ใส่ให้) |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `VITE_GOOGLE_ENABLED=true` | ถ้าอยากให้ล็อกอินด้วย Google ไม่ตั้งก็สมัครด้วยอีเมลได้ |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | ถ้าอยากให้ล็อกอินด้วย Google (ปุ่มขึ้นเองเมื่อตั้งครบ 2 ค่า) ไม่ตั้งก็สมัครด้วยอีเมลได้ |
 
 ห้าม commit ไฟล์ `.env` (ตั้ง .gitignore ไว้แล้ว) เมื่อใส่ `DATABASE_URL` แล้ว `npm run dev` จะสร้างตารางให้เอง
 

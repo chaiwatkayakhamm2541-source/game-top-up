@@ -23,7 +23,9 @@ async function admin(userId: string) {
 /** Public: settings + visible catalog. Used by the root loader. */
 export const getShopData = createServerFn({ method: "GET" }).handler(async () => {
   const { getShopData: load } = await import("./store.server");
-  return load();
+  const data = await load();
+  const googleSignIn = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+  return { ...data, googleSignIn };
 });
 
 export const adminGetSettings = createServerFn({ method: "GET" })

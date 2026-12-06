@@ -109,6 +109,8 @@ export type CostSettings = {
 export type ShopData = {
   settings: ShopSettings;
   games: Game[];
+  /** True when the server has GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET. */
+  googleSignIn?: boolean;
 };
 
 export const DEFAULT_SETTINGS: ShopSettings = {

@@ -25,7 +25,7 @@ function errorCode(message: string) {
 
 function LoginPage() {
   const { tx } = useLang();
-  const { settings } = useShop();
+  const { settings, googleSignIn } = useShop();
   usePageTitle(`เข้าสู่ระบบ · ${settings.nameTh}`, `Sign in · ${settings.nameEn}`);
   const navigate = useNavigate();
   const [step, setStep] = useState<"choose" | "email">("choose");
@@ -87,7 +87,7 @@ function LoginPage() {
           <h1>{tx("เข้าสู่ระบบ / สมัครสมาชิก", "Sign in / Register")}</h1>
           {step === "choose" ? (
             <div className="login-choices">
-              {authEnabled && google && import.meta.env.VITE_GOOGLE_ENABLED === "true" ? (
+              {authEnabled && google && (googleSignIn || import.meta.env.VITE_GOOGLE_ENABLED === "true") ? (
                 <button
                   className="btn btn-google"
                   type="button"
