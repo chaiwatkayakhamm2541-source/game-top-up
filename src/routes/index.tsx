@@ -61,7 +61,7 @@ function HomePage() {
           </dl>
         </div>
         <div className="hero-art">
-          <img src="/mascot.webp" alt={settings.nameTh} width={540} height={564} />
+          <img src="/mascot.webp" alt={settings.nameTh} width={715} height={720} />
         </div>
       </section>
 
