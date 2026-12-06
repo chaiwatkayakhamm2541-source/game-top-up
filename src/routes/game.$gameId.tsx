@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { Baht, ShopShell } from "@/components/shop-shell";
+import { RazerLinkOrder } from "@/components/razer-link-order";
+import { Baht, GameBadge, ShopShell } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
@@ -37,6 +38,56 @@ function GamePage() {
   }
 
   const selected = game.packages.find((p) => p.id === packageId) ?? null;
+  const packageGrid = (
+    <div className="package-grid">
+      {game.packages.map((pack) => (
+        <label key={pack.id} className={`package ${pack.id === packageId ? "is-selected" : ""}`}>
+          <input
+            type="radio"
+            name="package"
+            value={pack.id}
+            checked={pack.id === packageId}
+            onChange={() => setPackageId(pack.id)}
+          />
+          {pack.tag ? <span className="pack-tag">{pack.tag}</span> : null}
+          <span className="package-label">{pack.label}</span>
+          <span className="package-price">
+            <Baht value={pack.price} />
+            {pack.fullPrice ? (
+              <s className="package-full">
+                <Baht value={pack.fullPrice} />
+              </s>
+            ) : null}
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+  const head = (
+    <div className="game-head">
+      <GameBadge game={game} className="game-badge-lg" />
+      <div>
+        <h1>{game.name}</h1>
+        {game.topupUrl ? (
+          <p className="muted">
+            {tx(
+              "โอนเงิน → ส่งลิงค์ Razer Gold → แอดมินเติมให้ภายใน 15 นาที",
+              "Pay → send a Razer Gold link → topped up within 15 minutes",
+            )}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  if (game.topupUrl) {
+    return (
+      <ShopShell>
+        {head}
+        <RazerLinkOrder game={game} packageId={packageId} packageGrid={packageGrid} />
+      </ShopShell>
+    );
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -61,38 +112,11 @@ function GamePage() {
 
   return (
     <ShopShell>
-      <div className="game-head">
-        <span className="game-badge game-badge-lg" style={{ background: game.color }}>
-          {game.badge}
-        </span>
-        <h1>{game.name}</h1>
-      </div>
+      {head}
       <form className="order-form" onSubmit={onSubmit}>
         <fieldset className="card">
           <legend>{tx("1. เลือกแพ็กเกจ", "1. Choose a package")}</legend>
-          <div className="package-grid">
-            {game.packages.map((pack) => (
-              <label key={pack.id} className={`package ${pack.id === packageId ? "is-selected" : ""}`}>
-                <input
-                  type="radio"
-                  name="package"
-                  value={pack.id}
-                  checked={pack.id === packageId}
-                  onChange={() => setPackageId(pack.id)}
-                />
-                {pack.tag ? <span className="pack-tag">{pack.tag}</span> : null}
-                <span className="package-label">{pack.label}</span>
-                <span className="package-price">
-                  <Baht value={pack.price} />
-                  {pack.fullPrice ? (
-                    <s className="package-full">
-                      <Baht value={pack.fullPrice} />
-                    </s>
-                  ) : null}
-                </span>
-              </label>
-            ))}
-          </div>
+          {packageGrid}
         </fieldset>
         <fieldset className="card">
           <legend>{tx("2. ข้อมูลผู้เล่น", "2. Player details")}</legend>

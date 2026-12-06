@@ -103,3 +103,21 @@ function ShopNotice() {
   if (!settings.noticeTh) return null;
   return <p className="shop-notice">{settings.noticeTh}</p>;
 }
+
+/** Game tile: cover art when the game has one, else the short text on its color. */
+export function GameBadge({
+  game,
+  className = "",
+}: {
+  game: { name: string; badge: string; color: string; image?: string };
+  className?: string;
+}) {
+  if (game.image) {
+    return <img className={`game-badge game-badge-img ${className}`} src={game.image} alt={game.name} loading="lazy" />;
+  }
+  return (
+    <span className={`game-badge ${className}`} style={{ background: game.color }}>
+      {game.badge}
+    </span>
+  );
+}
