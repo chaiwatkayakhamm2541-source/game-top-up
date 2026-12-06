@@ -3,6 +3,7 @@ import { LanguageProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/lib/auth/provider";
 import { LegalFooter } from "@/components/legal-footer";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { PageBackdrop } from "@/components/page-backdrop";
 import { getShopData } from "@/lib/shop/store";
 import { ShopDataProvider } from "@/lib/shop/use-shop";
 import { DEFAULT_SETTINGS } from "@/lib/shop/types";
@@ -45,6 +46,7 @@ function RootComponent() {
         <PreviewHostBridge />
         <AuthProvider>
           <ShopDataProvider value={shop}>
+            <PageBackdrop />
             <LanguageProvider>
               <Outlet />
               <LegalFooter />
