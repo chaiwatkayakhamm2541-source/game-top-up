@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Baht } from "@/components/shop-shell";
 import { useLang } from "@/lib/i18n";
 import { CHANNELS } from "@/lib/shop/order-number";
+import { slipCheckLabel, type SlipCheck } from "@/lib/shop/slipok";
 import { adminExportCsv, adminListOrders, adminSetBonus, adminSetStatus } from "@/lib/shop/orders";
 import { ORDER_STATUSES, STATUS_TEXT, type Channel, type Order, type OrderStatus } from "@/lib/shop/types";
 import { ManualOrderForm } from "./manual-order";
@@ -169,6 +170,7 @@ export function AdminOrders() {
                           ? `${tx("สลิป", "slip")} ฿${order.slipAmount}`
                           : tx("ยังไม่มีสลิป", "no slip")}
                     </small>
+                    {order.slipCheck ? <SlipCheckBadge check={order.slipCheck} /> : null}
                   </td>
                   <td>
                     {order.cost != null ? (
@@ -238,8 +240,8 @@ export function AdminOrders() {
       )}
       <p className="hint">
         {tx(
-          "ระบบอ่านยอดจากรูปสลิปเท่านั้น สลิปปลอมได้ ต้องเปิดแอปธนาคารเช็กว่าเงินเข้าจริงแล้วติ๊กช่องก่อน ถึงจะกด \"เติมแล้ว\" ได้",
-          "The system only reads the slip image, and slips can be faked. Check your bank app and tick the box before marking done.",
+          "SlipOK ตรวจสลิปกับธนาคารให้ (ยอด, บัญชีผู้รับ, สลิปซ้ำ) แต่ยังต้องเปิดแอปธนาคารเช็กว่าเงินเข้าจริงแล้วติ๊กช่องก่อน ถึงจะกด \"เติมแล้ว\" ได้ ถ้าขึ้น \"SlipOK ตรวจไม่ได้\" ระบบแค่อ่านยอดจากรูป ซึ่งปลอมได้",
+          "SlipOK checks slips with the bank (amount, receiver, reuse), but you still check your bank app and tick the box before marking done. When it says SlipOK was unavailable, the amount was only read from the image, which can be faked.",
         )}
       </p>
     </>
@@ -267,6 +269,31 @@ function RazerLinkCell({ link }: { link: string }) {
         {copied ? tx("คัดลอกแล้ว", "Copied") : tx("คัดลอก", "Copy")}
       </button>
       <small className="muted link-cell">{link.replace(/^https:\/\//, "")}</small>
+    </div>
+  );
+}
+
+function SlipCheckBadge({ check }: { check: SlipCheck }) {
+  const { tx } = useLang();
+  const label = slipCheckLabel(check);
+  const details = [
+    check.sender ? `${tx("ผู้โอน", "From")}: ${check.sender}` : "",
+    check.receiver || check.receiverAccount
+      ? `${tx("ผู้รับ", "To")}: ${[check.receiver, check.receiverAccount].filter(Boolean).join(" ")}`
+      : "",
+    check.transferredAt ? `${tx("เวลาโอน", "Sent")}: ${check.transferredAt}` : "",
+    check.transRef ? `Ref: ${check.transRef}` : "",
+    check.result !== "verified" && check.message ? `${check.code ?? ""} ${check.message}`.trim() : "",
+  ].filter(Boolean);
+  return (
+    <div className={`slip-check slip-check-${label.tone}`}>
+      <b>
+        {label.tone === "ok" ? "✓ " : label.tone === "bad" ? "✗ " : "! "}
+        {tx(label.th, label.en)}
+      </b>
+      {details.map((line) => (
+        <small key={line}>{line}</small>
+      ))}
     </div>
   );
 }

@@ -51,7 +51,8 @@ and other agents (Codex, Cursor) follow the same rules.
 | Pack savings helpers | `src/lib/shop/pack-display.ts` |
 | Supplier rate sync (SuperSix → `usdRate`) | `src/lib/shop/supplier-rate.ts` (pure), `supplier-rate.server.ts`, `/api/cron/supplier-rate`, `.github/workflows/supplier-rate.yml`, card in ตั้งค่าร้าน |
 | PromptPay QR payload | `src/lib/shop/promptpay.ts` |
-| Slip amount reader (OCR) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
+| Slip amount reader (OCR, fallback) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
+| SlipOK bank slip check | `src/lib/shop/slipok.ts` (pure), `slipok.server.ts`, `orders.slip_check`, card in ตั้งค่าร้าน (`slipok-card.tsx`) |
 
 Order numbers: `ORD-{W|L|D}-YYMM-NNNNN` (W web, L LINE, D Discord; YYMM in
 Bangkok time). **One running number per month shared by all channels**
@@ -71,6 +72,14 @@ shown as a banner in /admin until acknowledged.
 The owner's Google Sheet "บันทึกการขาย (โครงสร้างตรงกับเว็บ)" has the same
 columns as the CSV export (`EXPORT_HEADERS` in `orders.server.ts`); keep them in
 sync when adding columns.
+
+Slip check: with `SLIPOK_BRANCH_ID` + `SLIPOK_API_KEY` set (Vercel env vars
+only), every slip goes to SlipOK with `amount` = order price and `log: true`.
+Bank-confirmed + amount + receiver match → `slip_ok`; wrong receiver, fake or
+reused slips (SlipOK 1012, same image, same `slip_trans_ref`) stay `pending` and
+the order page says why. When SlipOK is unset or down (quota, bank delay),
+it falls back to the OCR amount reader. The result is shown to admins in
+/admin → ออเดอร์. Admins still tick the bank checkbox (owner's rule).
 
 Order flow: `pending` → customer uploads slip → amount matches → `slip_ok` →
 admin checks the bank, ticks the bank checkbox and marks `done` (or `rejected`).
