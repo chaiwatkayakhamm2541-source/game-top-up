@@ -63,6 +63,9 @@ type GameRow = {
   player_id_label_th: string;
   player_id_label_en: string;
   needs_server: boolean;
+  image: string | null;
+  topup_url: string | null;
+  guide_image: string | null;
   active: boolean;
   sort: number;
 };
@@ -112,6 +115,9 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       playerIdLabelTh: row.player_id_label_th,
       playerIdLabelEn: row.player_id_label_en,
       needsServer: row.needs_server,
+      image: row.image ?? "",
+      topupUrl: row.topup_url ?? "",
+      guideImage: row.guide_image ?? "",
       active: row.active,
       sort: Number(row.sort),
       packages: byGame.get(row.id) ?? [],
@@ -136,7 +142,7 @@ export async function findActivePackage(gameId: string, packageId: string, allow
   const row = rows[0];
   if (!row || (!allowHidden && !(row.active && row.pack_active))) return null;
   return {
-    game: { id: row.id, name: row.name, needsServer: row.needs_server },
+    game: { id: row.id, name: row.name, needsServer: row.needs_server, linkFlow: Boolean(row.topup_url) },
     pack: {
       id: row.pack_id,
       label: row.label,
@@ -163,13 +169,16 @@ export async function upsertGame(input: GameInput) {
   const sql = await getSql();
   const id = input.id || slug(input.name);
   await sql`
-    insert into games (id, name, badge, color, player_id_label_th, player_id_label_en, needs_server, active, sort)
+    insert into games (id, name, badge, color, player_id_label_th, player_id_label_en, needs_server,
+                       image, topup_url, guide_image, active, sort)
     values (${id}, ${input.name}, ${input.badge}, ${input.color}, ${input.playerIdLabelTh},
-            ${input.playerIdLabelEn}, ${input.needsServer}, ${input.active}, ${input.sort})
+            ${input.playerIdLabelEn}, ${input.needsServer}, ${input.image}, ${input.topupUrl},
+            ${input.guideImage}, ${input.active}, ${input.sort})
     on conflict (id) do update set
       name = excluded.name, badge = excluded.badge, color = excluded.color,
       player_id_label_th = excluded.player_id_label_th, player_id_label_en = excluded.player_id_label_en,
-      needs_server = excluded.needs_server, active = excluded.active, sort = excluded.sort
+      needs_server = excluded.needs_server, image = excluded.image, topup_url = excluded.topup_url,
+      guide_image = excluded.guide_image, active = excluded.active, sort = excluded.sort
   `;
   return id;
 }

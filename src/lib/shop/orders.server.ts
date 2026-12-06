@@ -15,6 +15,7 @@ type Row = {
   package_label: string;
   player_id: string;
   server_id: string | null;
+  razer_link: string | null;
   price: number;
   status: OrderStatus;
   slip_amount: string | null;
@@ -50,6 +51,7 @@ function toOrder(row: Row): Order {
     packageLabel: row.package_label,
     playerId: row.player_id,
     serverId: row.server_id,
+    razerLink: row.razer_link ?? null,
     quantity,
     unitPrice: num(row.unit_price) ?? price / quantity,
     price,
@@ -111,24 +113,50 @@ async function unitCostOf(pack: { cost: number | null; usdValue: number | null }
   return Math.round((pack.usdValue * usdRate + (feePerPack || 0)) * 100) / 100;
 }
 
+async function payQr(price: number) {
+  const payment = await getPaymentSettings();
+  if (!payment.promptPayId) return null;
+  try {
+    return await QRCode.toDataURL(promptPayPayload(payment.promptPayId, price), { margin: 1, width: 320 });
+  } catch (error) {
+    console.error("[orders] bad PromptPay id", error);
+    return null;
+  }
+}
+
+/** QR with the package price built in, for the game page before the order is sent. */
+export async function packageQr(gameId: string, packageId: string) {
+  const found = await findActivePackage(gameId, packageId);
+  if (!found) return null;
+  const payment = await getPaymentSettings();
+  return { qr: await payQr(found.pack.price), payeeName: payment.promptPayName || null, price: found.pack.price };
+}
+
 export async function createOrder(
   userId: string,
-  input: { gameId: string; packageId: string; playerId: string; serverId: string },
+  input: { gameId: string; packageId: string; playerId: string; serverId: string; razerLink: string },
 ) {
   const found = await findActivePackage(input.gameId, input.packageId);
   if (!found) return { ok: false as const, error: "package" as const };
-  if (!input.playerId) return { ok: false as const, error: "player" as const };
-  if (found.game.needsServer && !input.serverId) return { ok: false as const, error: "server" as const };
+  if (found.game.linkFlow) {
+    // Server and character come inside the Razer Gold link.
+    if (!input.razerLink) return { ok: false as const, error: "link" as const };
+    input = { ...input, playerId: "-", serverId: "" };
+  } else {
+    if (!input.playerId) return { ok: false as const, error: "player" as const };
+    if (found.game.needsServer && !input.serverId) return { ok: false as const, error: "server" as const };
+  }
   const sql = await getSql();
   const id = await nextOrderId(sql, "W");
   const unitCost = await unitCostOf(found.pack);
   const accounts = await sql<{ name: string }>`select name from "user" where id = ${userId}`;
   await sql`
     insert into orders (id, channel, user_id, customer_name, game_id, game_name, package_id, package_label,
-                        player_id, server_id, quantity, unit_price, price, unit_cost)
+                        player_id, server_id, razer_link, quantity, unit_price, price, unit_cost)
     values (${id}, 'W', ${userId}, ${accounts[0]?.name ?? null}, ${found.game.id}, ${found.game.name},
             ${found.pack.id}, ${found.pack.label}, ${input.playerId},
-            ${found.game.needsServer ? input.serverId : null}, 1, ${found.pack.price}, ${found.pack.price}, ${unitCost})
+            ${found.game.needsServer && input.serverId ? input.serverId : null}, ${found.game.linkFlow ? input.razerLink : null},
+            1, ${found.pack.price}, ${found.pack.price}, ${unitCost})
   `;
   return { ok: true as const, id };
 }
@@ -184,15 +212,9 @@ export async function getOrderView(userId: string, id: string): Promise<OrderVie
   const order = toOrder(row);
   if (!admin) Object.assign(order, { unitCost: null, cost: null, profit: null });
   const payment = await getPaymentSettings();
-  let qr: string | null = null;
-  if (payment.promptPayId && order.status === "pending") {
-    try {
-      qr = await QRCode.toDataURL(promptPayPayload(payment.promptPayId, order.price), { margin: 1, width: 320 });
-    } catch (error) {
-      console.error("[orders] bad PromptPay id", error);
-    }
-  }
-  return { order, qr, payeeName: payment.promptPayName || null };
+  // The QR is only needed while the slip is missing.
+  const qr = order.status === "pending" && order.slipAmount == null ? await payQr(order.price) : null;
+  return { order, qr, payeeName: payment.promptPayName || null, serverNow: new Date().toISOString() };
 }
 
 export async function listMyOrders(userId: string) {

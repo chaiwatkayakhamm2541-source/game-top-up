@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
-import { Highlighted, ShopShell } from "@/components/shop-shell";
+import { GameBadge, Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import { saving, savingRange, splitLabel, tierOf, type Tier } from "@/lib/shop/pack-display";
@@ -31,8 +31,8 @@ function HomePage() {
           </h1>
           <p className="hero-sub">
             {tx(
-              "เลือกแพ็ก โอนผ่าน PromptPay ส่งสลิป ระบบตรวจยอดกับธนาคาร แอดมินเติมเข้าไอดีให้ ไม่ต้องให้รหัสเกม",
-              "Pick a pack, pay with PromptPay and send the slip. We check it with the bank and top up your ID. No password needed.",
+              "เลือกแพ็ก โอนผ่าน QR ส่งลิงค์ Razer Gold แอดมินเติมให้ภายใน 15 นาที ไม่ต้องให้รหัสเกม",
+              "Pick a pack, pay by QR and send a Razer Gold link. We top up within 15 minutes. No password needed.",
             )}
           </p>
           <div className="hero-actions">
@@ -73,7 +73,6 @@ function HomePage() {
       <div className="page-inner">
         <GameList games={games} />
         {main ? <PackSection game={main} /> : null}
-        {main && packs.some((p) => p.fullPrice) ? <PriceTable game={main} /> : null}
         <HowTo />
       </div>
     </ShopShell>
@@ -93,9 +92,7 @@ function GameList({ games }: { games: Game[] }) {
         {games.map((game) => (
           <li key={game.id}>
             <Link to="/game/$gameId" params={{ gameId: game.id }} className="game-card">
-              <span className="game-badge" style={{ background: game.color }}>
-                {game.badge}
-              </span>
+              <GameBadge game={game} />
               <span>
                 <span className="game-name">{game.name}</span>
                 <span className="game-from">
@@ -200,63 +197,16 @@ function PackCard({ game, pack }: { game: Game; pack: Package }) {
   );
 }
 
-function PriceTable({ game }: { game: Game }) {
-  const { tx } = useLang();
-  return (
-    <section aria-labelledby="prices-title" className="section">
-      <div className="section-head">
-        <h2 id="prices-title">{tx("ราคาทั้งหมด", "All prices")}</h2>
-        <p className="muted">{tx("เทียบราคากับเว็บทางการ", "Compared with the official store")}</p>
-      </div>
-      <div className="price-table-wrap">
-        <table className="price-table">
-          <thead>
-            <tr>
-              <th scope="col">{tx("แพ็ก", "Pack")}</th>
-              <th scope="col" className="num">{tx("เว็บทางการ", "Official")}</th>
-              <th scope="col" className="num">{tx("ราคาร้าน", "Our price")}</th>
-              <th scope="col" className="num">{tx("ถูกกว่า", "Save")}</th>
-              <th scope="col">
-                <span className="sr-only">{tx("เลือก", "Choose")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {game.packages.map((pack) => {
-              const save = saving(pack);
-              return (
-                <tr key={pack.id}>
-                  <th scope="row">
-                    {pack.label} {pack.tag ? <span className="pack-tag pack-tag-inline">{pack.tag}</span> : null}
-                  </th>
-                  <td className="num">{pack.fullPrice ? <s className="muted">{pack.fullPrice.toLocaleString("en-US")}</s> : "—"}</td>
-                  <td className="num price-cell">{pack.price.toLocaleString("en-US")} ฿</td>
-                  <td className="num save-cell">{save ? `−${fmt(save.pct)}%` : "—"}</td>
-                  <td className="num">
-                    <Link to="/game/$gameId" params={{ gameId: game.id }} search={{ pack: pack.id }} className="btn btn-primary btn-sm">
-                      {tx("เลือก", "Choose")}
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
 function HowTo() {
   const { tx } = useLang();
   const { settings } = useShop();
   const navigate = useNavigate();
   const [orderNo, setOrderNo] = useState("");
   const steps = [
-    [tx("เลือกแพ็ก", "Pick a pack"), tx("เลือกขนาดแพ็กและกรอกไอดีผู้เล่น", "Choose a pack and enter your player ID")],
-    [tx("โอน + ส่งสลิป", "Pay + send slip"), tx("สแกน QR PromptPay แล้วอัปโหลดสลิป", "Scan the PromptPay QR and upload the slip")],
-    [tx("ตรวจยอด", "We check"), tx("ระบบอ่านยอดในสลิป แอดมินเช็กกับธนาคาร", "We read the slip and check the bank")],
-    [tx("รับโทเคน", "Get tokens"), tx("แอดมินเติมเข้าไอดีของคุณ", "We top up your ID")],
+    [tx("เลือกแพ็ก", "Pick a pack"), tx("เลือกขนาดแพ็กที่ต้องการ", "Choose the pack you want")],
+    [tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in")],
+    [tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it")],
+    [tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\"")],
   ];
 
   function track(event: FormEvent) {

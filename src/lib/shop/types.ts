@@ -14,6 +14,8 @@ export type Order = {
   packageLabel: string;
   playerId: string;
   serverId: string | null;
+  /** Razer Gold payment link the customer sent (link-flow games). */
+  razerLink: string | null;
   quantity: number;
   unitPrice: number;
   /** Total price (unitPrice x quantity). */
@@ -42,11 +44,16 @@ export type OrderView = {
   /** PromptPay QR as a data URL; null when paid or no PromptPay account is set. */
   qr: string | null;
   payeeName: string | null;
+  /** Server clock, so the 15-minute countdown is right even if the phone's clock is off. */
+  serverNow: string;
 };
+
+/** Minutes the customer is told the top-up takes after sending the link. */
+export const TOPUP_MINUTES = 15;
 
 export const STATUS_TEXT: Record<OrderStatus, { th: string; en: string }> = {
   pending: { th: "รอชำระเงิน", en: "Awaiting payment" },
-  slip_ok: { th: "ได้รับสลิปแล้ว รอเติม", en: "Slip received, topping up" },
+  slip_ok: { th: "รอแอดมินเติม", en: "Topping up" },
   done: { th: "เติมสำเร็จ", en: "Completed" },
   rejected: { th: "ถูกปฏิเสธ", en: "Rejected" },
 };
@@ -77,6 +84,12 @@ export type Game = {
   playerIdLabelTh: string;
   playerIdLabelEn: string;
   needsServer: boolean;
+  /** Cover art URL for the game tile; empty = show the text badge. */
+  image: string;
+  /** Official top-up site. When set, customers send a Razer Gold link instead of a player ID. */
+  topupUrl: string;
+  /** Picture that shows how to make the Razer Gold link. */
+  guideImage: string;
   active: boolean;
   sort: number;
   packages: Package[];

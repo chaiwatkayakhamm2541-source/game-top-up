@@ -13,6 +13,11 @@ const money = (value: unknown) => {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 10000) / 10000 : 0;
 };
 const moneyOrNull = (value: unknown) => (value == null || value === "" ? null : money(value));
+/** Image path on this site ("/games/x.webp") or an https URL; anything else is dropped. */
+const assetUrl = (value: unknown) => {
+  const text = str(value, 300);
+  return /^\/[\w./-]+$/.test(text) || /^https:\/\/[^\s"'<>]+$/i.test(text) ? text : "";
+};
 const obj = (data: unknown) => (data && typeof data === "object" ? (data as Record<string, unknown>) : {});
 
 async function admin(userId: string) {
@@ -90,6 +95,9 @@ export const adminSaveGame = createServerFn({ method: "POST" })
       playerIdLabelTh: str(row.playerIdLabelTh, 60) || "ไอดีผู้เล่น",
       playerIdLabelEn: str(row.playerIdLabelEn, 60) || "Player ID",
       needsServer: row.needsServer === true,
+      image: assetUrl(row.image),
+      topupUrl: /^https:\/\//i.test(str(row.topupUrl, 300)) ? str(row.topupUrl, 300) : "",
+      guideImage: assetUrl(row.guideImage),
       active: row.active !== false,
       sort: int(row.sort, 0, 9999),
     };
