@@ -91,8 +91,8 @@ function OrderDetail() {
         setMessage(tx("สลิปนี้เคยใช้แล้ว", "This slip was already used."));
       } else if (result.error === "receiver" || result.error === "fake") {
         setMessage(slipProblemText(result.error, tx));
-      } else if (result.error === "unread") {
-        setMessage(tx("อ่านยอดในสลิปไม่ได้ ลองรูปที่ชัดกว่านี้", "Couldn't read the slip. Try a clearer image."));
+      } else if (result.error === "manual") {
+        setMessage(tx("ได้รับสลิปแล้ว แอดมินจะตรวจยอดให้", "Slip received. An admin will check it."));
       } else {
         setMessage(tx("ส่งสลิปไม่สำเร็จ ลองอีกครั้ง", "Couldn't send the slip. Try again."));
       }
@@ -110,7 +110,7 @@ function OrderDetail() {
       {order.autoPay && !order.razerLink && !order.accountInfo && order.status === "slip_ok" ? (
         <SendLinkCard orderId={order.id} onSaved={load} />
       ) : null}
-      {(order.razerLink || order.accountInfo) && (order.status !== "pending" || order.slipAmount != null) ? <TopupStatus view={view} /> : null}
+      {(order.razerLink || order.accountInfo) && (order.status !== "pending" || order.slipReceived) ? <TopupStatus view={view} /> : null}
       <section className="card">
         <h1 className="order-title">
           {tx("ออเดอร์", "Order")} <code>{order.id}</code>
@@ -150,12 +150,12 @@ function OrderDetail() {
         {order.adminNote ? <p className="hint">{order.adminNote}</p> : null}
       </section>
 
-      {order.autoPay && order.status === "pending" && order.slipAmount == null ? (
+      {order.autoPay && order.status === "pending" && !order.slipReceived ? (
         <section className="card pay-card">
           <h2>{tx("โอนเงินแล้วรอระบบตรวจ", "Pay, then we check it")}</h2>
           <AutoPay orderId={order.id} onPaid={load} />
         </section>
-      ) : order.status === "pending" && order.slipAmount == null ? (
+      ) : order.status === "pending" && !order.slipReceived ? (
         <section className="card pay-card">
           <h2>{order.razerLink || order.accountInfo ? tx("ยังไม่ได้รับสลิป แนบใหม่อีกครั้ง", "We still need your slip") : tx("สแกนจ่ายผ่าน PromptPay", "Pay with PromptPay")}</h2>
           {slipProblem ? (
@@ -228,7 +228,7 @@ function slipProblemText(problem: "receiver" | "fake" | "duplicate", tx: Tx) {
 
 /** The customer is waiting for the admin to top up. */
 function isWaiting(order: Order) {
-  return order.status === "slip_ok" || (order.status === "pending" && order.slipAmount != null);
+  return order.status === "slip_ok" || (order.status === "pending" && order.slipReceived);
 }
 
 function TopupStatus({ view }: { view: OrderView }) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
-import { adminSlipOkStatus } from "@/lib/shop/store";
+import { adminSlipOkStatus, adminTestPlernPay } from "@/lib/shop/store";
 import type { SlipOkStatus } from "@/lib/shop/slipok.server";
 
 /** In Shop settings → PromptPay: shows whether SlipOK slip checking is on. */
@@ -8,6 +8,23 @@ export function SlipOkCard() {
   const { tx } = useLang();
   const [status, setStatus] = useState<SlipOkStatus | null | undefined>(undefined);
   const [plernPay, setPlernPay] = useState<boolean | null>(null);
+  const [plernTest, setPlernTest] = useState("");
+  const [testing, setTesting] = useState(false);
+
+  async function testPlern() {
+    setTesting(true);
+    setPlernTest("");
+    const r = await adminTestPlernPay().catch(() => null);
+    setTesting(false);
+    if (!r) return setPlernTest(tx("ทดสอบไม่สำเร็จ (เชื่อมต่อเว็บไม่ได้)", "Test failed"));
+    if (r.ok) return setPlernTest(tx("✓ PlernPay ใช้งานได้ สร้าง QR ทดสอบได้แล้ว (ยกเลิกให้อัตโนมัติ)", "✓ PlernPay works"));
+    setPlernTest(
+      tx(
+        `✗ PlernPay ตอบกลับว่า: ${r.code ?? ""} ${r.error} ${plernHint(r.code)}`,
+        `✗ PlernPay said: ${r.code ?? ""} ${r.error}`,
+      ),
+    );
+  }
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     setBusy(true);
@@ -66,14 +83,22 @@ export function SlipOkCard() {
             ? tx("กำลังเช็ก…", "Checking…")
             : plernPay
               ? tx(
-                  "เปิดอยู่: ลูกค้าสแกน QR ยอดเศษสตางค์ แล้วระบบรอเงินเข้า 15 นาที ไม่ต้องแนบสลิป",
-                  "On: customers pay a QR with extra satang and the site waits up to 15 minutes. No slip.",
+                  "ใส่คีย์แล้ว: ลูกค้าสแกน QR ยอดเศษสตางค์ แล้วระบบรอเงินเข้า 5 นาที ถ้าไม่เข้าค่อยให้แนบสลิปให้แอดมินตรวจ",
+                  "Keys set: customers pay a QR with extra satang; the site waits 5 minutes, then asks for a slip.",
                 )
               : tx(
                   "ยังไม่ได้เปิด: ใส่ PLERNPAY_CLIENT_ID และ PLERNPAY_CLIENT_SECRET ใน Vercel แล้ว Redeploy (ระหว่างนี้ลูกค้าแนบสลิปแบบเดิม)",
                   "Off: add PLERNPAY_CLIENT_ID and PLERNPAY_CLIENT_SECRET in Vercel, then Redeploy.",
                 )}
         </small>
+        {plernPay ? (
+          <div>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => void testPlern()} disabled={testing}>
+              {testing ? tx("กำลังทดสอบ…", "Testing…") : tx("ทดสอบการเชื่อมต่อ PlernPay", "Test PlernPay")}
+            </button>
+          </div>
+        ) : null}
+        {plernTest ? <small role="status">{plernTest}</small> : null}
       </div>
       <div
         className={`slip-check slip-check-${line.tone} slipok-card`}
@@ -95,4 +120,28 @@ export function SlipOkCard() {
       </div>
     </>
   );
+}
+
+/** What the owner should do for PlernPay's error codes (docs: plernpay.com/docs). */
+function plernHint(code: number | null) {
+  switch (code) {
+    case 1000:
+    case 1001:
+      return "→ Client ID / Secret ผิด ก๊อปจาก PlernPay มาใส่ใน Vercel ใหม่ แล้ว Redeploy";
+    case 1002:
+    case 1003:
+      return "→ Application หรือบัญชี PlernPay ยังไม่เปิดใช้งาน";
+    case 1011:
+      return "→ ยังไม่ได้ตั้งเบอร์ PromptPay ในหน้า PlernPay";
+    case 1012:
+      return "→ เครดิต PlernPay ไม่พอ เติมเครดิตก่อน";
+    case 1022:
+      return "→ ยังไม่ได้เชื่อมบอทแจ้งเงินเข้าในหน้า PlernPay";
+    case 1030:
+      return "→ เรียกบ่อยเกินไป รอสักครู่แล้วลองใหม่";
+    case 1050:
+      return "→ PlernPay ปิดปรับปรุง รอสักครู่";
+    default:
+      return "";
+  }
 }

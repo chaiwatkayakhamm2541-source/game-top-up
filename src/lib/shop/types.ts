@@ -33,6 +33,8 @@ export type Order = {
   /** Latest SlipOK check of the customer's slip; null when SlipOK wasn't used. */
   slipCheck: SlipCheck | null;
   /** Automatic payment (PlernPay): the QR amount is price + satang and the bank confirms it. */
+  /** The customer attached a slip that was kept (read or not): an admin can check it. */
+  slipReceived: boolean;
   autoPay: boolean;
   payAmount: number | null;
   payExpiresAt: string | null;

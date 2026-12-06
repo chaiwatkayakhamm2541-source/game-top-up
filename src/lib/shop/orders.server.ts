@@ -24,6 +24,7 @@ type Row = {
   status: OrderStatus;
   slip_amount: string | null;
   slip_check: SlipCheck | null;
+  slip_hash: string | null;
   pay_ref: string | null;
   pay_amount: string | null;
   pay_qr: string | null;
@@ -71,6 +72,7 @@ function toOrder(row: Row): Order {
     profit: unitCost == null ? null : Math.round((price - unitCost * quantity) * 100) / 100,
     status: row.status,
     slipAmount: num(row.slip_amount),
+    slipReceived: Boolean(row.slip_hash),
     autoPay: Boolean(row.pay_ref),
     payAmount: num(row.pay_amount),
     payExpiresAt: row.pay_expires_at ? new Date(row.pay_expires_at).toISOString() : null,
@@ -333,7 +335,7 @@ export async function getOrderView(userId: string, id: string): Promise<OrderVie
   const payment = await getPaymentSettings();
   // The QR is only needed while the slip is missing.
   const qr =
-    order.status !== "pending" || order.slipAmount != null
+    order.status !== "pending" || order.slipReceived
       ? null
       : row.pay_qr
         ? await QRCode.toDataURL(row.pay_qr, { margin: 1, width: 320 }).catch(() => null)
@@ -349,7 +351,22 @@ export async function listMyOrders(userId: string) {
   return rows.map((row) => ({ ...toOrder(row), unitCost: null, cost: null, profit: null }));
 }
 
+/** Customer's slip: checked (SlipOK / amount reader) and kept so an admin can look at it. */
 export async function attachSlip(userId: string, id: string, imageHash: string, image: string) {
+  const result = await checkSlip(userId, id, imageHash, image);
+  if (result.ok || result.error === "amount" || result.error === "manual") {
+    const sql = await getSql();
+    const kept = await sql<{ id: string }>`select id from orders where id = ${id} and user_id = ${userId} and slip_hash = ${imageHash}`;
+    if (kept.length)
+      await sql`
+        insert into order_slips (order_id, image) values (${id}, ${image})
+        on conflict (order_id) do update set image = excluded.image, created_at = now()
+      `;
+  }
+  return result;
+}
+
+async function checkSlip(userId: string, id: string, imageHash: string, image: string) {
   try {
     const bytes = slipBytes(image, imageHash);
     if (!bytes) return { ok: false as const, error: "invalid" as const };
@@ -383,7 +400,16 @@ export async function attachSlip(userId: string, id: string, imageHash: string, 
     const { readSlipImage } = await import("@/lib/slip-ocr.server");
     const amount = await readSlipImage(bytes);
     if (check) await sql`update orders set slip_check = ${JSON.stringify(check)}::jsonb where id = ${id}`;
-    if (amount == null) return { ok: false as const, error: "unread" as const };
+    if (amount == null) {
+      // Couldn't read it: keep the slip for an admin to check by hand (owner's rule).
+      await sql`
+        update orders set slip_hash = ${imageHash},
+          slip_check = ${JSON.stringify({ ...unavailableCheck("รอแอดมินตรวจสลิปเอง"), amount: null })}::jsonb,
+          updated_at = now()
+        where id = ${id}
+      `;
+      return { ok: false as const, error: "manual" as const };
+    }
     const matches = Math.abs(amount - price) < 0.005;
     // A readable, matching amount is NOT proof of payment: slips can be edited.
     // The order moves to slip_ok and an admin confirms the money arrived in the bank.
@@ -646,4 +672,15 @@ function slipBytes(image: string, imageHash: string) {
   const webp = bytes[0] === 0x52 && bytes[1] === 0x49;
   if (!jpeg && !png && !webp) return null;
   return bytes;
+}
+
+/** Admin: the slip image the customer attached, as a data URL. */
+export async function adminSlipImage(userId: string, id: string) {
+  await requireAdmin(userId);
+  const sql = await getSql();
+  const rows = await sql<{ image: string }>`select image from order_slips where order_id = ${id}`;
+  const image = rows[0]?.image;
+  if (!image) return null;
+  const type = image.startsWith("iVBOR") ? "image/png" : image.startsWith("UklGR") ? "image/webp" : "image/jpeg";
+  return `data:${type};base64,${image}`;
 }

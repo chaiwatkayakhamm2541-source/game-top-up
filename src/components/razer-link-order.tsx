@@ -297,7 +297,7 @@ export function RazerLinkOrder({
                 <dd>
                   {auto.on
                     ? auto.paid
-                      ? "✓ " + tx("เงินเข้าแล้ว", "received")
+                      ? "✓ " + tx("ชำระแล้ว", "paid")
                       : tx("ยังไม่เข้า", "not yet")
                     : slip
                       ? "✓ " + tx("แนบแล้ว", "attached")

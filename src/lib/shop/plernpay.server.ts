@@ -18,10 +18,12 @@ function headers(creds: { id: string; secret: string }) {
   return { "X-Client-ID": creds.id, "X-Client-Secret": creds.secret, "Content-Type": "application/json" };
 }
 
-/** New QR for this amount. null = not set up or PlernPay refused (the shop falls back to slips). */
-export async function createTopup(amount: number, memo: string): Promise<CreatedTopup | null> {
+export type CreateResult = { ok: true; topup: CreatedTopup } | { ok: false; code: number | null; error: string };
+
+/** New QR for this amount, with PlernPay's error when it refuses. */
+export async function createTopupDetailed(amount: number, memo: string): Promise<CreateResult> {
   const creds = credentials();
-  if (!creds) return null;
+  if (!creds) return { ok: false, code: null, error: "PLERNPAY_CLIENT_ID / PLERNPAY_CLIENT_SECRET not set" };
   try {
     const res = await fetch(`${BASE()}/v1/topup/create`, {
       method: "POST",
@@ -29,15 +31,31 @@ export async function createTopup(amount: number, memo: string): Promise<Created
       body: JSON.stringify({ amount, memo: memo.slice(0, 255) }),
       signal: AbortSignal.timeout(10_000),
     });
-    const body = await res.json().catch(() => null);
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     const created = res.ok ? parseCreated(body) : null;
-    if (!created) console.error("[plernpay] create refused", res.status, JSON.stringify(body)?.slice(0, 300));
-    return created;
+    if (created) return { ok: true, topup: created };
+    console.error("[plernpay] create refused", res.status, JSON.stringify(body)?.slice(0, 300));
+    const code = Number(body?.code);
+    const error = typeof body?.error === "string" ? body.error : typeof body?.message === "string" ? body.message : `HTTP ${res.status}`;
+    return { ok: false, code: Number.isFinite(code) && code !== 200 ? code : null, error };
   } catch (error) {
     // Don't retry a POST blindly: the topup may exist already. The customer can start again.
     console.error("[plernpay] create failed", error);
-    return null;
+    return { ok: false, code: null, error: "network" };
   }
+}
+
+/** New QR for this amount. null = not set up or PlernPay refused (the shop falls back to slips). */
+export async function createTopup(amount: number, memo: string): Promise<CreatedTopup | null> {
+  const result = await createTopupDetailed(amount, memo);
+  return result.ok ? result.topup : null;
+}
+
+/** For /admin: make a 1-baht QR and cancel it at once, to show whether PlernPay works. */
+export async function testPlernPay() {
+  const result = await createTopupDetailed(1, "test from /admin");
+  if (result.ok) await cancelTopup(result.topup.ref);
+  return result.ok ? { ok: true as const } : { ok: false as const, code: result.code, error: result.error };
 }
 
 /** Current state of a QR, or null when PlernPay can't be reached right now. */

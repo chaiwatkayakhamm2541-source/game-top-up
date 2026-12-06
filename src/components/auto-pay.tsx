@@ -6,8 +6,10 @@ import { slipPayload } from "@/lib/shop/slip-upload";
 import type { OrderView } from "@/lib/shop/types";
 import type { AutoOrderState } from "@/lib/shop/use-auto-order";
 
-/** Show the slip button once the QR has been up this long (or when it expires). */
-const SLIP_AFTER_SECONDS = 180;
+/** How long the site waits for PlernPay before asking for a slip (owner: 3-5 minutes). */
+export const CHECK_SECONDS = 5 * 60;
+/** PlernPay QRs live 15 minutes. */
+const QR_SECONDS = 15 * 60;
 
 const baht = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -37,12 +39,15 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
 
   const order = view?.order;
   const paid = Boolean(order && order.status !== "pending" && order.status !== "rejected");
+  // A slip sent for the admin to check also lets the customer go on (owner's rule).
+  const slipSent = Boolean(order && order.status === "pending" && order.slipReceived);
+  const proceed = paid || slipSent;
   useEffect(() => {
-    if (paid && !paidOnce.current) {
+    if (proceed && !paidOnce.current) {
       paidOnce.current = true;
       onPaid?.();
     }
-  }, [paid, onPaid]);
+  }, [proceed, onPaid]);
 
   // Check every 5 seconds while waiting; tick the countdown every second.
   useEffect(() => {
@@ -58,6 +63,14 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
   if (view === undefined) return <div className="qr qr-loading" aria-label={tx("กำลังโหลด QR", "Loading QR")} />;
   if (!view || !order) return <p className="error">{tx("ไม่พบออเดอร์", "Order not found")}</p>;
 
+  if (slipSent)
+    return (
+      <div className="auto-pay auto-pay-done" role="status">
+        <span className="auto-pay-check">✓</span>
+        <strong>{tx("ได้รับสลิปแล้ว", "Slip received")}</strong>
+        <span className="muted">{tx("แอดมินจะตรวจยอดในบัญชีแล้วเติมให้", "An admin will check the bank and top you up")}</span>
+      </div>
+    );
   if (paid)
     return (
       <div className="auto-pay auto-pay-done" role="status">
@@ -71,7 +84,8 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
 
   const left = secondsLeft(order.payExpiresAt, now + skew);
   const expired = left === 0;
-  const showSlip = expired || left < 15 * 60 - SLIP_AFTER_SECONDS;
+  const checkLeft = Math.max(0, CHECK_SECONDS - (QR_SECONDS - left));
+  const checking = !expired && checkLeft > 0;
   const amount = order.payAmount ?? order.price;
 
   async function renew() {
@@ -90,13 +104,13 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
     try {
       const payload = await slipPayload(file);
       const r = await submitSlip({ data: { id: orderId, ...payload } });
-      if (!r.ok)
+      if (!r.ok && r.error !== "amount" && r.error !== "manual")
         setMessage(
           r.error === "duplicate"
             ? tx("สลิปนี้เคยใช้แล้ว", "This slip was already used.")
-            : r.error === "amount"
-              ? tx("ยอดในสลิปไม่ตรง ทีมงานจะตรวจให้", "The amount doesn't match. We'll check it.")
-              : tx("ตรวจสลิปไม่ผ่าน ลองรูปสลิปเต็มใบจากแอปธนาคาร", "Couldn't verify the slip. Try the full slip from your bank app."),
+            : r.error === "receiver"
+              ? tx("สลิปนี้โอนเข้าบัญชีอื่น ไม่ใช่บัญชีร้าน", "This slip was paid to another account.")
+              : tx("ส่งสลิปไม่สำเร็จ ลองรูปสลิปเต็มใบจากแอปธนาคาร", "Couldn't send the slip. Try the full slip from your bank app."),
         );
     } catch {
       setMessage(tx("ส่งสลิปไม่สำเร็จ", "Couldn't send the slip."));
@@ -107,8 +121,8 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
     }
   }
 
-  const mm = String(Math.floor(left / 60)).padStart(2, "0");
-  const ss = String(left % 60).padStart(2, "0");
+  const mm = String(Math.floor(checkLeft / 60)).padStart(2, "0");
+  const ss = String(checkLeft % 60).padStart(2, "0");
 
   return (
     <div className="pay-grid">
@@ -130,37 +144,38 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
         </div>
       </div>
       <div className="auto-pay" aria-live="polite">
-        {expired ? (
-          <>
-            <strong>{tx("QR หมดเวลาแล้ว", "This QR has expired")}</strong>
-            <span className="muted">
-              {tx("ถ้ายังไม่ได้โอน กดขอ QR ใหม่ ถ้าโอนไปแล้ว แนบสลิปด้านล่าง", "Not paid yet? Get a new QR. Already paid? Attach the slip below.")}
-            </span>
-            <button type="button" className="btn btn-primary" onClick={() => void renew()} disabled={busy}>
-              {tx("ขอ QR ใหม่", "New QR")}
-            </button>
-          </>
-        ) : (
+        {checking ? (
           <>
             <span className="auto-pay-spinner" aria-hidden="true" />
-            <strong>{tx("รอตรวจเงินเข้า…", "Waiting for your payment…")}</strong>
+            <strong>{tx("กำลังตรวจเงินเข้า…", "Checking for your payment…")}</strong>
             <span className="auto-pay-timer">
               {mm}:{ss}
             </span>
             <span className="muted">
               {tx(
-                "สแกน QR แล้วโอนให้ตรงยอด ไม่ต้องแนบสลิป ระบบจะเช็กกับธนาคารและไปขั้นต่อไปให้เอง",
-                "Scan and pay the exact amount. No slip needed: we see it in the bank and move on by ourselves.",
+                "สแกน QR แล้วโอนให้ตรงทุกสตางค์ ไม่ต้องแนบสลิป เงินเข้าแล้วจะไปขั้นต่อไปให้เอง",
+                "Scan and pay the exact amount. No slip needed: we move on as soon as the money arrives.",
               )}
             </span>
           </>
+        ) : (
+          <>
+            <strong>{tx("ระบบยังไม่เห็นเงินเข้า", "We haven't seen the payment yet")}</strong>
+            <span className="muted">
+              {tx(
+                "ถ้าโอนแล้ว แนบสลิปให้แอดมินตรวจเอง แล้วไปขั้นต่อไปได้เลย (ระบบยังเช็กเงินเข้าให้ต่อ)",
+                "Already paid? Attach the slip and an admin will check it. We keep watching for the money too.",
+              )}
+            </span>
+            <label className="btn btn-primary auto-pay-slip">
+              {busy ? tx("กำลังส่ง…", "Sending…") : tx("แนบสลิปให้แอดมินตรวจ", "Attach slip for an admin")}
+              <input ref={fileRef} type="file" accept="image/*" hidden disabled={busy} onChange={(e) => void onSlip(e.target.files?.[0])} />
+            </label>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => void renew()} disabled={busy}>
+              {tx("ยังไม่ได้โอน? ขอ QR ใหม่", "Not paid yet? New QR")}
+            </button>
+          </>
         )}
-        {showSlip ? (
-          <label className="btn btn-outline btn-sm auto-pay-slip">
-            {busy ? tx("กำลังตรวจ…", "Checking…") : tx("โอนแล้วแต่ยังไม่ขึ้น? แนบสลิปแทน", "Paid but nothing yet? Attach the slip")}
-            <input ref={fileRef} type="file" accept="image/*" hidden disabled={busy} onChange={(e) => void onSlip(e.target.files?.[0])} />
-          </label>
-        ) : null}
         {message ? (
           <p className="error" role="alert">
             {message}

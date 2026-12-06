@@ -213,3 +213,11 @@ export const adminSetStatus = createServerFn({ method: "POST" })
     const { adminSetStatus: set } = await import("./orders.server");
     return set(context.userId, data.id, data.status, data.note, data.bankChecked);
   });
+
+export const adminSlipImage = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))
+  .handler(async ({ data, context }) => {
+    const { adminSlipImage: load } = await import("./orders.server");
+    return load(context.userId, data.id);
+  });

@@ -238,3 +238,11 @@ export const adminSlipOkStatus = createServerFn({ method: "GET" })
     const { plernPayConfigured } = await import("./plernpay.server");
     return { slipOk: await slipOkStatus(), plernPay: plernPayConfigured() };
   });
+
+export const adminTestPlernPay = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await admin(context.userId);
+    const { testPlernPay } = await import("./plernpay.server");
+    return testPlernPay();
+  });
