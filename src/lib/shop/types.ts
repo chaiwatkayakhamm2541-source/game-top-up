@@ -127,8 +127,8 @@ export type ShopData = {
 };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
-  nameTh: "ท็อปอัพ ช็อป",
-  nameEn: "TopUp Shop",
+  nameTh: "RTS GAME-TOP UP",
+  nameEn: "RTS GAME-TOP UP",
   taglineTh: "เติมเกมราคาถูก ได้ของไว ปลอดภัย",
   taglineEn: "Cheap, fast and safe game top-ups",
   contactUrl: "",
