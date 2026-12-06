@@ -1,0 +1,67 @@
+# Game top-up shop — agent guide
+
+Read this before changing code. `CLAUDE.md` imports this file, so Claude Code
+and other agents (Codex, Cursor) follow the same rules.
+
+## Project rules (from the owner)
+
+- Reply to the owner in Thai.
+- This repo started as a copy of WEB-RTS. **Never reuse WEB-RTS keys, database
+  or payment account.** Every environment gets its own `.env` and its own
+  database.
+- **No secrets in git.** `.env` is ignored; only `.env.example` (no real values)
+  is committed. If a key is ever committed, rotate it, don't just delete it.
+- **Payments go to this shop's own PromptPay account** (`PROMPTPAY_ID`). Never
+  commit a QR image or account number.
+- **Before adding a game**, check that the publisher's terms allow reselling
+  its in-game currency or top-ups.
+- Admins come from `ADMIN_EMAILS` in `.env`, never hard-coded emails.
+- Report progress with a percentage and the current step.
+
+## Stack
+
+- TanStack Start (React 19, file routes in `src/routes/`), Vite, Tailwind v4.
+- Postgres via `getSql()` from `@/lib/db`. With `DATABASE_URL` set it uses that
+  database; without it, an in-memory PGlite (data resets on restart).
+- Schema lives only in `migrations/*.sql` (applied in name order, tracked in
+  `_migrations`). Add a new numbered file; never edit an applied one.
+- Better Auth (`src/lib/auth/`): email/password always on; Google when
+  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Server functions that
+  touch user data use `authMiddleware` and scope queries by `context.userId`.
+- Deployed on Vercel (`npm run build` outputs `.vercel/output`, which is git-ignored).
+
+## Where the shop lives
+
+| What | File |
+| --- | --- |
+| Shop name, tagline, contact link | `src/lib/shop/config.ts` |
+| Games, packages, prices | `src/lib/shop/catalog.ts` |
+| Colors | `@theme` block at the top of `src/styles.css` |
+| Logo / favicon | `public/favicon.svg` |
+| Orders (server) | `src/lib/shop/orders.server.ts`, server fns in `orders.ts` |
+| PromptPay QR payload | `src/lib/shop/promptpay.ts` |
+| Slip amount reader (OCR) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
+| Pages | `src/routes/index.tsx`, `game.$gameId.tsx`, `order.$orderId.tsx`, `orders.tsx`, `admin.tsx` |
+
+Order flow: `pending` → customer uploads slip → amount matches → `slip_ok` →
+admin checks the bank and marks `done` (or `rejected`). The OCR only reads the
+image; a matching slip is not proof of payment.
+
+## Checks before you call work done
+
+```bash
+npm run typecheck
+npm test
+npm run lint
+npm run build
+```
+
+Then open the app with `npm run dev` (http://localhost:8080) and try the flow.
+
+## Leftovers from the original template
+
+`public/__grok/`, `server/middleware/`, `scripts/grok-pwa-*`, `scripts/preview*`,
+`scripts/brand-check*` and the `src/lib/app-data/` connector code came from the
+Grok app-builder template WEB-RTS was made with. They are not used by the shop
+and their tests (`npm run test:template`) expect the old `.grok/` folder. They
+can be removed in a cleanup.
