@@ -98,7 +98,7 @@ function GameGrid({ games }: { games: Game[] }) {
   );
 }
 
-/** Portrait cover card: art fills the card, a black fade rises from the bottom, the name sits on a hexagon plate. */
+/** Portrait cover card: art fills the card, a black fade rises from the bottom, the name sits in bold white text. */
 function GameCover({ game }: { game: Game }) {
   const { tx } = useLang();
   const from = minPrice(game);
