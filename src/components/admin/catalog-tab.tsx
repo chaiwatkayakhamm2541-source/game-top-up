@@ -10,6 +10,7 @@ import {
   adminSaveGame,
   adminSavePackage,
 } from "@/lib/shop/store";
+import { fieldsToText } from "@/lib/shop/game-fields";
 import type { CostSettings, Game, Package } from "@/lib/shop/types";
 
 /** Cost of one pack: fixed cost, else USD x rate + fee (same as the sheet). */
@@ -27,6 +28,7 @@ const NEW_GAME: Game = {
   playerIdLabelTh: "ไอดีผู้เล่น",
   playerIdLabelEn: "Player ID",
   needsServer: false,
+  fields: [],
   image: "",
   topupUrl: "",
   guideImage: "",
@@ -107,6 +109,7 @@ function GameEditor({
 }) {
   const { tx } = useLang();
   const [form, setForm] = useState(game);
+  const [fieldsText, setFieldsText] = useState(() => fieldsToText(game.fields));
   const [busy, setBusy] = useState(false);
   const isNew = !game.id;
   const set = <K extends keyof Game>(key: K, value: Game[K]) => setForm({ ...form, [key]: value });
@@ -114,7 +117,7 @@ function GameEditor({
   async function save() {
     setBusy(true);
     try {
-      const result = await adminSaveGame({ data: { ...form, packages: undefined } });
+      const result = await adminSaveGame({ data: { ...form, fieldsText, packages: undefined } });
       await onChanged(result.ok ? tx(`บันทึก "${form.name}" แล้ว`, `Saved "${form.name}"`) : tx("ใส่ชื่อเกมก่อน", "Enter a game name"));
     } finally {
       setBusy(false);
@@ -166,6 +169,18 @@ function GameEditor({
           <input value={form.playerIdLabelEn} onChange={(e) => set("playerIdLabelEn", e.target.value)} />
         </label>
         <label className="field field-wide">
+          {tx(
+            "ช่องที่ลูกค้ากรอก (บรรทัดละ 1 ช่อง: ชื่อช่อง | ตัวอย่าง | ตัวเลือก คั่นด้วย , ถ้าใส่ตัวเลือกจะเป็นช่องเลือก)",
+            "Boxes the customer fills in (one per line: label | example | options separated by , — options make it a dropdown)",
+          )}
+          <textarea
+            rows={3}
+            value={fieldsText}
+            onChange={(e) => setFieldsText(e.target.value)}
+            placeholder={"UID | 1234567890\nเซิร์ฟเวอร์ | | Asia, America, Europe"}
+          />
+        </label>
+        <label className="field field-wide">
           {tx("รูปปกเกม (เช่น /games/ชื่อ.webp หรือ https://…)", "Cover image (/games/name.webp or https://…)")}
           <input value={form.image} onChange={(e) => set("image", e.target.value)} placeholder="/games/…webp" />
         </label>
@@ -204,6 +219,7 @@ function GameEditor({
           <h3>{tx("แพ็กเกจและราคา", "Packages and prices")}</h3>
           <div className="package-row package-row-head" aria-hidden="true">
             <span>{tx("ชื่อแพ็กเกจ", "Package")}</span>
+            <span>{tx("หมวด", "Group")}</span>
             <span>{tx("ราคาขาย ฿", "Price ฿")}</span>
             <span>{tx("ราคาเว็บทางการ ฿", "Official ฿")}</span>
             <span>{tx("ป้าย", "Tag")}</span>
@@ -226,6 +242,7 @@ function GameEditor({
               price: 0,
               fullPrice: null,
               tag: "",
+              category: "",
               usdValue: null,
               cost: null,
               active: true,
@@ -283,6 +300,13 @@ function PackageRow({
         placeholder={isNew ? tx("แพ็กเกจใหม่ เช่น 100 เพชร", "New package, e.g. 100 gems") : ""}
         value={form.label}
         onChange={(e) => setForm({ ...form, label: e.target.value })}
+      />
+      <input
+        aria-label={tx("หมวด", "Group")}
+        placeholder={tx("เช่น เพชร", "e.g. Diamonds")}
+        maxLength={40}
+        value={form.category}
+        onChange={(e) => setForm({ ...form, category: e.target.value })}
       />
       <input
         aria-label={tx("ราคาขาย", "Price")}

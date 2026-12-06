@@ -24,8 +24,7 @@ export const createOrder = createServerFn({ method: "POST" })
     return {
       gameId: str(row.gameId, 64),
       packageId: str(row.packageId, 64),
-      playerId: str(row.playerId, 64),
-      serverId: str(row.serverId, 32),
+      fields: Array.isArray(row.fields) ? row.fields.slice(0, 5).map((v) => str(v, 64)) : [],
       razerLink: razerLinkOf(row.razerLink),
     };
   })

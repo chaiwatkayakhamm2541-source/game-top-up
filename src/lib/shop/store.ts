@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
+import { parseFieldsText } from "./game-fields";
 import { DEFAULT_SETTINGS, type ShopSettings } from "./types";
 
 const str = (value: unknown, max: number) =>
@@ -95,6 +96,7 @@ export const adminSaveGame = createServerFn({ method: "POST" })
       playerIdLabelTh: str(row.playerIdLabelTh, 60) || "ไอดีผู้เล่น",
       playerIdLabelEn: str(row.playerIdLabelEn, 60) || "Player ID",
       needsServer: row.needsServer === true,
+      fields: parseFieldsText(typeof row.fieldsText === "string" ? row.fieldsText : ""),
       image: assetUrl(row.image),
       topupUrl: /^https:\/\//i.test(str(row.topupUrl, 300)) ? str(row.topupUrl, 300) : "",
       guideImage: assetUrl(row.guideImage),
@@ -131,6 +133,7 @@ export const adminSavePackage = createServerFn({ method: "POST" })
       price: int(row.price, 0, 1_000_000),
       fullPrice,
       tag: str(row.tag, 20),
+      category: str(row.category, 40),
       usdValue: moneyOrNull(row.usdValue),
       cost: moneyOrNull(row.cost),
       active: row.active !== false,

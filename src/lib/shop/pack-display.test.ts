@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { saving, savingRange, splitLabel, tierOf } from "./pack-display.ts";
+import { groupPacks, saving, savingRange, splitLabel, tierOf } from "./pack-display.ts";
 
 test("splits the amount from the unit", () => {
   assert.deepEqual(splitLabel("1,296 โทเคน"), { amount: "1,296", unit: "โทเคน" });
@@ -25,4 +25,13 @@ test("11 packs split into 3 / 3 / 5 tiers by price", () => {
     prices.map((_, i) => tiers.get(String(i))),
     ["starter", "starter", "starter", "popular", "popular", "popular", "value", "value", "value", "value", "value"],
   );
+});
+
+test("groups packs by category in first-seen order", () => {
+  const groups = groupPacks([
+    { category: "Gems" },
+    { category: "Pass" },
+    { category: "Gems" },
+  ]);
+  assert.deepEqual(groups.map((g) => [g.category, g.packs.length]), [["Gems", 2], ["Pass", 1]]);
 });

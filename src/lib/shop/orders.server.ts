@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import QRCode from "qrcode";
 import { getSql, type Sql } from "@/lib/db";
+import { checkFieldValues } from "./game-fields";
 import { formatOrderNumber, periodOf, type Channel } from "./order-number";
 import { promptPayPayload } from "./promptpay";
 import { findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } from "./store.server";
@@ -16,6 +17,7 @@ type Row = {
   player_id: string;
   server_id: string | null;
   razer_link: string | null;
+  account_info: { label: string; value: string }[] | null;
   price: number;
   status: OrderStatus;
   slip_amount: string | null;
@@ -52,6 +54,7 @@ function toOrder(row: Row): Order {
     playerId: row.player_id,
     serverId: row.server_id,
     razerLink: row.razer_link ?? null,
+    accountInfo: Array.isArray(row.account_info) ? row.account_info : null,
     quantity,
     unitPrice: num(row.unit_price) ?? price / quantity,
     price,
@@ -134,17 +137,23 @@ export async function packageQr(gameId: string, packageId: string) {
 
 export async function createOrder(
   userId: string,
-  input: { gameId: string; packageId: string; playerId: string; serverId: string; razerLink: string },
+  input: { gameId: string; packageId: string; fields: string[]; razerLink: string },
 ) {
   const found = await findActivePackage(input.gameId, input.packageId);
   if (!found) return { ok: false as const, error: "package" as const };
+  // Link games: server and character come inside the Razer Gold link.
+  // UID games: every box of the game's form must be filled (dropdowns from the list).
+  let playerId = "-";
+  let serverId: string | null = null;
+  let accountInfo: { label: string; value: string }[] | null = null;
   if (found.game.linkFlow) {
-    // Server and character come inside the Razer Gold link.
     if (!input.razerLink) return { ok: false as const, error: "link" as const };
-    input = { ...input, playerId: "-", serverId: "" };
   } else {
-    if (!input.playerId) return { ok: false as const, error: "player" as const };
-    if (found.game.needsServer && !input.serverId) return { ok: false as const, error: "server" as const };
+    const values = checkFieldValues(found.game.fields, input.fields);
+    if (!values) return { ok: false as const, error: "player" as const };
+    accountInfo = found.game.fields.map((f, i) => ({ label: f.label, value: values[i] }));
+    playerId = values[0];
+    serverId = values.length > 1 ? values.slice(1).join(" · ") : null;
   }
   const sql = await getSql();
   const id = await nextOrderId(sql, "W");
@@ -152,10 +161,11 @@ export async function createOrder(
   const accounts = await sql<{ name: string }>`select name from "user" where id = ${userId}`;
   await sql`
     insert into orders (id, channel, user_id, customer_name, game_id, game_name, package_id, package_label,
-                        player_id, server_id, razer_link, quantity, unit_price, price, unit_cost)
+                        player_id, server_id, account_info, razer_link, quantity, unit_price, price, unit_cost)
     values (${id}, 'W', ${userId}, ${accounts[0]?.name ?? null}, ${found.game.id}, ${found.game.name},
-            ${found.pack.id}, ${found.pack.label}, ${input.playerId},
-            ${found.game.needsServer && input.serverId ? input.serverId : null}, ${found.game.linkFlow ? input.razerLink : null},
+            ${found.pack.id}, ${found.pack.label}, ${playerId}, ${serverId},
+            ${accountInfo ? JSON.stringify(accountInfo) : null}::jsonb,
+            ${found.game.linkFlow ? input.razerLink : null},
             1, ${found.pack.price}, ${found.pack.price}, ${unitCost})
   `;
   return { ok: true as const, id };
