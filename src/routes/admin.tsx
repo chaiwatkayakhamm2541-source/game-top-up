@@ -4,6 +4,7 @@ import { AdminsTab } from "@/components/admin/admins-tab";
 import { CatalogTab } from "@/components/admin/catalog-tab";
 import { AdminOrders } from "@/components/admin/orders-tab";
 import { SettingsTab } from "@/components/admin/settings-tab";
+import { RateChangeBanner } from "@/components/admin/supplier-rate-card";
 import { SummaryTab } from "@/components/admin/summary-tab";
 import { ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
@@ -83,6 +84,7 @@ function AdminBody() {
           </Link>
         ))}
       </nav>
+      <RateChangeBanner />
       {tab === "orders" ? <AdminOrders /> : null}
       {tab === "summary" ? <SummaryTab /> : null}
       {tab === "catalog" ? <CatalogTab /> : null}

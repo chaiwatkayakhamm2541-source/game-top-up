@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useLang } from "@/lib/i18n";
 import { adminGetSettings, adminSaveSettings } from "@/lib/shop/store";
+import { SupplierRateCard } from "./supplier-rate-card";
 import type { CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
 
 type Form = ShopSettings & PaymentSettings & CostSettings;
@@ -96,6 +97,7 @@ export function SettingsTab() {
           false,
           true,
         )}
+        <SupplierRateCard onRateChanged={(rate) => setForm((prev) => (prev ? { ...prev, usdRate: rate } : prev))} />
       </fieldset>
       <div className="admin-save">
         <button className="btn btn-primary" type="submit" disabled={busy}>

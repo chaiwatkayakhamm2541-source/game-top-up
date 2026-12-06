@@ -184,3 +184,43 @@ export const adminRemoveAdmin = createServerFn({ method: "POST" })
     await removeAdmin(data.email);
     return { ok: true as const };
   });
+
+/** Supplier (SuperSix) cost rate sync: status, check now, on/off, acknowledge. */
+export const adminGetRateStatus = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await admin(context.userId);
+    const { getRateStatus } = await import("./supplier-rate.server");
+    return getRateStatus();
+  });
+
+export const adminCheckRateNow = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await admin(context.userId);
+    const { syncSupplierRate } = await import("./supplier-rate.server");
+    return syncSupplierRate(true);
+  });
+
+export const adminSetRateAutoSync = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ on: obj(data).on === true }))
+  .handler(async ({ data, context }) => {
+    await admin(context.userId);
+    const { setRateAutoSync } = await import("./supplier-rate.server");
+    await setRateAutoSync(data.on);
+    return { ok: true as const };
+  });
+
+export const adminAckRateChanges = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const applyId = obj(data).applyId;
+    return { applyId: typeof applyId === "number" && Number.isInteger(applyId) ? applyId : undefined };
+  })
+  .handler(async ({ data, context }) => {
+    const email = await admin(context.userId);
+    const { acknowledgeRateChanges } = await import("./supplier-rate.server");
+    await acknowledgeRateChanges(email, data.applyId);
+    return { ok: true as const };
+  });

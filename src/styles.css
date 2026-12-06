@@ -499,3 +499,10 @@ img.game-badge-img { object-fit: cover; background: var(--color-surface-2); box-
 .step-nav { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap;
   margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--color-line); }
 .step-next { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+/* Supplier rate sync (admin) */
+.rate-alert { border-color: var(--color-red); margin-bottom: 1rem; }
+.rate-sync { display: grid; gap: .4rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--color-line); }
+.rate-toggle { display: flex; gap: .5rem; align-items: center; font-weight: 600; }
+.rate-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .4rem; }
+.rate-error { color: var(--color-bad); }
+.rate-history { margin: .4rem 0 0; padding-left: 1.2rem; font-size: .9rem; }
