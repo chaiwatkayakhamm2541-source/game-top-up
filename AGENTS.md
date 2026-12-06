@@ -49,6 +49,18 @@ and other agents (Codex, Cursor) follow the same rules.
 | PromptPay QR payload | `src/lib/shop/promptpay.ts` |
 | Slip amount reader (OCR) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
 
+Order numbers: `ORD-{W|L|D}-YYMM-NNNNN` (W web, L LINE, D Discord; YYMM in
+Bangkok time). **One running number per month shared by all channels**
+(`order_counters` table, owner's choice), so numbers never repeat across
+channels and the last number = orders this month. Web orders are W; admins
+record LINE/Discord orders in /admin → ออเดอร์. Unit cost is snapshotted on the
+order (fixed package cost, else USD value × `usdRate` + `feePerPack`).
+Costs never reach customers or the public catalog.
+
+The owner's Google Sheet "บันทึกการขาย (โครงสร้างตรงกับเว็บ)" has the same
+columns as the CSV export (`EXPORT_HEADERS` in `orders.server.ts`); keep them in
+sync when adding columns.
+
 Order flow: `pending` → customer uploads slip → amount matches → `slip_ok` →
 admin checks the bank, ticks the bank checkbox and marks `done` (or `rejected`).
 The server refuses `done` without that confirmation and records who confirmed.

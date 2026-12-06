@@ -2,26 +2,31 @@ import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Baht } from "@/components/shop-shell";
 import { useLang } from "@/lib/i18n";
-import { adminListOrders, adminSetStatus } from "@/lib/shop/orders";
-import { ORDER_STATUSES, STATUS_TEXT, type Order, type OrderStatus } from "@/lib/shop/types";
+import { CHANNELS } from "@/lib/shop/order-number";
+import { adminExportCsv, adminListOrders, adminSetBonus, adminSetStatus } from "@/lib/shop/orders";
+import { ORDER_STATUSES, STATUS_TEXT, type Channel, type Order, type OrderStatus } from "@/lib/shop/types";
+import { ManualOrderForm } from "./manual-order";
+
+const money = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 export function AdminOrders() {
   const { tx } = useLang();
   const [filter, setFilter] = useState<OrderStatus | "all">("slip_ok");
+  const [channel, setChannel] = useState<Channel | "all">("all");
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [denied, setDenied] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
 
   const load = useCallback(() => {
-    adminListOrders({ data: { status: filter } })
+    adminListOrders({ data: { status: filter, channel } })
       .then((rows) => {
         setDenied(false);
         setOrders(rows);
       })
       .catch(() => setDenied(true));
-  }, [filter]);
+  }, [filter, channel]);
   useEffect(load, [load]);
-
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
 
   async function setStatus(order: Order, status: OrderStatus) {
     const note =
@@ -30,18 +35,37 @@ export function AdminOrders() {
     load();
   }
 
-  if (denied)
-    return (
-      <p className="card">
-        {tx(
-          "บัญชีนี้ไม่ใช่แอดมิน",
-          "This account isn't an admin.",
-        )}
-      </p>
-    );
+  async function exportCsv() {
+    const csv = await adminExportCsv({ data: { status: filter, channel } });
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  if (denied) return <p className="card">{tx("บัญชีนี้ไม่ใช่แอดมิน", "This account isn't an admin.")}</p>;
 
   return (
     <>
+      <div className="admin-toolbar">
+        <button className="btn btn-primary btn-sm" type="button" onClick={() => setShowForm(!showForm)}>
+          {showForm ? tx("ปิดฟอร์ม", "Close form") : tx("+ บันทึกออเดอร์ LINE / Discord", "+ Record LINE / Discord order")}
+        </button>
+        <button className="btn btn-sm" type="button" onClick={() => void exportCsv()}>
+          {tx("ส่งออก CSV (วางในชีตได้)", "Export CSV for the sheet")}
+        </button>
+      </div>
+      {showForm ? (
+        <ManualOrderForm
+          onCreated={() => {
+            setShowForm(false);
+            setFilter("all");
+            load();
+          }}
+        />
+      ) : null}
       <div className="filters">
         {(["all", ...ORDER_STATUSES] as const).map((status) => (
           <button
@@ -50,14 +74,26 @@ export function AdminOrders() {
             className={`chip ${filter === status ? "is-selected" : ""}`}
             onClick={() => setFilter(status)}
           >
-            {status === "all" ? tx("ทั้งหมด", "All") : tx(STATUS_TEXT[status].th, STATUS_TEXT[status].en)}
+            {status === "all" ? tx("ทุกสถานะ", "All statuses") : tx(STATUS_TEXT[status].th, STATUS_TEXT[status].en)}
+          </button>
+        ))}
+      </div>
+      <div className="filters">
+        {(["all", ...CHANNELS.map((c) => c.id)] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={`chip ${channel === id ? "is-selected" : ""}`}
+            onClick={() => setChannel(id)}
+          >
+            {id === "all" ? tx("ทุกช่องทาง", "All channels") : `${id} · ${CHANNELS.find((c) => c.id === id)?.th}`}
           </button>
         ))}
       </div>
       {!orders ? (
         <p className="muted">{tx("กำลังโหลด…", "Loading…")}</p>
       ) : !orders.length ? (
-        <p className="card">{tx("ไม่มีออเดอร์ในสถานะนี้", "No orders with this status.")}</p>
+        <p className="card">{tx("ไม่มีออเดอร์ตามที่เลือก", "No matching orders.")}</p>
       ) : (
         <div className="table-wrap">
           <table className="admin-table">
@@ -68,6 +104,7 @@ export function AdminOrders() {
                 <th>{tx("สินค้า", "Item")}</th>
                 <th>{tx("ไอดีผู้เล่น", "Player ID")}</th>
                 <th>{tx("ยอด / สลิป", "Price / slip")}</th>
+                <th>{tx("ต้นทุน / กำไร", "Cost / profit")}</th>
                 <th>{tx("สถานะ", "Status")}</th>
                 <th />
               </tr>
@@ -77,20 +114,29 @@ export function AdminOrders() {
                 <tr key={order.id}>
                   <td>
                     <Link to="/order/$orderId" params={{ orderId: order.id }}>
-                      {order.id}
+                      <code>{order.id}</code>
                     </Link>
                     <br />
-                    <small className="muted">{new Date(order.createdAt).toLocaleString()}</small>
+                    <small className="muted">{new Date(order.createdAt).toLocaleString("th-TH")}</small>
                   </td>
                   <td>
-                    {order.accountName}
+                    {order.customerName ?? order.accountName ?? "-"}
                     <br />
-                    <small className="muted">{order.accountEmail}</small>
+                    <small className="muted">{order.accountEmail ?? order.customerContact ?? ""}</small>
+                    {order.orderRoom ? (
+                      <>
+                        <br />
+                        <a href={order.orderRoom} target="_blank" rel="noopener noreferrer">
+                          {tx("ห้องออเดอร์", "Order room")}
+                        </a>
+                      </>
+                    ) : null}
                   </td>
                   <td>
                     {order.gameName ?? order.gameId}
                     <br />
                     {order.packageLabel}
+                    {order.quantity > 1 ? ` × ${order.quantity}` : ""}
                   </td>
                   <td>
                     <code>{order.playerId}</code>
@@ -100,13 +146,41 @@ export function AdminOrders() {
                     <Baht value={order.price} />
                     <br />
                     <small className={order.slipAmount != null && order.slipAmount !== order.price ? "error" : "muted"}>
-                      {order.slipAmount != null ? `${tx("สลิป", "slip")} ฿${order.slipAmount}` : tx("ยังไม่มีสลิป", "no slip")}
+                      {order.channel !== "W"
+                        ? tx("บันทึกโดยแอดมิน", "entered by admin")
+                        : order.slipAmount != null
+                          ? `${tx("สลิป", "slip")} ฿${order.slipAmount}`
+                          : tx("ยังไม่มีสลิป", "no slip")}
                     </small>
+                  </td>
+                  <td>
+                    {order.cost != null ? (
+                      <>
+                        ฿{money(order.cost)}
+                        <br />
+                        <b className={(order.profit ?? 0) > 0 ? "profit-pos" : "profit-neg"}>
+                          {(order.profit ?? 0) > 0 ? "+" : ""}
+                          {money(order.profit ?? 0)}
+                        </b>
+                      </>
+                    ) : (
+                      <small className="muted">{tx("ยังไม่ตั้งต้นทุน", "no cost")}</small>
+                    )}
                   </td>
                   <td>
                     <span className={`status status-${order.status}`}>
                       {tx(STATUS_TEXT[order.status].th, STATUS_TEXT[order.status].en)}
                     </span>
+                    <label className="bonus">
+                      <input
+                        type="checkbox"
+                        checked={order.bonusCredit}
+                        onChange={(e) =>
+                          void adminSetBonus({ data: { id: order.id, bonusCredit: e.target.checked } }).then(load)
+                        }
+                      />
+                      +1 {tx("เครดิต", "credit")}
+                    </label>
                   </td>
                   <td className="actions">
                     {order.status !== "done" ? (
@@ -130,10 +204,10 @@ export function AdminOrders() {
                       </>
                     ) : (
                       <small className="muted">
-                        {tx("ยืนยันโดย", "Confirmed by")} {order.bankCheckedBy ?? "-"}
+                        {tx("เติมโดย", "Done by")} {order.fulfilledBy ?? order.bankCheckedBy ?? "-"}
                       </small>
                     )}
-                    {order.status !== "rejected" ? (
+                    {order.status !== "rejected" && order.status !== "done" ? (
                       <button className="btn btn-sm" type="button" onClick={() => void setStatus(order, "rejected")}>
                         {tx("ปฏิเสธ", "Reject")}
                       </button>
@@ -148,7 +222,7 @@ export function AdminOrders() {
       <p className="hint">
         {tx(
           "ระบบอ่านยอดจากรูปสลิปเท่านั้น สลิปปลอมได้ ต้องเปิดแอปธนาคารเช็กว่าเงินเข้าจริงแล้วติ๊กช่องก่อน ถึงจะกด \"เติมแล้ว\" ได้",
-          "Before marking done, confirm the money arrived in your bank app. The system only reads the slip image, and slips can be faked.",
+          "The system only reads the slip image, and slips can be faked. Check your bank app and tick the box before marking done.",
         )}
       </p>
     </>

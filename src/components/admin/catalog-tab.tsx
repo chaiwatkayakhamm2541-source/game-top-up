@@ -5,10 +5,18 @@ import {
   adminDeleteGame,
   adminDeletePackage,
   adminGetCatalog,
+  adminGetSettings,
   adminSaveGame,
   adminSavePackage,
 } from "@/lib/shop/store";
-import type { Game, Package } from "@/lib/shop/types";
+import type { CostSettings, Game, Package } from "@/lib/shop/types";
+
+/** Cost of one pack: fixed cost, else USD x rate + fee (same as the sheet). */
+export function packCost(pack: Package, rates: CostSettings) {
+  if (pack.cost != null) return pack.cost;
+  if (pack.usdValue == null || !rates.usdRate) return null;
+  return Math.round((pack.usdValue * rates.usdRate + rates.feePerPack) * 100) / 100;
+}
 
 const NEW_GAME: Game = {
   id: "",
@@ -27,10 +35,13 @@ export function CatalogTab() {
   const { tx } = useLang();
   const router = useRouter();
   const [games, setGames] = useState<Game[] | null>(null);
+  const [rates, setRates] = useState<CostSettings>({ usdRate: 0, feePerPack: 0 });
   const [message, setMessage] = useState("");
 
   const load = useCallback(async () => {
-    setGames(await adminGetCatalog());
+    const [catalog, settings] = await Promise.all([adminGetCatalog(), adminGetSettings()]);
+    setGames(catalog);
+    setRates({ usdRate: settings.usdRate, feePerPack: settings.feePerPack });
   }, []);
   useEffect(() => {
     void load().catch(() => setMessage(tx("โหลดไม่สำเร็จ", "Could not load")));
@@ -57,19 +68,39 @@ export function CatalogTab() {
           {message}
         </p>
       ) : null}
+      <p className="hint">
+        {rates.usdRate
+          ? tx(
+              `ต้นทุนคิดจาก USD × ${rates.usdRate} บาท + ค่าธรรมเนียม ${rates.feePerPack} บาท/แพ็ก (แก้ได้ที่ ตั้งค่าร้าน) หรือใส่ต้นทุนคงที่เองต่อแพ็ก`,
+              `Cost = USD × ${rates.usdRate} + ${rates.feePerPack} fee per pack (change in Shop settings), or a fixed cost per pack`,
+            )
+          : tx(
+              "ยังไม่ได้ใส่เรท USD ที่ ตั้งค่าร้าน → ต้นทุน ระบบจึงยังคำนวณกำไรไม่ได้",
+              "Set the USD rate in Shop settings → Costs to see profit",
+            )}
+      </p>
       {games.map((game) => (
-        <GameEditor
-          key={game.id}
-          game={game}
-          onChanged={afterChange}
-        />
+        <GameEditor key={game.id} game={game} rates={rates} onChanged={afterChange} />
       ))}
-      <GameEditor key={`new-${games.length}`} game={{ ...NEW_GAME, sort: games.length + 1 }} onChanged={afterChange} />
+      <GameEditor
+        key={`new-${games.length}`}
+        game={{ ...NEW_GAME, sort: games.length + 1 }}
+        rates={rates}
+        onChanged={afterChange}
+      />
     </div>
   );
 }
 
-function GameEditor({ game, onChanged }: { game: Game; onChanged: (message: string) => Promise<void> }) {
+function GameEditor({
+  game,
+  rates,
+  onChanged,
+}: {
+  game: Game;
+  rates: CostSettings;
+  onChanged: (message: string) => Promise<void>;
+}) {
   const { tx } = useLang();
   const [form, setForm] = useState(game);
   const [busy, setBusy] = useState(false);
@@ -157,17 +188,31 @@ function GameEditor({ game, onChanged }: { game: Game; onChanged: (message: stri
           <div className="package-row package-row-head" aria-hidden="true">
             <span>{tx("ชื่อแพ็กเกจ", "Package")}</span>
             <span>{tx("ราคาขาย ฿", "Price ฿")}</span>
-            <span>{tx("ราคาเต็ม ฿", "Full price ฿")}</span>
+            <span>{tx("ราคาเว็บทางการ ฿", "Official ฿")}</span>
+            <span>{tx("มูลค่า USD", "USD value")}</span>
+            <span>{tx("ต้นทุนคงที่ ฿", "Fixed cost ฿")}</span>
+            <span>{tx("ต้นทุน / กำไร", "Cost / profit")}</span>
             <span>{tx("ลำดับ", "Order")}</span>
             <span>{tx("แสดง", "Visible")}</span>
             <span />
           </div>
           {game.packages.map((pack) => (
-            <PackageRow key={pack.id} pack={pack} onChanged={onChanged} />
+            <PackageRow key={pack.id} pack={pack} rates={rates} onChanged={onChanged} />
           ))}
           <PackageRow
             key={`new-${game.packages.length}`}
-            pack={{ id: "", gameId: game.id, label: "", price: 0, fullPrice: null, active: true, sort: game.packages.length + 1 }}
+            pack={{
+              id: "",
+              gameId: game.id,
+              label: "",
+              price: 0,
+              fullPrice: null,
+              usdValue: null,
+              cost: null,
+              active: true,
+              sort: game.packages.length + 1,
+            }}
+            rates={rates}
             onChanged={onChanged}
           />
         </div>
@@ -176,7 +221,15 @@ function GameEditor({ game, onChanged }: { game: Game; onChanged: (message: stri
   );
 }
 
-function PackageRow({ pack, onChanged }: { pack: Package; onChanged: (message: string) => Promise<void> }) {
+function PackageRow({
+  pack,
+  rates,
+  onChanged,
+}: {
+  pack: Package;
+  rates: CostSettings;
+  onChanged: (message: string) => Promise<void>;
+}) {
   const { tx } = useLang();
   const [form, setForm] = useState(pack);
   const [busy, setBusy] = useState(false);
@@ -220,12 +273,30 @@ function PackageRow({ pack, onChanged }: { pack: Package; onChanged: (message: s
         onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
       />
       <input
-        aria-label={tx("ราคาเต็ม", "Full price")}
+        aria-label={tx("ราคาเว็บทางการ", "Official price")}
         type="number"
         min={1}
         value={form.fullPrice ?? ""}
         onChange={(e) => setForm({ ...form, fullPrice: e.target.value ? Number(e.target.value) : null })}
       />
+      <input
+        aria-label={tx("มูลค่า USD", "USD value")}
+        type="number"
+        step="0.01"
+        min={0}
+        value={form.usdValue ?? ""}
+        onChange={(e) => setForm({ ...form, usdValue: e.target.value ? Number(e.target.value) : null })}
+      />
+      <input
+        aria-label={tx("ต้นทุนคงที่", "Fixed cost")}
+        type="number"
+        step="0.01"
+        min={0}
+        placeholder={tx("อัตโนมัติ", "auto")}
+        value={form.cost ?? ""}
+        onChange={(e) => setForm({ ...form, cost: e.target.value ? Number(e.target.value) : null })}
+      />
+      <CostCell pack={form} rates={rates} />
       <input
         aria-label={tx("ลำดับ", "Order")}
         type="number"
@@ -249,5 +320,22 @@ function PackageRow({ pack, onChanged }: { pack: Package; onChanged: (message: s
         ) : null}
       </span>
     </div>
+  );
+}
+
+function CostCell({ pack, rates }: { pack: Package; rates: CostSettings }) {
+  const cost = packCost(pack, rates);
+  if (cost == null || !pack.price) return <span className="muted cost-cell">—</span>;
+  const profit = Math.round((pack.price - cost) * 100) / 100;
+  const pct = pack.price ? (profit / pack.price) * 100 : 0;
+  return (
+    <span className="cost-cell">
+      ฿{cost.toLocaleString("en-US", { maximumFractionDigits: 2 })}
+      <br />
+      <b className={profit > 0 ? "profit-pos" : "profit-neg"}>
+        {profit > 0 ? "+" : ""}
+        {profit.toLocaleString("en-US", { maximumFractionDigits: 2 })} ({pct.toFixed(1)}%)
+      </b>
+    </span>
   );
 }

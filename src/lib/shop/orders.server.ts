@@ -1,13 +1,14 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import QRCode from "qrcode";
-import { getSql } from "@/lib/db";
+import { getSql, type Sql } from "@/lib/db";
+import { formatOrderNumber, periodOf, type Channel } from "./order-number";
 import { promptPayPayload } from "./promptpay";
-import { findActivePackage, getPaymentSettings, isAdminEmail } from "./store.server";
+import { findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } from "./store.server";
 import type { Order, OrderStatus, OrderView } from "./types";
 
 type Row = {
   id: string;
-  user_id: string;
+  user_id: string | null;
   game_id: string;
   game_name: string | null;
   package_id: string;
@@ -19,34 +20,56 @@ type Row = {
   slip_amount: string | null;
   admin_note: string | null;
   bank_checked_by: string | null;
+  channel: Channel;
+  quantity: number;
+  unit_price: string | null;
+  unit_cost: string | null;
+  customer_name: string | null;
+  customer_contact: string | null;
+  order_room: string | null;
+  fulfilled_by: string | null;
+  bonus_credit: boolean;
+  created_by: string | null;
   created_at: string | Date;
   account_email?: string | null;
   account_name?: string | null;
 };
 
+const num = (v: string | number | null) => (v == null ? null : Number(v));
+
 function toOrder(row: Row): Order {
+  const price = Number(row.price);
+  const quantity = Number(row.quantity ?? 1);
+  const unitCost = num(row.unit_cost);
   return {
     id: row.id,
+    channel: row.channel ?? "W",
     gameId: row.game_id,
     gameName: row.game_name,
     packageId: row.package_id,
     packageLabel: row.package_label,
     playerId: row.player_id,
     serverId: row.server_id,
-    price: Number(row.price),
+    quantity,
+    unitPrice: num(row.unit_price) ?? price / quantity,
+    price,
+    unitCost,
+    cost: unitCost == null ? null : Math.round(unitCost * quantity * 100) / 100,
+    profit: unitCost == null ? null : Math.round((price - unitCost * quantity) * 100) / 100,
     status: row.status,
-    slipAmount: row.slip_amount == null ? null : Number(row.slip_amount),
+    slipAmount: num(row.slip_amount),
     adminNote: row.admin_note,
     bankCheckedBy: row.bank_checked_by,
+    customerName: row.customer_name ?? row.account_name ?? null,
+    customerContact: row.customer_contact,
+    orderRoom: row.order_room,
+    fulfilledBy: row.fulfilled_by,
+    bonusCredit: row.bonus_credit === true,
+    createdBy: row.created_by,
     createdAt: new Date(row.created_at).toISOString(),
     accountEmail: row.account_email ?? null,
     accountName: row.account_name ?? null,
   };
-}
-
-/** Admins: ADMIN_EMAILS in .env plus emails added in /admin. */
-export async function isAdminUser(userId: string) {
-  return isAdminEmail(await userEmail(userId));
 }
 
 async function userEmail(userId: string) {
@@ -55,18 +78,37 @@ async function userEmail(userId: string) {
   return rows[0]?.email ?? null;
 }
 
+/** Admins: ADMIN_EMAILS in .env plus emails added in /admin. */
+export async function isAdminUser(userId: string) {
+  return isAdminEmail(await userEmail(userId));
+}
+
 export async function requireAdmin(userId: string) {
   const email = await userEmail(userId);
   if (!(await isAdminEmail(email))) throw new Error("Forbidden");
   return email as string;
 }
 
-function newOrderId() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = randomBytes(8);
-  let id = "";
-  for (const byte of bytes) id += alphabet[byte % alphabet.length];
-  return `TU-${id}`;
+/**
+ * Next order number for this month: ORD-{channel}-YYMM-NNNNN.
+ * One counter per month shared by every channel, taken atomically.
+ */
+async function nextOrderId(sql: Sql, channel: Channel) {
+  const period = periodOf(new Date());
+  const rows = await sql<{ last_no: number }>`
+    insert into order_counters (period, last_no) values (${period}, 1)
+    on conflict (period) do update set last_no = order_counters.last_no + 1
+    returning last_no
+  `;
+  return formatOrderNumber(channel, period, Number(rows[0]?.last_no));
+}
+
+/** Cost of one package now: fixed cost, else USD face value x rate + fee. */
+async function unitCostOf(pack: { cost: number | null; usdValue: number | null }) {
+  if (pack.cost != null) return pack.cost;
+  const { usdRate, feePerPack } = await getCostSettings();
+  if (pack.usdValue == null || !usdRate) return null;
+  return Math.round((pack.usdValue * usdRate + (feePerPack || 0)) * 100) / 100;
 }
 
 export async function createOrder(
@@ -78,11 +120,56 @@ export async function createOrder(
   if (!input.playerId) return { ok: false as const, error: "player" as const };
   if (found.game.needsServer && !input.serverId) return { ok: false as const, error: "server" as const };
   const sql = await getSql();
-  const id = newOrderId();
+  const id = await nextOrderId(sql, "W");
+  const unitCost = await unitCostOf(found.pack);
+  const accounts = await sql<{ name: string }>`select name from "user" where id = ${userId}`;
   await sql`
-    insert into orders (id, user_id, game_id, game_name, package_id, package_label, player_id, server_id, price)
-    values (${id}, ${userId}, ${found.game.id}, ${found.game.name}, ${found.pack.id}, ${found.pack.label},
-            ${input.playerId}, ${found.game.needsServer ? input.serverId : null}, ${found.pack.price})
+    insert into orders (id, channel, user_id, customer_name, game_id, game_name, package_id, package_label,
+                        player_id, server_id, quantity, unit_price, price, unit_cost)
+    values (${id}, 'W', ${userId}, ${accounts[0]?.name ?? null}, ${found.game.id}, ${found.game.name},
+            ${found.pack.id}, ${found.pack.label}, ${input.playerId},
+            ${found.game.needsServer ? input.serverId : null}, 1, ${found.pack.price}, ${found.pack.price}, ${unitCost})
+  `;
+  return { ok: true as const, id };
+}
+
+export type ManualOrderInput = {
+  channel: Channel;
+  gameId: string;
+  packageId: string;
+  quantity: number;
+  unitPrice: number | null;
+  playerId: string;
+  serverId: string;
+  customerName: string;
+  customerContact: string;
+  orderRoom: string;
+  note: string;
+  done: boolean;
+  bankChecked: boolean;
+  bonusCredit: boolean;
+};
+
+/** Admin records an order that came in through LINE, Discord or the shop. */
+export async function adminCreateOrder(userId: string, input: ManualOrderInput) {
+  const email = await requireAdmin(userId);
+  const found = await findActivePackage(input.gameId, input.packageId, true);
+  if (!found) return { ok: false as const, error: "package" as const };
+  if (input.done && !input.bankChecked) return { ok: false as const, error: "bank" as const };
+  const unitPrice = input.unitPrice ?? found.pack.price;
+  const unitCost = await unitCostOf(found.pack);
+  const sql = await getSql();
+  const id = await nextOrderId(sql, input.channel);
+  await sql`
+    insert into orders (id, channel, user_id, customer_name, customer_contact, order_room, game_id, game_name,
+                        package_id, package_label, player_id, server_id, quantity, unit_price, price, unit_cost,
+                        status, admin_note, bonus_credit, created_by, fulfilled_by, bank_checked_by, bank_checked_at)
+    values (${id}, ${input.channel}, null, ${input.customerName || null}, ${input.customerContact || null},
+            ${input.orderRoom || null}, ${found.game.id}, ${found.game.name}, ${found.pack.id}, ${found.pack.label},
+            ${input.playerId || "-"}, ${input.serverId || null}, ${input.quantity}, ${unitPrice},
+            ${Math.round(unitPrice * input.quantity * 100) / 100}, ${unitCost},
+            ${input.done ? "done" : "pending"}, ${input.note || null}, ${input.bonusCredit}, ${email},
+            ${input.done ? email : null}, ${input.done ? email : null}, ${input.done ? new Date().toISOString() : null})
   `;
   return { ok: true as const, id };
 }
@@ -92,8 +179,10 @@ export async function getOrderView(userId: string, id: string): Promise<OrderVie
   const rows = await sql<Row>`select * from orders where id = ${id}`;
   const row = rows[0];
   if (!row) return null;
-  if (row.user_id !== userId && !(await isAdminUser(userId))) return null;
+  const admin = await isAdminUser(userId);
+  if (row.user_id !== userId && !admin) return null;
   const order = toOrder(row);
+  if (!admin) Object.assign(order, { unitCost: null, cost: null, profit: null });
   const payment = await getPaymentSettings();
   let qr: string | null = null;
   if (payment.promptPayId && order.status === "pending") {
@@ -111,7 +200,7 @@ export async function listMyOrders(userId: string) {
   const rows = await sql<Row>`
     select * from orders where user_id = ${userId} order by created_at desc limit 100
   `;
-  return rows.map(toOrder);
+  return rows.map((row) => ({ ...toOrder(row), unitCost: null, cost: null, profit: null }));
 }
 
 export async function attachSlip(userId: string, id: string, imageHash: string, image: string) {
@@ -147,17 +236,24 @@ export async function attachSlip(userId: string, id: string, imageHash: string, 
   }
 }
 
-export async function adminListOrders(userId: string, status: OrderStatus | "all") {
-  await requireAdmin(userId);
+export type OrderFilter = { status: OrderStatus | "all"; channel: Channel | "all" };
+
+async function queryOrders(filter: OrderFilter, limit: number) {
   const sql = await getSql();
   const rows = await sql<Row>`
     select o.*, u.email as account_email, u.name as account_name
-    from orders o join "user" u on u.id = o.user_id
-    where ${status} = 'all' or o.status = ${status}
+    from orders o left join "user" u on u.id = o.user_id
+    where (${filter.status} = 'all' or o.status = ${filter.status})
+      and (${filter.channel} = 'all' or o.channel = ${filter.channel})
     order by o.created_at desc
-    limit 200
+    limit ${limit}
   `;
   return rows.map(toOrder);
+}
+
+export async function adminListOrders(userId: string, filter: OrderFilter) {
+  await requireAdmin(userId);
+  return queryOrders(filter, 300);
 }
 
 export async function adminSetStatus(
@@ -172,12 +268,171 @@ export async function adminSetStatus(
   if (status === "done" && !bankChecked) return { ok: false as const, error: "bank" as const };
   const sql = await getSql();
   await sql`
-    update orders set status = ${status}, admin_note = ${note || null}, updated_at = now(),
+    update orders set status = ${status}, admin_note = coalesce(${note || null}, admin_note), updated_at = now(),
       bank_checked_by = case when ${status} = 'done' then ${email} else bank_checked_by end,
-      bank_checked_at = case when ${status} = 'done' then now() else bank_checked_at end
+      bank_checked_at = case when ${status} = 'done' then now() else bank_checked_at end,
+      fulfilled_by = case when ${status} = 'done' then coalesce(fulfilled_by, ${email}) else fulfilled_by end
     where id = ${id}
   `;
   return { ok: true as const };
+}
+
+export async function adminSetBonus(userId: string, id: string, bonusCredit: boolean) {
+  await requireAdmin(userId);
+  const sql = await getSql();
+  await sql`update orders set bonus_credit = ${bonusCredit}, updated_at = now() where id = ${id}`;
+  return { ok: true as const };
+}
+
+// ---- sales summary (mirrors the sheet's "สรุปยอดขาย" tab) -------------------
+
+type Totals = { orders: number; sales: number; cost: number; profit: number; missingCost: number };
+
+export type SalesSummary = {
+  ranges: { key: string; th: string; totals: Totals }[];
+  channels: { channel: Channel; totals: Totals }[];
+  months: { period: string; totals: Totals }[];
+  topPackages: { label: string; gameName: string; count: number; sales: number; profit: number }[];
+};
+
+export async function adminSalesSummary(userId: string): Promise<SalesSummary> {
+  await requireAdmin(userId);
+  const sql = await getSql();
+  // Only completed orders count as sales, like "ลูกค้าได้รับแล้ว" in the sheet.
+  const rows = await sql<Row>`select * from orders where status = 'done' order by created_at`;
+  const orders = rows.map(toOrder);
+  const add = (list: typeof orders): Totals => {
+    const totals = { orders: 0, sales: 0, cost: 0, profit: 0, missingCost: 0 };
+    for (const o of list) {
+      totals.orders += 1;
+      totals.sales += o.price;
+      if (o.cost == null) totals.missingCost += 1;
+      else {
+        totals.cost += o.cost;
+        totals.profit += o.profit ?? 0;
+      }
+    }
+    return totals;
+  };
+  const day = (d: Date) => periodOf(d) + String(new Date(d.getTime() + 7 * 3600e3).getUTCDate()).padStart(2, "0");
+  const now = new Date();
+  const today = day(now);
+  const yesterday = day(new Date(now.getTime() - 86400e3));
+  const thisMonth = periodOf(now);
+  const bkk = new Date(now.getTime() + 7 * 3600e3);
+  const lmYear = bkk.getUTCMonth() === 0 ? bkk.getUTCFullYear() - 1 : bkk.getUTCFullYear();
+  const lmMonth = bkk.getUTCMonth() === 0 ? 12 : bkk.getUTCMonth();
+  const lastMonth = String(lmYear % 100).padStart(2, "0") + String(lmMonth).padStart(2, "0");
+  const at = (o: Order) => new Date(o.createdAt);
+
+  const months = new Map<string, typeof orders>();
+  for (const o of orders) {
+    const p = periodOf(at(o));
+    months.set(p, [...(months.get(p) ?? []), o]);
+  }
+  const packs = new Map<string, { label: string; gameName: string; count: number; sales: number; profit: number }>();
+  for (const o of orders) {
+    const entry = packs.get(o.packageId) ?? { label: o.packageLabel, gameName: o.gameName ?? "", count: 0, sales: 0, profit: 0 };
+    entry.count += o.quantity;
+    entry.sales += o.price;
+    entry.profit += o.profit ?? 0;
+    packs.set(o.packageId, entry);
+  }
+  return {
+    ranges: [
+      { key: "today", th: "วันนี้", totals: add(orders.filter((o) => day(at(o)) === today)) },
+      { key: "yesterday", th: "เมื่อวาน", totals: add(orders.filter((o) => day(at(o)) === yesterday)) },
+      { key: "month", th: "เดือนนี้", totals: add(orders.filter((o) => periodOf(at(o)) === thisMonth)) },
+      { key: "lastMonth", th: "เดือนที่แล้ว", totals: add(orders.filter((o) => periodOf(at(o)) === lastMonth)) },
+      { key: "all", th: "ทั้งหมด", totals: add(orders) },
+    ],
+    channels: (["W", "L", "D"] as Channel[]).map((channel) => ({
+      channel,
+      totals: add(orders.filter((o) => o.channel === channel && periodOf(at(o)) === thisMonth)),
+    })),
+    months: [...months.entries()].sort(([a], [b]) => (a < b ? 1 : -1)).map(([period, list]) => ({ period, totals: add(list) })),
+    topPackages: [...packs.values()].sort((a, b) => b.count - a.count).slice(0, 10),
+  };
+}
+
+// ---- CSV export (columns match the sheet tab "บันทึกการขาย (เว็บ)") -------------
+
+export const EXPORT_HEADERS = [
+  "เลขออเดอร์",
+  "ช่องทาง",
+  "วันที่",
+  "เกม",
+  "แพ็กเกจ",
+  "จำนวน",
+  "ราคาขาย/แพ็ก (บาท)",
+  "ยอดขายรวม (บาท)",
+  "ต้นทุน/แพ็ก (บาท)",
+  "ต้นทุนรวม (บาท)",
+  "กำไร (บาท)",
+  "กำไร %",
+  "ลูกค้า",
+  "Discord / LINE ID",
+  "ไอดีผู้เล่น",
+  "ห้องออเดอร์",
+  "สถานะ",
+  "เติมโดย",
+  "+1 เครดิต",
+  "หมายเหตุ",
+];
+
+const STATUS_SHEET: Record<OrderStatus, string> = {
+  pending: "รอชำระ",
+  slip_ok: "รอเติม",
+  done: "ลูกค้าได้รับแล้ว",
+  rejected: "ยกเลิก",
+};
+const CHANNEL_SHEET: Record<Channel, string> = { W: "เว็บ", L: "LINE", D: "Discord" };
+
+function csvCell(value: unknown) {
+  const text = value == null ? "" : String(value);
+  // Keep formulas from running when the CSV is opened in a spreadsheet.
+  const safe = text.length > 1 && /^[=+\-@]/.test(text) && !/^-?\d+(\.\d+)?%?$/.test(text) ? `'${text}` : text;
+  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+export async function adminExportCsv(userId: string, filter: OrderFilter) {
+  await requireAdmin(userId);
+  const orders = await queryOrders(filter, 100000);
+  const fmtDate = (iso: string) => {
+    const d = new Date(new Date(iso).getTime() + 7 * 3600e3);
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  };
+  const lines = [EXPORT_HEADERS.join(",")];
+  for (const o of [...orders].reverse()) {
+    lines.push(
+      [
+        o.id,
+        CHANNEL_SHEET[o.channel],
+        fmtDate(o.createdAt),
+        o.gameName ?? o.gameId,
+        o.packageLabel,
+        o.quantity,
+        o.unitPrice.toFixed(2),
+        o.price.toFixed(2),
+        o.unitCost?.toFixed(2) ?? "",
+        o.cost?.toFixed(2) ?? "",
+        o.profit?.toFixed(2) ?? "",
+        o.profit != null && o.price ? `${((o.profit / o.price) * 100).toFixed(2)}%` : "",
+        o.customerName ?? o.accountName ?? "",
+        o.customerContact ?? "",
+        o.playerId,
+        o.orderRoom ?? "",
+        STATUS_SHEET[o.status],
+        o.fulfilledBy ?? "",
+        o.bonusCredit ? "TRUE" : "FALSE",
+        o.adminNote ?? "",
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return "﻿" + lines.join("\n");
 }
 
 function slipBytes(image: string, imageHash: string) {

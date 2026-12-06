@@ -8,6 +8,11 @@ const int = (value: unknown, min: number, max: number) => {
   const n = Math.round(Number(value));
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
 };
+const money = (value: unknown) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 10000) / 10000 : 0;
+};
+const moneyOrNull = (value: unknown) => (value == null || value === "" ? null : money(value));
 const obj = (data: unknown) => (data && typeof data === "object" ? (data as Record<string, unknown>) : {});
 
 async function admin(userId: string) {
@@ -25,21 +30,28 @@ export const adminGetSettings = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     await admin(context.userId);
-    const { getShopSettings, getPaymentSettings } = await import("./store.server");
-    const [settings, payment] = await Promise.all([getShopSettings(), getPaymentSettings()]);
-    return { ...settings, ...payment };
+    const { getShopSettings, getPaymentSettings, getCostSettings } = await import("./store.server");
+    const [settings, payment, cost] = await Promise.all([getShopSettings(), getPaymentSettings(), getCostSettings()]);
+    return { ...settings, ...payment, ...cost };
   });
 
 export const adminSaveSettings = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => {
     const row = obj(data);
-    const out: Partial<ShopSettings> & { promptPayId?: string; promptPayName?: string } = {};
+    const out: Partial<ShopSettings> & {
+      promptPayId?: string;
+      promptPayName?: string;
+      usdRate?: number;
+      feePerPack?: number;
+    } = {};
     for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof ShopSettings)[]) {
       if (key in row) out[key] = str(row[key], key === "noticeTh" ? 500 : 200);
     }
     if ("promptPayId" in row) out.promptPayId = str(row.promptPayId, 20).replace(/[^\d]/g, "");
     if ("promptPayName" in row) out.promptPayName = str(row.promptPayName, 100);
+    if ("usdRate" in row) out.usdRate = money(row.usdRate);
+    if ("feePerPack" in row) out.feePerPack = money(row.feePerPack);
     return out;
   })
   .handler(async ({ data, context }) => {
@@ -108,6 +120,8 @@ export const adminSavePackage = createServerFn({ method: "POST" })
       label: str(row.label, 80),
       price: int(row.price, 0, 1_000_000),
       fullPrice,
+      usdValue: moneyOrNull(row.usdValue),
+      cost: moneyOrNull(row.cost),
       active: row.active !== false,
       sort: int(row.sort, 0, 9999),
     };

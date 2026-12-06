@@ -2,9 +2,9 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useLang } from "@/lib/i18n";
 import { adminGetSettings, adminSaveSettings } from "@/lib/shop/store";
-import type { PaymentSettings, ShopSettings } from "@/lib/shop/types";
+import type { CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
 
-type Form = ShopSettings & PaymentSettings;
+type Form = ShopSettings & PaymentSettings & CostSettings;
 
 export function SettingsTab() {
   const { tx } = useLang();
@@ -21,13 +21,18 @@ export function SettingsTab() {
 
   if (!form) return <p className="muted">{message || tx("กำลังโหลด…", "Loading…")}</p>;
 
-  const field = (key: keyof Form, label: string, hint?: string, long?: boolean) => (
+  const field = (key: keyof Form, label: string, hint?: string, long?: boolean, numeric?: boolean) => (
     <label className="field">
       {label}
       {long ? (
         <textarea rows={3} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
       ) : (
-        <input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+        <input
+          type={numeric ? "number" : "text"}
+          step={numeric ? "0.0001" : undefined}
+          value={form[key]}
+          onChange={(e) => setForm({ ...form, [key]: numeric ? Number(e.target.value) : e.target.value })}
+        />
       )}
       {hint ? <small className="muted">{hint}</small> : null}
     </label>
@@ -74,6 +79,23 @@ export function SettingsTab() {
           tx("ต้องเป็นบัญชีของร้านนี้ ไม่ใช่ของเว็บเดิม", "Must be this shop's own account"),
         )}
         {field("promptPayName", tx("ชื่อบัญชี (แสดงใต้ QR)", "Account name (shown under the QR)"))}
+      </fieldset>
+      <fieldset className="card">
+        <legend>{tx("ต้นทุน (เห็นเฉพาะแอดมิน)", "Costs (admins only)")}</legend>
+        {field(
+          "usdRate",
+          tx("เรทต้นทุน (บาท / 1 USD)", "Cost rate (THB per USD)"),
+          tx("เรทที่จ่ายจริงตอนซื้อโทเคน ใช้คำนวณต้นทุนจากมูลค่า USD ของแต่ละแพ็ก", "What you actually pay per USD"),
+          false,
+          true,
+        )}
+        {field(
+          "feePerPack",
+          tx("ค่าธรรมเนียม/ต้นทุนแฝงต่อแพ็ก (บาท)", "Fee per pack (THB)"),
+          undefined,
+          false,
+          true,
+        )}
       </fieldset>
       <div className="admin-save">
         <button className="btn btn-primary" type="submit" disabled={busy}>

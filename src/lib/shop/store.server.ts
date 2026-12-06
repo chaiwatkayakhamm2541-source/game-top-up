@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db";
 import {
+  type CostSettings,
   DEFAULT_SETTINGS,
   type Game,
   type Package,
@@ -35,12 +36,20 @@ export async function getPaymentSettings(): Promise<PaymentSettings> {
   };
 }
 
-export async function saveSettings(values: Partial<ShopSettings & PaymentSettings>) {
+export async function getCostSettings(): Promise<CostSettings> {
+  const rows = await readSettingRows();
+  return {
+    usdRate: Number(rows.get("usdRate") ?? 0) || 0,
+    feePerPack: Number(rows.get("feePerPack") ?? 0) || 0,
+  };
+}
+
+export async function saveSettings(values: Partial<ShopSettings & PaymentSettings & CostSettings>) {
   const sql = await getSql();
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined) continue;
     await sql`
-      insert into shop_settings (key, value, updated_at) values (${key}, ${value}, now())
+      insert into shop_settings (key, value, updated_at) values (${key}, ${String(value)}, now())
       on conflict (key) do update set value = excluded.value, updated_at = now()
     `;
   }
@@ -63,6 +72,8 @@ type PackageRow = {
   label: string;
   price: number;
   full_price: number | null;
+  usd_value: string | null;
+  cost: string | null;
   active: boolean;
   sort: number;
 };
@@ -83,6 +94,9 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       fullPrice: row.full_price == null ? null : Number(row.full_price),
       active: row.active,
       sort: Number(row.sort),
+      // Costs are business data: only the admin catalog carries them.
+      usdValue: includeHidden && row.usd_value != null ? Number(row.usd_value) : null,
+      cost: includeHidden && row.cost != null ? Number(row.cost) : null,
     });
     byGame.set(row.game_id, list);
   }
@@ -107,19 +121,27 @@ export async function getShopData(): Promise<ShopData> {
   return { settings, games };
 }
 
-/** An active game + active package, for creating orders. */
-export async function findActivePackage(gameId: string, packageId: string) {
+/** A game + package for an order. Web orders need both visible; admins may use hidden ones. */
+export async function findActivePackage(gameId: string, packageId: string, allowHidden = false) {
   const sql = await getSql();
-  const rows = await sql<GameRow & { pack_id: string; label: string; price: number }>`
-    select g.*, p.id as pack_id, p.label, p.price
+  const rows = await sql<
+    GameRow & { pack_id: string; label: string; price: number; usd_value: string | null; cost: string | null; pack_active: boolean }
+  >`
+    select g.*, p.id as pack_id, p.label, p.price, p.usd_value, p.cost, p.active as pack_active
     from packages p join games g on g.id = p.game_id
-    where g.id = ${gameId} and p.id = ${packageId} and g.active and p.active
+    where g.id = ${gameId} and p.id = ${packageId}
   `;
   const row = rows[0];
-  if (!row) return null;
+  if (!row || (!allowHidden && !(row.active && row.pack_active))) return null;
   return {
     game: { id: row.id, name: row.name, needsServer: row.needs_server },
-    pack: { id: row.pack_id, label: row.label, price: Number(row.price) },
+    pack: {
+      id: row.pack_id,
+      label: row.label,
+      price: Number(row.price),
+      usdValue: row.usd_value == null ? null : Number(row.usd_value),
+      cost: row.cost == null ? null : Number(row.cost),
+    },
   };
 }
 
@@ -159,10 +181,12 @@ export async function upsertPackage(input: PackageInput) {
   const sql = await getSql();
   const id = input.id || slug(input.label);
   await sql`
-    insert into packages (id, game_id, label, price, full_price, active, sort)
-    values (${id}, ${input.gameId}, ${input.label}, ${input.price}, ${input.fullPrice}, ${input.active}, ${input.sort})
+    insert into packages (id, game_id, label, price, full_price, usd_value, cost, active, sort)
+    values (${id}, ${input.gameId}, ${input.label}, ${input.price}, ${input.fullPrice},
+            ${input.usdValue}, ${input.cost}, ${input.active}, ${input.sort})
     on conflict (id) do update set
       label = excluded.label, price = excluded.price, full_price = excluded.full_price,
+      usd_value = excluded.usd_value, cost = excluded.cost,
       active = excluded.active, sort = excluded.sort
   `;
   return id;

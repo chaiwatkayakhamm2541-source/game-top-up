@@ -2,19 +2,36 @@ export type OrderStatus = "pending" | "slip_ok" | "done" | "rejected";
 
 export const ORDER_STATUSES: OrderStatus[] = ["pending", "slip_ok", "done", "rejected"];
 
+export type Channel = "W" | "L" | "D";
+
 export type Order = {
   id: string;
+  /** W = website, L = LINE, D = Discord */
+  channel: Channel;
   gameId: string;
   gameName: string | null;
   packageId: string;
   packageLabel: string;
   playerId: string;
   serverId: string | null;
+  quantity: number;
+  unitPrice: number;
+  /** Total price (unitPrice x quantity). */
   price: number;
+  /** Admin only; null for customers or when the cost is unknown. */
+  unitCost: number | null;
+  cost: number | null;
+  profit: number | null;
   status: OrderStatus;
   slipAmount: number | null;
   adminNote: string | null;
   bankCheckedBy: string | null;
+  customerName: string | null;
+  customerContact: string | null;
+  orderRoom: string | null;
+  fulfilledBy: string | null;
+  bonusCredit: boolean;
+  createdBy: string | null;
   createdAt: string;
   accountEmail: string | null;
   accountName: string | null;
@@ -43,6 +60,10 @@ export type Package = {
   fullPrice: number | null;
   active: boolean;
   sort: number;
+  /** Admin only (stripped from the public catalog). USD face value. */
+  usdValue: number | null;
+  /** Admin only. Fixed cost per pack; when null, usdValue x usdRate + fee. */
+  cost: number | null;
 };
 
 export type Game = {
@@ -73,6 +94,14 @@ export type ShopSettings = {
 export type PaymentSettings = {
   promptPayId: string;
   promptPayName: string;
+};
+
+/** Admin-only: how package costs are computed (like the sheet's rate cells). */
+export type CostSettings = {
+  /** Baht per 1 USD you actually pay. 0 = unknown. */
+  usdRate: number;
+  /** Hidden cost / fee per pack in baht. */
+  feePerPack: number;
 };
 
 export type ShopData = {

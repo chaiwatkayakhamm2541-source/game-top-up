@@ -62,19 +62,82 @@ export const amIAdmin = createServerFn({ method: "GET" })
     return isAdminUser(context.userId);
   });
 
+const CHANNEL_IDS = ["W", "L", "D"] as const;
+type ChannelId = (typeof CHANNEL_IDS)[number];
+const channelOf = (value: unknown): ChannelId | null =>
+  (CHANNEL_IDS as readonly string[]).includes(String(value)) ? (value as ChannelId) : null;
+
+function orderFilter(data: unknown) {
+  const row = (data ?? {}) as Record<string, unknown>;
+  return {
+    status: (ORDER_STATUSES as string[]).includes(String(row.status))
+      ? (row.status as OrderStatus)
+      : ("all" as const),
+    channel: channelOf(row.channel) ?? ("all" as const),
+  };
+}
+
 export const adminListOrders = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
+  .validator(orderFilter)
+  .handler(async ({ data, context }) => {
+    const { adminListOrders: load } = await import("./orders.server");
+    return load(context.userId, data);
+  });
+
+export const adminExportCsv = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(orderFilter)
+  .handler(async ({ data, context }) => {
+    const { adminExportCsv: run } = await import("./orders.server");
+    return run(context.userId, data);
+  });
+
+export const adminSalesSummary = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { adminSalesSummary: run } = await import("./orders.server");
+    return run(context.userId);
+  });
+
+export const adminCreateOrder = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
   .validator((data: unknown) => {
-    const status = (data as { status?: unknown })?.status;
+    const row = (data ?? {}) as Record<string, unknown>;
+    const quantity = Math.max(1, Math.min(999, Math.round(Number(row.quantity) || 1)));
+    const unitPrice = row.unitPrice == null || row.unitPrice === "" ? null : Number(row.unitPrice);
+    const room = str(row.orderRoom, 300);
     return {
-      status: (ORDER_STATUSES as string[]).includes(String(status))
-        ? (status as OrderStatus)
-        : ("all" as const),
+      channel: channelOf(row.channel) ?? "W",
+      gameId: str(row.gameId, 64),
+      packageId: str(row.packageId, 64),
+      quantity,
+      unitPrice: unitPrice != null && Number.isFinite(unitPrice) && unitPrice > 0 ? unitPrice : null,
+      playerId: str(row.playerId, 64),
+      serverId: str(row.serverId, 32),
+      customerName: str(row.customerName, 100),
+      customerContact: str(row.customerContact, 100),
+      orderRoom: /^https:\/\//i.test(room) ? room : "",
+      note: str(row.note, 300),
+      done: row.done === true,
+      bankChecked: row.bankChecked === true,
+      bonusCredit: row.bonusCredit === true,
     };
   })
   .handler(async ({ data, context }) => {
-    const { adminListOrders: load } = await import("./orders.server");
-    return load(context.userId, data.status);
+    const { adminCreateOrder: create } = await import("./orders.server");
+    return create(context.userId, data);
+  });
+
+export const adminSetBonus = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const row = (data ?? {}) as Record<string, unknown>;
+    return { id: str(row.id, 32), bonusCredit: row.bonusCredit === true };
+  })
+  .handler(async ({ data, context }) => {
+    const { adminSetBonus: set } = await import("./orders.server");
+    return set(context.userId, data.id, data.bonusCredit);
   });
 
 export const adminSetStatus = createServerFn({ method: "POST" })

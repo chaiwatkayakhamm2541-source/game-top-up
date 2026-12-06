@@ -4,18 +4,19 @@ import { AdminsTab } from "@/components/admin/admins-tab";
 import { CatalogTab } from "@/components/admin/catalog-tab";
 import { AdminOrders } from "@/components/admin/orders-tab";
 import { SettingsTab } from "@/components/admin/settings-tab";
+import { SummaryTab } from "@/components/admin/summary-tab";
 import { ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { amIAdmin } from "@/lib/shop/orders";
 
-type Tab = "orders" | "settings" | "catalog" | "admins";
+type Tab = "orders" | "summary" | "settings" | "catalog" | "admins";
 
 export const Route = createFileRoute("/admin")({
   component: AdminPage,
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
     const tab = search.tab;
-    return tab === "settings" || tab === "catalog" || tab === "admins" ? { tab } : {};
+    return tab === "summary" || tab === "settings" || tab === "catalog" || tab === "admins" ? { tab } : {};
   },
 });
 
@@ -61,6 +62,7 @@ function AdminBody() {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "orders", label: tx("ออเดอร์", "Orders") },
+    { id: "summary", label: tx("สรุปยอดขาย", "Sales summary") },
     { id: "catalog", label: tx("เกมและราคา", "Games & prices") },
     { id: "settings", label: tx("ตั้งค่าร้าน", "Shop settings") },
     { id: "admins", label: tx("แอดมิน", "Admins") },
@@ -82,6 +84,7 @@ function AdminBody() {
         ))}
       </nav>
       {tab === "orders" ? <AdminOrders /> : null}
+      {tab === "summary" ? <SummaryTab /> : null}
       {tab === "catalog" ? <CatalogTab /> : null}
       {tab === "settings" ? <SettingsTab /> : null}
       {tab === "admins" ? <AdminsTab /> : null}
