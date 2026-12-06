@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
-import { Highlighted, ShopShell } from "@/components/shop-shell";
+import { GameBadge, Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import { saving, savingRange, splitLabel, tierOf, type Tier } from "@/lib/shop/pack-display";
@@ -31,8 +31,8 @@ function HomePage() {
           </h1>
           <p className="hero-sub">
             {tx(
-              "เลือกแพ็ก โอนผ่าน PromptPay ส่งสลิป ระบบตรวจยอดกับธนาคาร แอดมินเติมเข้าไอดีให้ ไม่ต้องให้รหัสเกม",
-              "Pick a pack, pay with PromptPay and send the slip. We check it with the bank and top up your ID. No password needed.",
+              "เลือกแพ็ก โอนผ่าน QR ส่งลิงค์ Razer Gold แอดมินเติมให้ภายใน 15 นาที ไม่ต้องให้รหัสเกม",
+              "Pick a pack, pay by QR and send a Razer Gold link. We top up within 15 minutes. No password needed.",
             )}
           </p>
           <div className="hero-actions">
@@ -93,9 +93,7 @@ function GameList({ games }: { games: Game[] }) {
         {games.map((game) => (
           <li key={game.id}>
             <Link to="/game/$gameId" params={{ gameId: game.id }} className="game-card">
-              <span className="game-badge" style={{ background: game.color }}>
-                {game.badge}
-              </span>
+              <GameBadge game={game} />
               <span>
                 <span className="game-name">{game.name}</span>
                 <span className="game-from">
@@ -253,10 +251,10 @@ function HowTo() {
   const navigate = useNavigate();
   const [orderNo, setOrderNo] = useState("");
   const steps = [
-    [tx("เลือกแพ็ก", "Pick a pack"), tx("เลือกขนาดแพ็กและกรอกไอดีผู้เล่น", "Choose a pack and enter your player ID")],
-    [tx("โอน + ส่งสลิป", "Pay + send slip"), tx("สแกน QR PromptPay แล้วอัปโหลดสลิป", "Scan the PromptPay QR and upload the slip")],
-    [tx("ตรวจยอด", "We check"), tx("ระบบอ่านยอดในสลิป แอดมินเช็กกับธนาคาร", "We read the slip and check the bank")],
-    [tx("รับโทเคน", "Get tokens"), tx("แอดมินเติมเข้าไอดีของคุณ", "We top up your ID")],
+    [tx("เลือกแพ็ก", "Pick a pack"), tx("เลือกขนาดแพ็กที่ต้องการ", "Choose the pack you want")],
+    [tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in")],
+    [tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it")],
+    [tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\"")],
   ];
 
   function track(event: FormEvent) {

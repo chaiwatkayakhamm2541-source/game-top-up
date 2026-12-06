@@ -1,9 +1,21 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
+import { razerLinkOf } from "./razer-link";
 import { ORDER_STATUSES, type OrderStatus } from "./types";
 
 const str = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
+
+/** PromptPay QR for a package price, shown before the order exists. */
+export const getPayQr = createServerFn({ method: "GET" })
+  .validator((data: unknown) => {
+    const row = (data ?? {}) as Record<string, unknown>;
+    return { gameId: str(row.gameId, 64), packageId: str(row.packageId, 64) };
+  })
+  .handler(async ({ data }) => {
+    const { packageQr } = await import("./orders.server");
+    return packageQr(data.gameId, data.packageId);
+  });
 
 export const createOrder = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -14,6 +26,7 @@ export const createOrder = createServerFn({ method: "POST" })
       packageId: str(row.packageId, 64),
       playerId: str(row.playerId, 64),
       serverId: str(row.serverId, 32),
+      razerLink: razerLinkOf(row.razerLink),
     };
   })
   .handler(async ({ data, context }) => {

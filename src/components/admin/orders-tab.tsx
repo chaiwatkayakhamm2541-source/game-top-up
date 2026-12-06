@@ -27,6 +27,11 @@ export function AdminOrders() {
       .catch(() => setDenied(true));
   }, [filter, channel]);
   useEffect(load, [load]);
+  // New web orders arrive while the tab is open: refresh every 20 seconds.
+  useEffect(() => {
+    const timer = window.setInterval(load, 20000);
+    return () => window.clearInterval(timer);
+  }, [load]);
 
   async function setStatus(order: Order, status: OrderStatus) {
     const note =
@@ -102,7 +107,7 @@ export function AdminOrders() {
                 <th>{tx("ออเดอร์", "Order")}</th>
                 <th>{tx("ลูกค้า", "Customer")}</th>
                 <th>{tx("สินค้า", "Item")}</th>
-                <th>{tx("ไอดีผู้เล่น", "Player ID")}</th>
+                <th>{tx("ไอดี / ลิงค์ Razer", "Player ID / Razer link")}</th>
                 <th>{tx("ยอด / สลิป", "Price / slip")}</th>
                 <th>{tx("ต้นทุน / กำไร", "Cost / profit")}</th>
                 <th>{tx("สถานะ", "Status")}</th>
@@ -139,8 +144,14 @@ export function AdminOrders() {
                     {order.quantity > 1 ? ` × ${order.quantity}` : ""}
                   </td>
                   <td>
-                    <code>{order.playerId}</code>
-                    {order.serverId ? ` (${order.serverId})` : ""}
+                    {order.razerLink ? (
+                      <RazerLinkCell link={order.razerLink} />
+                    ) : (
+                      <>
+                        <code>{order.playerId}</code>
+                        {order.serverId ? ` (${order.serverId})` : ""}
+                      </>
+                    )}
                   </td>
                   <td>
                     <Baht value={order.price} />
@@ -226,5 +237,30 @@ export function AdminOrders() {
         )}
       </p>
     </>
+  );
+}
+
+function RazerLinkCell({ link }: { link: string }) {
+  const { tx } = useLang();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="razer-cell">
+      <a href={link} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+        {tx("เปิดลิงค์ Razer", "Open Razer link")} ↗
+      </a>
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={() =>
+          void navigator.clipboard.writeText(link).then(() => {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+          })
+        }
+      >
+        {copied ? tx("คัดลอกแล้ว", "Copied") : tx("คัดลอก", "Copy")}
+      </button>
+      <small className="muted link-cell">{link.replace(/^https:\/\//, "")}</small>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
+import { GameBadge } from "@/components/shop-shell";
 import { useLang } from "@/lib/i18n";
 import {
   adminDeleteGame,
@@ -26,6 +27,9 @@ const NEW_GAME: Game = {
   playerIdLabelTh: "ไอดีผู้เล่น",
   playerIdLabelEn: "Player ID",
   needsServer: false,
+  image: "",
+  topupUrl: "",
+  guideImage: "",
   active: true,
   sort: 0,
   packages: [],
@@ -127,9 +131,7 @@ function GameEditor({
   return (
     <details className="card game-editor" open={isNew ? false : undefined}>
       <summary>
-        <span className="game-badge game-badge-sm" style={{ background: form.color }}>
-          {form.badge || "+"}
-        </span>
+        <GameBadge game={{ ...form, badge: form.badge || "+" }} className="game-badge-sm" />
         <strong>{isNew ? tx("เพิ่มเกมใหม่", "Add a game") : game.name}</strong>
         {!isNew && !game.active ? <span className="status status-rejected">{tx("ซ่อนอยู่", "Hidden")}</span> : null}
         {!isNew ? (
@@ -162,6 +164,21 @@ function GameEditor({
         <label className="field">
           {tx("ชื่อช่องไอดี (อังกฤษ)", "ID field label (English)")}
           <input value={form.playerIdLabelEn} onChange={(e) => set("playerIdLabelEn", e.target.value)} />
+        </label>
+        <label className="field field-wide">
+          {tx("รูปปกเกม (เช่น /games/ชื่อ.webp หรือ https://…)", "Cover image (/games/name.webp or https://…)")}
+          <input value={form.image} onChange={(e) => set("image", e.target.value)} placeholder="/games/…webp" />
+        </label>
+        <label className="field field-wide">
+          {tx(
+            "เว็บเติมทางการ (ใส่แล้ว ลูกค้าจะส่งลิงค์ Razer Gold แทนไอดี)",
+            "Official top-up site (when set, customers send a Razer Gold link instead of an ID)",
+          )}
+          <input value={form.topupUrl} onChange={(e) => set("topupUrl", e.target.value)} placeholder="https://…" />
+        </label>
+        <label className="field field-wide">
+          {tx("รูปวิธีสร้างลิงค์", "Link guide image")}
+          <input value={form.guideImage} onChange={(e) => set("guideImage", e.target.value)} placeholder="/guides/…webp" />
         </label>
         <label className="check">
           <input type="checkbox" checked={form.needsServer} onChange={(e) => set("needsServer", e.target.checked)} />

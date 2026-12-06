@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { getOrder, submitSlip } from "@/lib/shop/orders";
 import { slipPayload } from "@/lib/shop/slip-upload";
-import { STATUS_TEXT, type OrderView } from "@/lib/shop/types";
+import { useShop } from "@/lib/shop/use-shop";
+import { STATUS_TEXT, TOPUP_MINUTES, type Order, type OrderView } from "@/lib/shop/types";
 
 export const Route = createFileRoute("/order/$orderId")({ component: OrderPage });
 
@@ -47,6 +48,14 @@ function OrderDetail() {
   }, [orderId]);
   useEffect(load, [load]);
 
+  // Waiting for the admin: check every 5 seconds so "เติมสำเร็จ" shows up on its own.
+  const waiting = view ? Boolean(view.order.razerLink) && ["pending", "slip_ok"].includes(view.order.status) : false;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(load, 5000);
+    return () => window.clearInterval(timer);
+  }, [waiting, load]);
+
   if (view === undefined) return <p className="muted">{tx("กำลังโหลด…", "Loading…")}</p>;
   if (view === null) return <p className="card">{tx("ไม่พบออเดอร์นี้", "Order not found.")}</p>;
   const { order, qr, payeeName } = view;
@@ -85,6 +94,7 @@ function OrderDetail() {
 
   return (
     <div className="order-layout">
+      {order.razerLink && (order.status !== "pending" || order.slipAmount != null) ? <TopupStatus view={view} /> : null}
       <section className="card">
         <h1 className="order-title">
           {tx("ออเดอร์", "Order")} <code>{order.id}</code>
@@ -95,11 +105,20 @@ function OrderDetail() {
           <dd>{order.gameName ?? order.gameId}</dd>
           <dt>{tx("แพ็กเกจ", "Package")}</dt>
           <dd>{order.packageLabel}</dd>
-          <dt>{tx("ไอดีผู้เล่น", "Player ID")}</dt>
-          <dd>
-            {order.playerId}
-            {order.serverId ? ` (${order.serverId})` : ""}
-          </dd>
+          {order.razerLink ? (
+            <>
+              <dt>{tx("ลิงค์ Razer Gold", "Razer Gold link")}</dt>
+              <dd className="link-cell">{order.razerLink}</dd>
+            </>
+          ) : (
+            <>
+              <dt>{tx("ไอดีผู้เล่น", "Player ID")}</dt>
+              <dd>
+                {order.playerId}
+                {order.serverId ? ` (${order.serverId})` : ""}
+              </dd>
+            </>
+          )}
           <dt>{tx("ยอดชำระ", "Total")}</dt>
           <dd className="total">
             <Baht value={order.price} />
@@ -108,9 +127,17 @@ function OrderDetail() {
         {order.adminNote ? <p className="hint">{order.adminNote}</p> : null}
       </section>
 
-      {order.status === "pending" ? (
+      {order.status === "pending" && order.slipAmount == null ? (
         <section className="card pay-card">
-          <h2>{tx("สแกนจ่ายผ่าน PromptPay", "Pay with PromptPay")}</h2>
+          <h2>{order.razerLink ? tx("ยังไม่ได้รับสลิป แนบใหม่อีกครั้ง", "We still need your slip") : tx("สแกนจ่ายผ่าน PromptPay", "Pay with PromptPay")}</h2>
+          {order.razerLink ? (
+            <p className="hint">
+              {tx(
+                "ระบบอ่านสลิปไม่ได้หรือยังไม่ได้แนบ ถ้าโอนแล้วไม่ต้องโอนซ้ำ แนบรูปสลิปเดิมที่ชัดขึ้นได้เลย",
+                "We couldn't read the slip or none was attached. If you already paid, don't pay again: just attach a clearer slip.",
+              )}
+            </p>
+          ) : null}
           {qr ? (
             <>
               <img src={qr} alt={tx("QR PromptPay", "PromptPay QR")} className="qr" />
@@ -147,5 +174,93 @@ function OrderDetail() {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** The customer is waiting for the admin to top up. */
+function isWaiting(order: Order) {
+  return order.status === "slip_ok" || (order.status === "pending" && order.slipAmount != null);
+}
+
+function TopupStatus({ view }: { view: OrderView }) {
+  const { tx } = useLang();
+  const { settings } = useShop();
+  const { order } = view;
+  // Offset between the server clock and this device, so the countdown is right on any phone.
+  const [skew] = useState(() => new Date(view.serverNow).getTime() - Date.now());
+  const [now, setNow] = useState(() => Date.now() + skew);
+  const waiting = isWaiting(order);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => setNow(Date.now() + skew), 1000);
+    return () => window.clearInterval(timer);
+  }, [waiting, skew]);
+
+  if (order.status === "done") {
+    return (
+      <section className="card topup-status is-done" role="status">
+        <span className="topup-icon" aria-hidden="true">
+          ✓
+        </span>
+        <h2>{tx("เติมสำเร็จ", "Top-up complete")}</h2>
+        <p>
+          {tx(`${order.packageLabel} เข้าเกมแล้ว เข้าเกมไปเช็กได้เลย`, `${order.packageLabel} is in your account. Check in game.`)}
+        </p>
+        <Link to="/" className="btn btn-outline">
+          {tx("เติมเพิ่ม", "Top up again")}
+        </Link>
+      </section>
+    );
+  }
+  if (order.status === "rejected") {
+    return (
+      <section className="card topup-status is-rejected" role="status">
+        <span className="topup-icon" aria-hidden="true">
+          !
+        </span>
+        <h2>{tx("ออเดอร์ถูกปฏิเสธ", "Order rejected")}</h2>
+        <p>{order.adminNote ?? tx("ติดต่อแอดมินเพื่อสอบถาม", "Please contact us.")}</p>
+        {settings.contactUrl ? (
+          <a className="btn btn-primary" href={settings.contactUrl} target="_blank" rel="noopener noreferrer">
+            {tx("ติดต่อแอดมิน", "Contact us")}
+          </a>
+        ) : null}
+      </section>
+    );
+  }
+
+  const total = TOPUP_MINUTES * 60;
+  const left = Math.max(0, Math.round((new Date(order.createdAt).getTime() + total * 1000 - now) / 1000));
+  const mm = String(Math.floor(left / 60)).padStart(2, "0");
+  const ss = String(left % 60).padStart(2, "0");
+  const slipChecked = order.status === "slip_ok";
+  return (
+    <section className="card topup-status is-waiting" role="status" aria-live="polite">
+      <div className="countdown" style={{ "--left": left / total } as CSSProperties}>
+        <span className="countdown-time">
+          {mm}:{ss}
+        </span>
+        <span className="countdown-label">{tx("นาที", "min")}</span>
+      </div>
+      <h2>{left > 0 ? tx("แอดมินกำลังเติมให้", "We're topping you up") : tx("ใกล้เสร็จแล้ว", "Almost there")}</h2>
+      <p className="muted">
+        {left > 0
+          ? tx("ไม่ต้องรีเฟรช หน้านี้จะขึ้น \"เติมสำเร็จ\" ให้เองเมื่อเติมเสร็จ", "No need to refresh. This page updates when it's done.")
+          : tx("ใช้เวลานานกว่าปกติเล็กน้อย ถ้ารีบทักแอดมินได้เลย", "Taking a little longer than usual. Message us if you're in a hurry.")}
+      </p>
+      <ol className="topup-track">
+        <li className="is-done">{tx("ส่งออเดอร์", "Order sent")}</li>
+        <li className={slipChecked ? "is-done" : "is-current"}>
+          {slipChecked ? tx("ยอดสลิปตรง", "Slip matches") : tx("แอดมินตรวจยอดเงิน", "Checking payment")}
+        </li>
+        <li className={slipChecked ? "is-current" : ""}>{tx("แอดมินเติม", "Topping up")}</li>
+        <li>{tx("เติมสำเร็จ", "Done")}</li>
+      </ol>
+      {left === 0 && settings.contactUrl ? (
+        <a className="btn btn-outline" href={settings.contactUrl} target="_blank" rel="noopener noreferrer">
+          {tx("ทักแอดมิน", "Message us")}
+        </a>
+      ) : null}
+    </section>
   );
 }
