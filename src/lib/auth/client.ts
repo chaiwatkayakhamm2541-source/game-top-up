@@ -164,8 +164,12 @@ export async function signIn(
       callbackURL,
       errorCallbackURL,
     });
-    if (error) throw new Error(error.message ?? "Sign-in failed");
-    if (data?.url) window.location.href = data.url;
+    if (error) {
+      const reason = error.message || error.statusText || "Sign-in failed";
+      throw new Error(error.status ? `${error.status} ${reason}` : reason);
+    }
+    if (!data?.url) throw new Error("Server did not return a Google sign-in URL");
+    window.location.href = data.url;
     return;
   }
 
