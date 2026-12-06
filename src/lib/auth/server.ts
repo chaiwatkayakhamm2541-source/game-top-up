@@ -33,10 +33,11 @@ import { betterAuth } from "better-auth";
 import { bearer, genericOAuth } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { ensureDbReady, getPglite } from "../db";
 import { emailAndPasswordEnabled } from "./email-password";
+import { sendPasswordResetEmail } from "./mailer.server";
 import { GATE_PROVIDER_ID, gateIdentitySessions } from "./gate-session.server";
 import { GROK_PROVIDERS } from "./providers";
 import { pgliteDialect } from "./pglite-dialect";
@@ -165,9 +166,31 @@ const grokUserInfoUrl = `${issuerBase}/api/auth/oauth2/userinfo`;
 // SAME DB as app data, including email/password users. Both use the Better Auth
 // schema from `migrations/auth/0001_auth.sql`, copied into `migrations/` when
 // the app turns sign-in on.
+function authPool(connectionString: string): Pool {
+  // Neon closes idle connections. Without an error listener a dropped idle
+  // client crashes the function, and the next request can't read the session
+  // (the visitor looks signed out). Short idle timeout = fewer dead sockets.
+  const pool = new Pool({ connectionString, max: 3, idleTimeoutMillis: 10_000 });
+  pool.on("error", (err) => console.error("[auth] idle Postgres client error", err.message));
+  return pool;
+}
 const database = databaseUrl
-  ? new Pool({ connectionString: databaseUrl })
+  ? authPool(databaseUrl)
   : { dialect: pgliteDialect(() => getPglite()), type: "postgres" as const };
+
+// The signing secret MUST be the same on every server instance, or each new
+// Vercel instance rejects the cookie and signs the visitor out. Use
+// BETTER_AUTH_SECRET; if it is missing on a real database, derive a stable one
+// from DATABASE_URL (itself secret) instead of a random per-instance value.
+function authSecret(): string {
+  const explicit = env("BETTER_AUTH_SECRET");
+  if (explicit) return explicit;
+  if (databaseUrl) {
+    console.error("[auth] BETTER_AUTH_SECRET is not set; using a secret derived from DATABASE_URL");
+    return createHash("sha256").update(`better-auth-secret:${databaseUrl}`).digest("hex");
+  }
+  return previewAuthSecret();
+}
 
 /** Session token cookie name — also read by the live-preview popup completion page. */
 export const SESSION_TOKEN_COOKIE = "__Host-grok-auth.session_token";
@@ -200,7 +223,7 @@ export const auth = betterAuth({
   baseURL,
   // Deployed apps inject BETTER_AUTH_SECRET. Preview: process-stable secret on
   // globalThis so HMR doesn't invalidate PGLite-backed sessions (see above).
-  secret: env("BETTER_AUTH_SECRET") ?? previewAuthSecret(),
+  secret: authSecret(),
   database,
 
   // CSRF / origin check for credentialed auth POSTs (email sign-up/sign-in, …).
@@ -242,10 +265,29 @@ export const auth = betterAuth({
   // (incl. the client's `/get-session`) skip the DB — this shrinks the "loading"
   // window and reduces auth flicker. See the `auth` skill for the full
   // flicker-prevention guidance (gate on `isPending`; SSR the session).
-  session: { cookieCache: { enabled: true, maxAge: 300 } },
+  // Stay signed in: a session lasts 60 days and is pushed forward (at most once
+  // a day) whenever the visitor uses the site, so regular customers never have
+  // to sign in again. Owner asked 2026-12-06 ("logged out too often").
+  session: {
+    expiresIn: 60 * 60 * 24 * 60,
+    updateAge: 60 * 60 * 24,
+    cookieCache: { enabled: true, maxAge: 300 },
+  },
 
   // Local email/password — toggled only via `./email-password` (not a plugin).
-  ...(emailAndPasswordEnabled ? { emailAndPassword: { enabled: true } } : {}),
+  // "Forgot password" emails go out only when SMTP_USER + SMTP_PASS are set
+  // (see `./mailer.server`); the reset link is valid for 1 hour.
+  ...(emailAndPasswordEnabled
+    ? {
+        emailAndPassword: {
+          enabled: true,
+          resetPasswordTokenExpiresIn: 60 * 60,
+          sendResetPassword: async ({ user, url }: { user: { email: string; name?: string | null }; url: string }) => {
+            await sendPasswordResetEmail(user.email, user.name ?? null, url);
+          },
+        },
+      }
+    : {}),
 
   // `__Host-` prefixed cookies: the browser REFUSES any same-named cookie that
   // carries a `Domain` attribute, so a sibling `*.grok.me` app cannot "toss" a

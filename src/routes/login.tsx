@@ -1,8 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { AuthPanel, PasswordField } from "@/components/auth-panel";
 import { ShopShell } from "@/components/shop-shell";
 import { useShop } from "@/lib/shop/use-shop";
 import { GROK_PROVIDERS, authClient, authEnabled, signIn } from "@/lib/auth/client";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang, usePageTitle } from "@/lib/i18n";
 
 export const Route = createFileRoute("/login")({
@@ -13,6 +15,8 @@ export const Route = createFileRoute("/login")({
 });
 
 const google = GROK_PROVIDERS.find((provider) => provider.idp === "google");
+
+type Mode = "in" | "up" | "forgot";
 
 function errorCode(message: string) {
   if (/invalid email or password/i.test(message)) return "creds";
@@ -25,15 +29,16 @@ function errorCode(message: string) {
 
 function LoginPage() {
   const { tx } = useLang();
-  const { settings, googleSignIn } = useShop();
+  const { settings, googleSignIn, passwordReset } = useShop();
   usePageTitle(`เข้าสู่ระบบ · ${settings.nameTh}`, `Sign in · ${settings.nameEn}`);
   const navigate = useNavigate();
-  const [step, setStep] = useState<"choose" | "email">("choose");
-  const [mode, setMode] = useState<"in" | "up">("up");
+  const { user, isPending: sessionPending } = useCurrentUserState();
+  const [mode, setMode] = useState<Mode>("in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [googlePending, setGooglePending] = useState(false);
   // Raw reason from the server or Google, shown small so the owner can screenshot it.
@@ -41,149 +46,226 @@ function LoginPage() {
 
   // Google sends failures back to /login?error=... (errorCallbackURL below).
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("error");
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("error");
     if (code) {
       setError("google");
       setDetail(code);
     }
+    if (params.get("mode") === "up") setMode("up");
   }, []);
 
+  // Already signed in (e.g. came back to /login): go to the shop.
+  useEffect(() => {
+    if (!sessionPending && user && !user.isDevFallback) void navigate({ to: "/" });
+  }, [sessionPending, user, navigate]);
+
+  // Always show the Google button (owner's ask). If the server has no Google
+  // keys (e.g. a Vercel preview without them), clicking explains why instead.
+  const showGoogle = authEnabled && Boolean(google);
+
   const errorText =
-    error === "creds"
-      ? tx("อีเมลหรือรหัสผ่านไม่ถูกต้อง", "Email or password is incorrect")
-      : error === "exists"
-        ? tx("อีเมลนี้ถูกใช้แล้ว", "This email is already in use")
-        : error === "password"
-          ? tx("รหัสผ่านต้องมีอย่างน้อย 8 ตัว", "Password must be at least 8 characters")
-          : error === "email"
-            ? tx("รูปแบบอีเมลไม่ถูกต้อง", "Email format is invalid")
-            : error === "origin"
-              ? tx("ไม่สามารถลงชื่อจากที่นี่ได้", "You cannot sign in from here")
-              : error === "name"
-                ? tx("กรุณากรอกชื่อ", "Please enter your name")
-                : error === "need-email"
-                  ? tx("กรุณากรอกอีเมล", "Please enter your email")
-                  : error === "popup"
-              ? tx("เบราว์เซอร์บล็อกหน้าต่างลงชื่อ อนุญาตป๊อปอัปแล้วลองอีกครั้ง", "The browser blocked the sign-in window. Allow pop-ups and try again")
-              : error === "cancel"
-                ? tx("ลงชื่อไม่สำเร็จ ลองอีกครั้ง", "Sign-in did not finish. Try again")
-                : error === "google"
-                  ? tx("เข้าสู่ระบบด้วย Google ไม่สำเร็จ", "Google sign-in failed")
-                : error === "fail"
-                    ? tx("ลงชื่อไม่สำเร็จ ลองอีกครั้ง", "Sign-in failed. Try again")
-                    : "";
+    (
+      {
+        creds: tx("อีเมลหรือรหัสผ่านไม่ถูกต้อง", "Email or password is incorrect"),
+        exists: tx("อีเมลนี้สมัครไว้แล้ว ลองเข้าสู่ระบบแทน", "This email is already registered. Try signing in"),
+        password: tx("รหัสผ่านต้องมีอย่างน้อย 8 ตัว", "Password must be at least 8 characters"),
+        email: tx("รูปแบบอีเมลไม่ถูกต้อง", "Email format is invalid"),
+        origin: tx("ไม่สามารถลงชื่อจากที่นี่ได้", "You cannot sign in from here"),
+        name: tx("กรุณากรอกชื่อ", "Please enter your name"),
+        "need-email": tx("กรุณากรอกอีเมล", "Please enter your email"),
+        popup: tx("เบราว์เซอร์บล็อกหน้าต่างลงชื่อ อนุญาตป๊อปอัปแล้วลองอีกครั้ง", "The browser blocked the sign-in window. Allow pop-ups and try again"),
+        google: tx("เข้าสู่ระบบด้วย Google ไม่สำเร็จ", "Google sign-in failed"),
+        "google-off": tx("ยังไม่ได้เปิดใช้ Google บนเว็บนี้ (ต้องใส่ GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET ใน Vercel) ใช้อีเมลไปก่อนได้", "Google sign-in isn't set up on this site yet. Use email for now"),
+        "mail-fail": tx("ส่งอีเมลไม่สำเร็จ ลองใหม่อีกครั้ง หรือติดต่อแอดมิน", "Could not send the email. Try again or contact us"),
+        fail: tx("ลงชื่อไม่สำเร็จ ลองอีกครั้ง", "Sign-in failed. Try again"),
+      } as Record<string, string>
+    )[error] ?? "";
+
+  function switchMode(next: Mode) {
+    setMode(next);
+    setError("");
+    setDetail("");
+    setSent(false);
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!authEnabled) return;
     setError("");
-    if (!email.trim() || password.length < 8 || (mode === "up" && !name.trim())) {
-      setError(mode === "up" && !name.trim() ? "name" : password.length < 8 ? "password" : "need-email");
-      return;
-    }
+    setDetail("");
+    if (mode === "up" && !name.trim()) return setError("name");
+    if (!email.trim()) return setError("need-email");
+    if (mode !== "forgot" && password.length < 8) return setError("password");
     setPending(true);
-    const result =
-      mode === "up"
-        ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password, callbackURL: "/" })
-        : await authClient.signIn.email({ email: email.trim(), password, callbackURL: "/" });
-    setPending(false);
-    if (result.error) {
-      setError(errorCode(result.error.message ?? ""));
-      return;
+    try {
+      if (mode === "forgot") {
+        const result = await authClient.requestPasswordReset({ email: email.trim(), redirectTo: "/reset-password" });
+        if (result.error) {
+          setError("mail-fail");
+          setDetail(result.error.message ?? "");
+        } else setSent(true);
+        return;
+      }
+      const result =
+        mode === "up"
+          ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password, callbackURL: "/" })
+          : await authClient.signIn.email({ email: email.trim(), password, rememberMe: true, callbackURL: "/" });
+      if (result.error) {
+        setError(errorCode(result.error.message ?? ""));
+        return;
+      }
+      await navigate({ to: "/" });
+    } finally {
+      setPending(false);
     }
-    await navigate({ to: "/" });
   }
+
+  const title =
+    mode === "forgot"
+      ? tx("ลืมรหัสผ่าน", "Forgot password")
+      : mode === "up"
+        ? tx("สร้างบัญชีใหม่", "Create an account")
+        : tx("ยินดีต้อนรับกลับมา", "Welcome back");
 
   return (
     <ShopShell>
-      <div className="login-page">
-        <div className="card login-card">
-          <h1>{tx("เข้าสู่ระบบ / สมัครสมาชิก", "Sign in / Register")}</h1>
-          {step === "choose" ? (
-            <div className="login-choices">
-              {authEnabled && google && (googleSignIn || import.meta.env.VITE_GOOGLE_ENABLED === "true") ? (
-                <button
-                  className="btn btn-google"
-                  type="button"
-                  disabled={googlePending}
-                  onClick={() => {
-                    setError("");
-                    setDetail("");
-                    setGooglePending(true);
-                    void signIn(google.providerId, { callbackURL: "/", errorCallbackURL: "/login" })
-                      .catch((caught: unknown) => {
-                        const message = caught instanceof Error ? caught.message : String(caught);
-                        setDetail(message);
-                        if (/pop-up blocked/i.test(message)) setError("popup");
-                        else setError("google");
-                      })
-                      .finally(() => setGooglePending(false));
-                  }}
-                >
-                  {googlePending ? tx("กำลังไปที่ Google…", "Opening Google…") : tx("เข้าสู่ระบบด้วย Google", "Continue with Google")}
-                </button>
-              ) : (
-                null
-              )}
-              {errorText ? (
-                <p className="error" role="alert">
-                  {errorText}
-                  {detail ? <small className="error-detail">({detail})</small> : null}
-                </p>
-              ) : null}
-              <button className="btn" type="button" onClick={() => setStep("email")}>
-                {tx("ใช้อีเมล", "Use email")}
-              </button>
+      <AuthPanel>
+        {mode !== "forgot" ? (
+          <div className="auth-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={mode === "in"} onClick={() => switchMode("in")}>
+              {tx("เข้าสู่ระบบ", "Sign in")}
+            </button>
+            <button type="button" role="tab" aria-selected={mode === "up"} onClick={() => switchMode("up")}>
+              {tx("สมัครสมาชิก", "Register")}
+            </button>
+          </div>
+        ) : null}
+
+        <h1 className="auth-title">{title}</h1>
+        <p className="auth-sub">
+          {mode === "forgot"
+            ? tx("กรอกอีเมลที่ใช้สมัคร เราจะส่งลิงก์ตั้งรหัสผ่านใหม่ให้", "Enter your account email and we'll send you a reset link")
+            : mode === "up"
+              ? tx("สมัครด้วยอีเมล ใช้เวลาไม่ถึงนาที", "Sign up with your email in under a minute")
+              : tx("เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน", "Sign in with your email and password")}
+        </p>
+
+        {mode === "forgot" && sent ? (
+          <div className="auth-ok" role="status">
+            {tx(
+              `ถ้ามีบัญชีของ ${email.trim()} อยู่ เราส่งลิงก์ไปแล้ว เช็กกล่องจดหมาย (และโฟลเดอร์สแปม) ลิงก์ใช้ได้ 1 ชั่วโมง`,
+              `If ${email.trim()} has an account, a link is on its way. Check your inbox (and spam). It works for 1 hour.`,
+            )}
+          </div>
+        ) : (
+          <form className="auth-form" onSubmit={onSubmit} noValidate>
+            {mode === "up" ? (
+              <div className="auth-field">
+                <label htmlFor="auth-name">{tx("ชื่อ", "Name")}</label>
+                <input id="auth-name" value={name} autoComplete="name" placeholder={tx("ชื่อที่ให้แอดมินเรียก", "Your name")} onChange={(event) => setName(event.target.value)} />
+              </div>
+            ) : null}
+            <div className="auth-field">
+              <label htmlFor="auth-email">{tx("อีเมล", "Email")}</label>
+              <input
+                id="auth-email"
+                type="email"
+                inputMode="email"
+                value={email}
+                autoComplete="email"
+                placeholder="you@gmail.com"
+                onChange={(event) => setEmail(event.target.value)}
+              />
             </div>
-          ) : (
-            <>
-              <h2>{mode === "up" ? tx("ลงทะเบียนด้วยอีเมล", "Register with email") : tx("เข้าสู่ระบบด้วยอีเมล", "Sign in with email")}</h2>
-              <form className="login-form" onSubmit={onSubmit}>
-                {mode === "up" ? (
-                  <label className="field">
-                    {tx("ชื่อ", "Name")}
-                    <input value={name} autoComplete="name" onChange={(event) => setName(event.target.value)} />
-                  </label>
-                ) : null}
-                <label className="field">
-                  {tx("อีเมล", "Email")}
-                  <input type="email" value={email} autoComplete="email" onChange={(event) => setEmail(event.target.value)} />
-                </label>
-                <label className="field">
-                  {tx("รหัสผ่าน", "Password")}
-                  <input
-                    type="password"
-                    value={password}
-                    autoComplete={mode === "up" ? "new-password" : "current-password"}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                </label>
-                {errorText ? (
-                  <p className="error" role="alert">
-                    {errorText}
-                  </p>
-                ) : null}
-                <button className="btn btn-primary" type="submit" disabled={pending || !authEnabled}>
-                  {pending ? tx("กำลังดำเนินการ…", "Working…") : mode === "up" ? tx("ลงทะเบียน", "Register") : tx("เข้าสู่ระบบ", "Sign in")}
-                </button>
-              </form>
-              <button
-                className="link-btn"
-                type="button"
-                onClick={() => {
-                  setMode(mode === "up" ? "in" : "up");
-                  setError("");
-                }}
-              >
-                {mode === "up" ? tx("มีบัญชีแล้ว? เข้าสู่ระบบ", "Already have an account? Sign in") : tx("ยังไม่มีบัญชี? ลงทะเบียน", "No account yet? Register")}
+            {mode !== "forgot" ? (
+              <PasswordField
+                id="auth-password"
+                label={tx("รหัสผ่าน", "Password")}
+                value={password}
+                onChange={setPassword}
+                autoComplete={mode === "up" ? "new-password" : "current-password"}
+              />
+            ) : null}
+            {mode === "in" && passwordReset ? (
+              <button type="button" className="auth-link auth-forgot" onClick={() => switchMode("forgot")}>
+                {tx("ลืมรหัสผ่าน?", "Forgot password?")}
               </button>
-              <button className="link-btn" type="button" onClick={() => setStep("choose")}>
-                {tx("กลับไปเลือกวิธีลงชื่อ", "Back to sign-in options")}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+            ) : null}
+            {errorText ? (
+              <p className="auth-error" role="alert">
+                {errorText}
+                {detail ? <small className="error-detail">({detail})</small> : null}
+              </p>
+            ) : null}
+            <button className="btn btn-primary btn-block auth-submit" type="submit" disabled={pending || !authEnabled}>
+              {pending
+                ? tx("กำลังดำเนินการ…", "Working…")
+                : mode === "forgot"
+                  ? tx("ส่งลิงก์ตั้งรหัสผ่านใหม่", "Send reset link")
+                  : mode === "up"
+                    ? tx("สมัครสมาชิก", "Create account")
+                    : tx("เข้าสู่ระบบ", "Sign in")}
+            </button>
+          </form>
+        )}
+
+        {mode === "forgot" ? (
+          <button type="button" className="auth-link" onClick={() => switchMode("in")}>
+            {tx("← กลับไปเข้าสู่ระบบ", "← Back to sign in")}
+          </button>
+        ) : showGoogle ? (
+          <>
+            <div className="auth-or">
+              <span>{tx("หรือ", "or")}</span>
+            </div>
+            <button
+              className="btn btn-block auth-google"
+              type="button"
+              disabled={googlePending}
+              onClick={() => {
+                setError("");
+                setDetail("");
+                if (!googleSignIn && import.meta.env.VITE_GOOGLE_ENABLED !== "true") {
+                  setError("google-off");
+                  return;
+                }
+                setGooglePending(true);
+                void signIn(google!.providerId, { callbackURL: "/", errorCallbackURL: "/login" })
+                  .catch((caught: unknown) => {
+                    const message = caught instanceof Error ? caught.message : String(caught);
+                    setDetail(message);
+                    setError(/pop-up blocked/i.test(message) ? "popup" : "google");
+                  })
+                  .finally(() => setGooglePending(false));
+              }}
+            >
+              <GoogleMark />
+              {googlePending ? tx("กำลังไปที่ Google…", "Opening Google…") : tx("ดำเนินการต่อด้วย Google", "Continue with Google")}
+            </button>
+          </>
+        ) : null}
+
+        {mode !== "forgot" ? (
+          <p className="auth-switch">
+            {mode === "in" ? tx("ยังไม่มีบัญชี?", "No account yet?") : tx("มีบัญชีแล้ว?", "Already have an account?")}{" "}
+            <button type="button" className="auth-link" onClick={() => switchMode(mode === "in" ? "up" : "in")}>
+              {mode === "in" ? tx("สมัครสมาชิก", "Register") : tx("เข้าสู่ระบบ", "Sign in")}
+            </button>
+          </p>
+        ) : null}
+      </AuthPanel>
     </ShopShell>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
   );
 }

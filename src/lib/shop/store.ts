@@ -31,7 +31,8 @@ export const getShopData = createServerFn({ method: "GET" }).handler(async () =>
   const { getShopData: load } = await import("./store.server");
   const data = await load();
   const googleSignIn = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
-  return { ...data, googleSignIn };
+  const { mailConfigured } = await import("../auth/mailer.server");
+  return { ...data, googleSignIn, passwordReset: mailConfigured() };
 });
 
 export const adminGetSettings = createServerFn({ method: "GET" })

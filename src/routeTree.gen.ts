@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthPopupRouteImport } from './routes/auth/popup'
 import { Route as GameGameIdRouteImport } from './routes/game.$gameId'
@@ -44,6 +45,11 @@ const OrdersRoute = OrdersRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/orders'
     | '/privacy'
+    | '/reset-password'
     | '/terms'
     | '/auth/popup'
     | '/game/$gameId'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/orders'
     | '/privacy'
+    | '/reset-password'
     | '/terms'
     | '/auth/popup'
     | '/game/$gameId'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/orders'
     | '/privacy'
+    | '/reset-password'
     | '/terms'
     | '/auth/popup'
     | '/game/$gameId'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   OrdersRoute: typeof OrdersRoute
   PrivacyRoute: typeof PrivacyRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
   AuthPopupRoute: typeof AuthPopupRoute
   GameGameIdRoute: typeof GameGameIdRoute
@@ -208,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -261,6 +281,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   OrdersRoute: OrdersRoute,
   PrivacyRoute: PrivacyRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,
   AuthPopupRoute: AuthPopupRoute,
   GameGameIdRoute: GameGameIdRoute,

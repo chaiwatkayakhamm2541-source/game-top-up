@@ -137,6 +137,8 @@ export type ShopData = {
   games: Game[];
   /** True when the server has GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET. */
   googleSignIn?: boolean;
+  /** True when the server can send "forgot password" emails (SMTP_USER + SMTP_PASS). */
+  passwordReset?: boolean;
 };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
