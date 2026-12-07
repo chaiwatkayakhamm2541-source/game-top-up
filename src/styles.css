@@ -1129,122 +1129,149 @@ a.wallet:hover, a.wallet:focus-visible { border-color: #f5c84a66; background: #f
 @media (width < 360px) { .brand-text { display: none; } }
 
 /* ══ RTS SPACE TOPUP rebrand: current space theme + "Holo Glass" (owner 2026-12-07) ══
-   Owner's logo (public/brand/logo-v1-*.webp) in the header, blue-violet nebula
-   behind the stars, frosted glass panels with a cyan→violet rim, the current
-   slanted tabs and cut shapes kept. Gold stays for prices / R coin.
+   Owner's logo (public/brand/logo-v1-*.webp) in the header. Colours (owner
+   2026-12-07 "ล้ำยุคแบบ SpaceX"): black space, white/silver hairlines, one
+   ice-blue accent, white "active" chips with black text. Buttons keep the old
+   red slanted style (owner's pick). Gold stays for prices / R coin.
    NOT re-themed on purpose (owner): the home game picker (.cat-filter, .unit*)
    and the globe. Admin (/admin) keeps its white working cards. */
 :root {
-  --holo-cyan: #3fd2ff; --holo-blue: #4f7bff; --holo-violet: #8b5cff; --holo-pink: #c45cff;
-  --holo-grad: linear-gradient(120deg, #3fd2ff, #6f6bff 55%, #b25cff);
-  --holo-rim: linear-gradient(120deg, #3fd2ffaa, #ffffff22 35%, #ffffff10 65%, #b25cffaa);
-  --holo-glass: linear-gradient(150deg, #1c2458b3, #0c1030b8);
-  --holo-glass-2: linear-gradient(160deg, #1a2150e6, #0d1233e6);
-  --holo-line: #9db4ff3d;
-  --holo-glow: #6f6bff;
-  --color-brand: #6f6bff;
+  --sx-ice: #9fd8ff; --sx-silver: #aeb8c6; --sx-ink: #05070c;
+  --holo-grad: linear-gradient(180deg, #ffffff, #d5dce6);
+  --holo-rim: linear-gradient(120deg, #ffffff66, #ffffff14 35%, #ffffff08 65%, #9fd8ff66);
+  --holo-glass: linear-gradient(180deg, #0e1118d9, #05070cdb);
+  --holo-line: #ffffff1f;
+  --holo-glow: #9fd8ff;
+  --color-brand: #e8edf4;
   --font-display: "Chakra Petch", "Prompt", "Noto Sans Thai", system-ui, sans-serif;
 }
-html { background-color: #060818; }
+html { background-color: #000; }
 body { background:
-  radial-gradient(1000px 620px at 85% -5%, #5b3cff40, transparent 60%),
-  radial-gradient(900px 700px at 5% 95%, #1ccffb26, transparent 60%),
-  radial-gradient(800px 500px at 50% 45%, #2f6bff14, transparent 70%) fixed; }
+  radial-gradient(1400px 420px at 50% -12%, #4d8cd42e, transparent 70%),
+  radial-gradient(900px 600px at 100% 100%, #9fd8ff0d, transparent 65%) fixed; }
 
 /* Header: frosted bar, owner's logo instead of the text name */
-.topbar { background: #0a0f2cb3; border-bottom: 1px solid var(--holo-line); box-shadow: 0 8px 30px -18px var(--holo-glow); backdrop-filter: blur(14px) saturate(1.3); }
-.brand-logo-full { display: block; height: 66px; width: auto; margin: -10px 0 -10px; filter: drop-shadow(0 0 10px #3fd2ff55); }
-.topnav a { color: #c4ccef; background: #ffffff0a; border-color: #ffffff1a; }
+.topbar { background: #000000b8; border-bottom: 1px solid var(--holo-line); box-shadow: none; backdrop-filter: blur(14px) saturate(1.3); }
+.brand-logo-full { display: block; height: 66px; width: auto; margin: -10px 0 -10px; filter: drop-shadow(0 0 10px #9fd8ff40); }
+.topnav a { color: #c9d0da; background: #ffffff08; border-color: #ffffff1a; }
 .topnav a:hover { color: #fff; background: #ffffff16; }
-.topnav a[data-status="active"] { background: var(--holo-grad); color: #fff; box-shadow: 0 0 18px -4px var(--holo-glow); }
-.lang-btn { background: transparent; border-color: #ffffff26; color: #c4ccef; }
+.topnav a[data-status="active"] { background: var(--holo-grad); color: var(--sx-ink); box-shadow: 0 0 18px -6px #ffffff88; }
+.lang-btn { background: transparent; border-color: #ffffff26; color: #c9d0da; }
 @media (width < 760px) { .brand-logo-full { height: 44px; margin: -4px 0; } }
 @media (width < 480px) { .brand-logo-full { height: 38px; } }
 
 /* Glass panels with a light rim */
 .holo, .brief, .track-bar, .how-card, .page:not(:has(.tabs)) .card, .flow-bar, .auth-wrap {
   position: relative; background: var(--holo-glass); border: 1px solid #ffffff24;
-  box-shadow: 0 20px 50px -24px #000, 0 0 0 1px #7fe3ff14, inset 0 1px 0 #ffffff26; backdrop-filter: blur(12px) saturate(1.2); }
+  box-shadow: 0 20px 50px -24px #000, inset 0 1px 0 #ffffff1f; backdrop-filter: blur(12px); }
 .brief::after, .track-bar::after, .page:not(:has(.tabs)) .card::after {
   content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
   background: var(--holo-rim); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-.brief { border-radius: 18px; }
-.brief::before { border-left-color: transparent; border-image: linear-gradient(#3fd2ff, #b25cff) 1; }
-.brief-kick { color: #7fe3ff; }
-.brief-obj li::before { border-color: #7fe3ff; background: #7fe3ff33; }
+.brief { border-radius: 10px; }
+.brief::before { border-left-color: transparent; border-image: linear-gradient(#fff, #9fd8ff00) 1; }
+.brief-kick { color: var(--sx-ice); }
+.brief-obj li::before { border-color: var(--sx-ice); background: #9fd8ff26; }
 
 /* Promo strip + section heads */
-.promo-strip { background: linear-gradient(90deg, #3fd2ff2e, #6f6bff66, #b25cff2e); border-block: 1px solid var(--holo-line); color: #fff; }
-.space-line { background: linear-gradient(90deg, #7fe3ffaa, transparent); }
-.space-head h2, .page-wide .section-head h2 { background: linear-gradient(90deg, #fff, #c9d3ff 60%, #7fe3ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.section-head h2::before { background: var(--holo-grad); }
+.promo-strip { background: linear-gradient(90deg, #05070c, #141a24 50%, #05070c); border-block: 1px solid var(--holo-line); color: #fff; }
+.space-line { background: linear-gradient(90deg, #ffffffaa, transparent); }
+.space-head h2, .page-wide .section-head h2 { background: linear-gradient(90deg, #fff, #dfe5ee 55%, #8e9aab); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.section-head h2::before { background: #fff; }
 
 /* Track bar + how-to */
-.track-bar { border-radius: 16px; border-left-width: 1px; }
-.how-card { border-radius: 16px; border-top: 1px solid #ffffff24; }
-.how-art { background: radial-gradient(120% 90% at 50% 0%, #6f6bff40, #0c1030 70%); border: 1px solid #ffffff1a; border-radius: 12px; }
-.how-badge { background: var(--holo-grad); border-radius: 999px; clip-path: none; }
-.footer { background: #0a0f2cb3; border-top: 1px solid var(--holo-line); backdrop-filter: blur(10px); }
+.track-bar { border-radius: 10px; border-left-width: 1px; }
+.how-card { border-radius: 10px; border-top: 1px solid #ffffff24; }
+.how-art { background: radial-gradient(120% 90% at 50% 0%, #9fd8ff2e, #07090e 70%); border: 1px solid #ffffff1a; border-radius: 6px; }
+.how-badge { background: var(--holo-grad); color: var(--sx-ink); border-radius: 999px; clip-path: none; }
+.footer { background: #000000b8; border-top: 1px solid var(--holo-line); backdrop-filter: blur(10px); }
 
 /* Buttons everywhere */
 
 /* Customer pages: cards become dark glass. The colour tokens are flipped inside
    the card so inputs, packs and text follow without touching each component. */
 .page:not(:has(.tabs)) .card {
-  --color-surface: #ffffff0f; --color-surface-2: #ffffff0d; --color-line: #ffffff26; --color-text: #eef1ff;
-  --color-muted: #aab3da; --color-ink: #eef1ff; --color-red: #ff6b8a; --color-ok: #5be49b; --color-warn: #ffc46b;
-  color: var(--color-text); border-radius: 18px; }
-.page:not(:has(.tabs)) .card .package { background: #ffffff0d; border-color: #ffffff26; color: #eef1ff; border-radius: 14px; }
-.page:not(:has(.tabs)) .card .package:hover { border-color: #7fe3ff88; }
-.page:not(:has(.tabs)) .card .package.is-selected { border-color: #7fe3ff; box-shadow: 0 0 0 1px #7fe3ff inset, 0 0 22px -8px var(--holo-glow); }
+  --color-surface: #ffffff0a; --color-surface-2: #ffffff0a; --color-line: #ffffff24; --color-text: #f3f5f8;
+  --color-muted: #9aa3b2; --color-ink: #f3f5f8; --color-red: #ff6b6b; --color-ok: #5be49b; --color-warn: #ffc46b;
+  color: var(--color-text); border-radius: 10px; }
+.page:not(:has(.tabs)) .card .package { background: #ffffff08; border-color: #ffffff24; color: #f3f5f8; border-radius: 8px; }
+.page:not(:has(.tabs)) .card .package:hover { border-color: #ffffff88; }
+.page:not(:has(.tabs)) .card .package.is-selected { border-color: #fff; box-shadow: 0 0 0 1px #fff inset, 0 0 24px -8px var(--holo-glow); }
 .page:not(:has(.tabs)) .card .package-price { color: #ffd166; }
-.page:not(:has(.tabs)) .card input, .page:not(:has(.tabs)) .card select, .page:not(:has(.tabs)) .card textarea { background: #0b0f2b; color: #fff; border-color: #ffffff2e; }
-.page:not(:has(.tabs)) .card .btn-outline { background: #ffffff0d; border-color: #9db4ff66; color: #fff; }
+.page:not(:has(.tabs)) .card input, .page:not(:has(.tabs)) .card select, .page:not(:has(.tabs)) .card textarea { background: #05070c; color: #fff; border-color: #ffffff2e; }
+.page:not(:has(.tabs)) .card .btn-outline { background: #ffffff0a; border-color: #ffffff55; color: #fff; }
 .page:not(:has(.tabs)) .card .btn:not(.btn-primary):not(.btn-outline):not(.btn-google):not(.auth-google) { background: #ffffff10; border-color: #ffffff2e; color: #fff; }
-.page:not(:has(.tabs)) .card .qty-add { background: #ffffff0a; border-color: #ffffff33; color: #dfe4ff; }
+.page:not(:has(.tabs)) .card .qty-add { background: #ffffff08; border-color: #ffffff33; color: #e6eaf0; }
 .page:not(:has(.tabs)) .card .qty output { color: #fff; }
 .page:not(:has(.tabs)) .card .qty, .page:not(:has(.tabs)) .card .qty button { color: #ffd166; }
 .page:not(:has(.tabs)) .card .total { color: #ffd166; }
 .page:not(:has(.tabs)) .card .slip-box, .page:not(:has(.tabs)) .card .flow-empty { background: #ffffff08; border-color: #ffffff33; }
 .page:not(:has(.tabs)) .card .guide-warn li { background: #ff6b8a14; border-color: #ff6b8a55; color: #ffb3c3; }
-.page:not(:has(.tabs)) .card .step-nav.is-sticky { background: #0d1233f2; border-color: #ffffff26; }
+.page:not(:has(.tabs)) .card .step-nav.is-sticky { background: #05070cf2; border-color: #ffffff26; }
 .page:not(:has(.tabs)) .card .qr { background: #fff; }
 .page:not(:has(.tabs)) .card .topup-status.is-done, .page:not(:has(.tabs)) .topup-status.is-done { background: radial-gradient(120% 90% at 50% 0%, #22c55e30, transparent 70%), var(--holo-glass); }
-.flow-bar { border-radius: 16px; }
-.flow-bar li.is-current { background: var(--holo-grad); box-shadow: 0 0 16px -4px var(--holo-glow); }
-.flow-step { background: var(--holo-grad); border-radius: 12px; }
-.pay-qr { background: linear-gradient(150deg, #262f6e, #10153a); border: 1px solid #ffffff22; }
+.flow-bar { border-radius: 10px; }
+.flow-bar li.is-current { background: var(--holo-grad); color: var(--sx-ink); box-shadow: 0 0 16px -6px #ffffff88; }
+.flow-step { background: var(--holo-grad); color: var(--sx-ink); border-radius: 6px; }
+.pay-qr { background: linear-gradient(150deg, #161b24, #07090e); border: 1px solid #ffffff22; }
 .pack-tag { border-radius: 999px; }
 .game-head h1, .page > .section-title, .page > h1 { color: #fff; }
-.game-head .muted, .page > .muted { color: #aab3da; }
+.game-head .muted, .page > .muted { color: #9aa3b2; }
 
-/* Sign in: glass card, new mascot */
-.auth-wrap { border-radius: 22px; overflow: hidden; }
-.auth-side { background: radial-gradient(80% 60% at 50% 20%, #7fe3ff55, transparent 65%), linear-gradient(160deg, #6f6bff, #1a1450 80%); }
-.auth-card { background: linear-gradient(180deg, #121845e6, #0b0f2be6); }
+/* Sign in: glass card */
+.auth-wrap { border-radius: 12px; overflow: hidden; }
+.auth-side { background: radial-gradient(80% 60% at 50% 25%, #9fd8ff30, transparent 65%), linear-gradient(160deg, #161b24, #000 85%); border-right: 1px solid #ffffff1a; }
+.auth-card { background: linear-gradient(180deg, #0b0e14eb, #05070ceb); }
 .auth-tabs { background: #ffffff0d; border-color: #ffffff1f; }
-.auth-tabs button[aria-selected="true"] { background: var(--holo-grad); box-shadow: 0 6px 16px -8px var(--holo-glow); }
-.auth-field input { background: #0b0f2b; border-color: #ffffff26; }
-.auth-field input:focus { border-color: #7fe3ff; box-shadow: 0 0 0 3px #7fe3ff33; }
-.auth-link { color: #7fe3ff; }
-.auth-perks li::before { background: #7fe3ff; box-shadow: 0 0 8px #7fe3ff; }
-.auth-mascot { filter: drop-shadow(0 0 18px #7fe3ff66) drop-shadow(0 16px 30px #000a); }
+.auth-tabs button[aria-selected="true"] { background: var(--holo-grad); color: var(--sx-ink); box-shadow: 0 6px 16px -8px #ffffff88; }
+.auth-field input { background: #05070c; border-color: #ffffff26; }
+.auth-field input:focus { border-color: #fff; box-shadow: 0 0 0 3px #9fd8ff33; }
+.auth-link { color: var(--sx-ice); }
+.auth-perks li::before { background: #fff; box-shadow: 0 0 8px var(--sx-ice); }
+.auth-mascot { filter: drop-shadow(0 0 18px #9fd8ff40) drop-shadow(0 16px 30px #000a); }
 
 /* Home hero: the mascot waves from a glass orb (right side, above the globe). */
 .hero-orb { position: absolute; right: max(5vw, calc(50% - 600px)); top: 50%; z-index: 0; width: min(30vw, 380px); aspect-ratio: 1; translate: 0 -58%;
   border-radius: 50%; pointer-events: none; overflow: hidden;
-  background: radial-gradient(circle at 40% 30%, #ffffff30, #6f6bff22 50%, #0b103066 70%);
-  box-shadow: inset 0 0 0 1px #ffffff40, inset 0 0 40px #7fe3ff55, 0 0 60px -10px var(--holo-glow); backdrop-filter: blur(6px);
+  background: radial-gradient(circle at 40% 30%, #ffffff26, #9fd8ff14 50%, #05070c66 70%);
+  box-shadow: inset 0 0 0 1px #ffffff40, inset 0 0 40px #9fd8ff40, 0 0 60px -10px var(--holo-glow); backdrop-filter: blur(6px);
   animation: holo-float 6s ease-in-out infinite; }
 .hero-orb img { position: absolute; inset: 6% 0 0 6%; width: 100%; height: auto; }
 @keyframes holo-float { 50% { translate: 0 calc(-58% - 10px); } }
 @media (width < 900px) { .hero-orb { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hero-orb { animation: none; } }
-.page:not(:has(.tabs)) .card .wallet-preset { background: #ffffff0d; border-color: #ffffff26; color: #eef1ff; }
-.page:not(:has(.tabs)) .card .wallet-preset:hover { border-color: #7fe3ff88; }
-.page:not(:has(.tabs)) .card .wallet-preset.is-on { border-color: #7fe3ff; background: #7fe3ff14; box-shadow: 0 0 0 3px #7fe3ff26; }
+.page:not(:has(.tabs)) .card .wallet-preset { background: #ffffff08; border-color: #ffffff24; color: #f3f5f8; }
+.page:not(:has(.tabs)) .card .wallet-preset:hover { border-color: #ffffff88; }
+.page:not(:has(.tabs)) .card .wallet-preset.is-on { border-color: #fff; background: #ffffff10; box-shadow: 0 0 0 3px #9fd8ff26; }
 .page:not(:has(.tabs)) .card .wallet-submit b { color: #ffd166; }
 .page > h1, .page > .section-title { font-size: 1.6rem; }
 /* Sign in: the shop logo in place of the mascot (owner 2026-12-07). */
 .auth-mascot.auth-logo { width: min(300px, 92%); }
 @media (max-width: 760px) { .auth-mascot.auth-logo { width: 150px; } }
+
+/* SpaceX-style Magic UI touches (owner 2026-12-07), plain CSS ports of Magic UI
+   (MIT, see src/components/magic/LICENSE.md):
+   - Grid Pattern: a faint 64px telemetry grid behind the page, faded at the edges.
+   - Border Beam: a white→ice light runs round the mission panel and track bar.
+   - Animated Shiny Text: a silver sweep across the section titles.
+   All motion stops for prefers-reduced-motion. */
+/* Dark cards lighten the red token for error text; buttons keep the shop red. */
+.page:not(:has(.tabs)) .card .btn-primary { --color-red: #dc2638; }
+@property --sx-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(#ffffff0a 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(90deg, #ffffff0a 1px, transparent 1px) 0 0 / 64px 64px;
+  -webkit-mask: radial-gradient(120% 75% at 50% 0%, #000 25%, transparent 75%);
+  mask: radial-gradient(120% 75% at 50% 0%, #000 25%, transparent 75%); }
+.brief::after, .track-bar::after { padding: 1.5px;
+  background: conic-gradient(from var(--sx-a), transparent 0 76%, #9fd8ff 90%, #fff 96%, transparent 100%), var(--holo-rim);
+  animation: sx-beam 9s linear infinite; }
+.track-bar::after { animation-duration: 12s; animation-direction: reverse; }
+@keyframes sx-beam { to { --sx-a: 360deg; } }
+.space-head h2, .page-wide .section-head h2 {
+  background: linear-gradient(110deg, #8e9aab 20%, #fff 40%, #e6ebf2 50%, #8e9aab 70%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: sx-shine 7s linear infinite; }
+@keyframes sx-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.space-meteors i::before { background: linear-gradient(90deg, #dff1ff, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .brief::after, .track-bar::after, .space-head h2, .page-wide .section-head h2 { animation: none; } }
