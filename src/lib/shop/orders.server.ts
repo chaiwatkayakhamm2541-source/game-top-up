@@ -7,7 +7,7 @@ import { promptPayPayload } from "./promptpay";
 import { findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } from "./store.server";
 import type { CreatedTopup } from "./plernpay";
 import { unavailableCheck, type SlipCheck } from "./slipok";
-import type { Order, OrderStatus, OrderView } from "./types";
+import type { CartLine, Order, OrderStatus, OrderView } from "./types";
 
 type Row = {
   id: string;
@@ -20,6 +20,7 @@ type Row = {
   server_id: string | null;
   razer_link: string | null;
   account_info: { label: string; value: string }[] | null;
+  items: CartLine[] | null;
   price: number;
   status: OrderStatus;
   slip_amount: string | null;
@@ -65,6 +66,7 @@ function toOrder(row: Row): Order {
     razerLink: row.razer_link ?? null,
     accountInfo: Array.isArray(row.account_info) ? row.account_info : null,
     quantity,
+    items: Array.isArray(row.items) ? row.items : null,
     unitPrice: num(row.unit_price) ?? price / quantity,
     price,
     unitCost,
@@ -90,6 +92,16 @@ function toOrder(row: Row): Order {
     accountEmail: row.account_email ?? null,
     accountName: row.account_name ?? null,
   };
+}
+
+/** Customers never see costs, also inside cart lines. */
+function hideCosts(order: Order): Order {
+  return Object.assign(order, {
+    unitCost: null,
+    cost: null,
+    profit: null,
+    items: order.items?.map((line) => ({ ...line, unitCost: null })) ?? null,
+  });
 }
 
 async function userEmail(userId: string) {
@@ -281,6 +293,118 @@ async function refreshPayment(sql: Sql, row: Row) {
   return true;
 }
 
+export type CartInput = {
+  lines: { gameId: string; packageId: string; qty: number }[];
+  /** UID games: the boxes typed once per game, by game id. */
+  fields: Record<string, string[]>;
+};
+
+/**
+ * Cart checkout (owner 2026-12-07: "จ่ายรวม QR เดียว"): one order for every
+ * pack in the cart, priced from the live catalog. UID games need their boxes
+ * filled now; link games send one Razer link per pack after paying
+ * (setCartLinks). With PlernPay the QR is made now for the total.
+ */
+export async function createCartOrder(userId: string, input: CartInput) {
+  if (!input.lines.length) return { ok: false as const, error: "empty" as const };
+  const lines: CartLine[] = [];
+  let total = 0;
+  let cost: number | null = 0;
+  for (const want of input.lines) {
+    const found = await findActivePackage(want.gameId, want.packageId);
+    if (!found) return { ok: false as const, error: "package" as const, gameId: want.gameId };
+    let fields: CartLine["fields"] = null;
+    if (!found.game.linkFlow) {
+      const values = checkFieldValues(found.game.fields, input.fields[found.game.id]);
+      if (!values) return { ok: false as const, error: "player" as const, gameId: found.game.id };
+      fields = found.game.fields.map((f, i) => ({ label: f.label, value: values[i] }));
+    }
+    const unitCost = await unitCostOf(found.pack);
+    const same = lines.find((l) => l.gameId === found.game.id && l.packageId === found.pack.id);
+    if (same) same.qty += want.qty;
+    else
+      lines.push({
+        gameId: found.game.id,
+        gameName: found.game.name,
+        packageId: found.pack.id,
+        packageLabel: found.pack.label,
+        qty: want.qty,
+        unitPrice: found.pack.price,
+        unitCost,
+        fields,
+        linkFlow: found.game.linkFlow,
+        links: [],
+      });
+  }
+  for (const line of lines) {
+    total += line.unitPrice * line.qty;
+    cost = cost == null || line.unitCost == null ? null : cost + line.unitCost * line.qty;
+  }
+  total = Math.round(total * 100) / 100;
+  if (total <= 0) return { ok: false as const, error: "empty" as const };
+
+  const { createTopup, plernPayConfigured } = await import("./plernpay.server");
+  let pay: CreatedTopup | null = null;
+  if (plernPayConfigured()) {
+    pay = await createTopup(total, `ตะกร้า ${lines.length} รายการ`);
+    if (!pay) return { ok: false as const, error: "pay" as const };
+  }
+
+  const sql = await getSql();
+  const id = await nextOrderId(sql, "W");
+  const accounts = await sql<{ name: string }>`select name from "user" where id = ${userId}`;
+  const games = [...new Set(lines.map((l) => l.gameName))];
+  const first = lines[0];
+  // account_info lists every line so the order page, /admin and the CSV show the whole cart.
+  const summary = lines.map((l) => ({
+    label: `${l.gameName} · ${l.packageLabel} ×${l.qty}`,
+    value: l.fields ? l.fields.map((f) => f.value).join(" · ") : "ลิงค์ Razer Gold",
+  }));
+  await sql`
+    insert into orders (id, channel, user_id, customer_name, game_id, game_name, package_id, package_label,
+                        player_id, server_id, account_info, items, quantity, unit_price, price, unit_cost,
+                        pay_ref, pay_amount, pay_qr, pay_expires_at)
+    values (${id}, 'W', ${userId}, ${accounts[0]?.name ?? null}, ${games.length === 1 ? first.gameId : "cart"},
+            ${games.join(", ").slice(0, 200)}, ${lines.length === 1 ? first.packageId : "cart"},
+            ${lines.map((l) => `${l.packageLabel} ×${l.qty}`).join(", ").slice(0, 200)},
+            ${lines.find((l) => l.fields)?.fields?.[0]?.value ?? "-"}, null,
+            ${JSON.stringify(summary)}::jsonb, ${JSON.stringify(lines)}::jsonb,
+            1, ${total}, ${total}, ${cost == null ? null : Math.round(cost * 100) / 100},
+            ${pay?.ref ?? null}, ${pay?.amount ?? null}, ${pay?.qr ?? null}, ${pay?.expiresAt ?? null})
+  `;
+  return { ok: true as const, id };
+}
+
+/** Cart orders with link games: after paying, one Razer link per pack (links[i] = line i). */
+export async function setCartLinks(userId: string, id: string, links: string[][]) {
+  const sql = await getSql();
+  const rows = await sql<Row>`select * from orders where id = ${id} and user_id = ${userId}`;
+  const row = rows[0];
+  if (!row || !Array.isArray(row.items) || !["pending", "slip_ok"].includes(row.status)) {
+    return { ok: false as const, error: "closed" as const };
+  }
+  const items = row.items.map((line, i) => {
+    if (!line.linkFlow) return line;
+    const mine = (links[i] ?? []).filter(Boolean);
+    return { ...line, links: mine.slice(0, line.qty) };
+  });
+  if (items.some((line) => line.linkFlow && line.links.length !== line.qty)) {
+    return { ok: false as const, error: "link" as const };
+  }
+  const all = items.flatMap((line) => line.links);
+  if (new Set(all).size !== all.length) return { ok: false as const, error: "same" as const };
+  const summary = items.map((l) => ({
+    label: `${l.gameName} · ${l.packageLabel} ×${l.qty}`,
+    value: l.fields ? l.fields.map((f) => f.value).join(" · ") : l.links.join("\n"),
+  }));
+  await sql`
+    update orders set items = ${JSON.stringify(items)}::jsonb, account_info = ${JSON.stringify(summary)}::jsonb,
+      razer_link = ${all.join("\n")}, updated_at = now()
+    where id = ${id} and user_id = ${userId} and razer_link is null
+  `;
+  return { ok: true as const };
+}
+
 export type ManualOrderInput = {
   channel: Channel;
   gameId: string;
@@ -331,7 +455,7 @@ export async function getOrderView(userId: string, id: string): Promise<OrderVie
   if (await refreshPayment(sql, rows[0])) rows = await sql<Row>`select * from orders where id = ${id}`;
   const row = rows[0];
   const order = toOrder(row);
-  if (!admin) Object.assign(order, { unitCost: null, cost: null, profit: null });
+  if (!admin) hideCosts(order);
   const payment = await getPaymentSettings();
   // The QR is only needed while the slip is missing.
   const qr =
@@ -348,7 +472,7 @@ export async function listMyOrders(userId: string) {
   const rows = await sql<Row>`
     select * from orders where user_id = ${userId} order by created_at desc limit 100
   `;
-  return rows.map((row) => ({ ...toOrder(row), unitCost: null, cost: null, profit: null }));
+  return rows.map((row) => hideCosts(toOrder(row)));
 }
 
 /** Customer's slip: checked (SlipOK / amount reader) and kept so an admin can look at it. */

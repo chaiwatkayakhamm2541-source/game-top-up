@@ -5,6 +5,8 @@ import { ShineBorder } from "@/components/magic/shine-border";
 import { RazerLinkOrder } from "@/components/razer-link-order";
 import { UidOrder } from "@/components/uid-order";
 import { Baht, GameBadge, ShopShell } from "@/components/shop-shell";
+import { QtyStepper } from "@/components/cart-button";
+import { cart, useCart } from "@/lib/shop/cart";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { groupPacks } from "@/lib/shop/pack-display";
 import { useShop } from "@/lib/shop/use-shop";
@@ -22,6 +24,7 @@ function GamePage() {
   const game = findGame(gameId);
   const { tx } = useLang();
   const [packageId, setPackageId] = useState(initialPack ?? "");
+  const { items: cartItems } = useCart();
   usePageTitle(game?.name ?? "ไม่พบเกม", game?.name ?? "Game not found");
 
   if (!game) {
@@ -34,6 +37,8 @@ function GamePage() {
   }
 
   const groups = groupPacks(game.packages);
+  const inCart = (packId: string) =>
+    cartItems.find((item) => item.gameId === game.id && item.packageId === packId)?.qty ?? 0;
   const packageGrid = (
     <div className="pack-groups">
       {groups.map(({ category, packs }) => (
@@ -41,30 +46,33 @@ function GamePage() {
           {category ? <h3 className="pack-cat">{category}</h3> : null}
           <div className="package-grid">
             {packs.map((pack, i) => (
-              <label
-                key={pack.id}
-                className={`package mu-blur-fade ${pack.id === packageId ? "is-selected" : ""}`}
-                style={blurFade(i, 0.03)}
-              >
-                <input
-                  type="radio"
-                  name="package"
-                  value={pack.id}
-                  checked={pack.id === packageId}
-                  onChange={() => setPackageId(pack.id)}
+              <div key={pack.id} className="package-item mu-blur-fade" style={blurFade(i, 0.03)}>
+                <label className={`package ${pack.id === packageId ? "is-selected" : ""}`}>
+                  <input
+                    type="radio"
+                    name="package"
+                    value={pack.id}
+                    checked={pack.id === packageId}
+                    onChange={() => setPackageId(pack.id)}
+                  />
+                  {pack.id === packageId ? <ShineBorder width={2} duration={8} /> : null}
+                  {pack.tag ? <span className="pack-tag">{pack.tag}</span> : null}
+                  <span className="package-label">{pack.label}</span>
+                  <span className="package-price">
+                    <Baht value={pack.price} />
+                    {pack.fullPrice ? (
+                      <s className="package-full">
+                        <Baht value={pack.fullPrice} />
+                      </s>
+                    ) : null}
+                  </span>
+                </label>
+                <QtyStepper
+                  qty={inCart(pack.id)}
+                  label={pack.label}
+                  onChange={(delta) => cart.add(game.id, pack.id, delta)}
                 />
-                {pack.id === packageId ? <ShineBorder width={2} duration={8} /> : null}
-                {pack.tag ? <span className="pack-tag">{pack.tag}</span> : null}
-                <span className="package-label">{pack.label}</span>
-                <span className="package-price">
-                  <Baht value={pack.price} />
-                  {pack.fullPrice ? (
-                    <s className="package-full">
-                      <Baht value={pack.fullPrice} />
-                    </s>
-                  ) : null}
-                </span>
-              </label>
+              </div>
             ))}
           </div>
         </section>
@@ -91,10 +99,21 @@ function GamePage() {
     </div>
   );
 
+  const cartPacks = cartItems.reduce((sum, item) => sum + item.qty, 0);
+  const cartBar = cartPacks ? (
+    <Link to="/cart" className="cart-bar">
+      <span>
+        {tx(`ในตะกร้า ${cartPacks} แพ็ก`, `${cartPacks} pack(s) in your cart`)}
+      </span>
+      <b>{tx("ไปจ่ายรวม QR เดียว", "Pay all with one QR")} →</b>
+    </Link>
+  ) : null;
+
   if (game.topupUrl) {
     return (
       <ShopShell>
         {head}
+        {cartBar}
         <RazerLinkOrder game={game} packageId={packageId} packageGrid={packageGrid} />
       </ShopShell>
     );
@@ -103,6 +122,7 @@ function GamePage() {
   return (
     <ShopShell>
       {head}
+      {cartBar}
       <UidOrder game={game} packageId={packageId} packageGrid={packageGrid} />
     </ShopShell>
   );

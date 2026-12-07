@@ -6,6 +6,7 @@ import { useLang } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import { amIAdmin } from "@/lib/shop/orders";
 import { RCoin } from "@/components/space/globe";
+import { CartButton } from "@/components/cart-button";
 
 export function ShopShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
@@ -62,6 +63,7 @@ function ShopHeader() {
             <RCoin size={30} />
             <b>0.00</b>
           </span>
+          <CartButton />
           <button className="lang-btn" type="button" onClick={() => setLang(lang === "th" ? "en" : "th")}>
             {lang === "th" ? "EN" : "TH"}
           </button>
