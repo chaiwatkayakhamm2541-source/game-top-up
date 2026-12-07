@@ -1489,3 +1489,17 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
     linear-gradient(#fff, #fff) bottom right / 10px 2px no-repeat, linear-gradient(#fff, #fff) bottom right / 2px 10px no-repeat,
     #9fd8ff14; }
 @media (prefers-reduced-motion: reduce) { .flow-step::before { animation: none; } }
+
+/* ===== Install to home screen card in /profile (owner 2026-12-07, src/components/pwa-install.tsx) ===== */
+.pwa-card { display: grid; gap: 1rem; }
+.pwa-head { display: flex; align-items: center; gap: .9rem; }
+.pwa-head h2 { margin: 0; font: 700 1.05rem var(--font-display); color: #fff; }
+.pwa-head p { margin: .15rem 0 0; font-size: .9rem; }
+.pwa-icon { flex: none; width: 56px; height: 56px; border-radius: 14px; box-shadow: 0 0 0 1px #9fd8ff55, 0 0 18px #9fd8ff33; }
+.pwa-card .btn { justify-self: stretch; }
+.pwa-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.pwa-steps li { display: flex; align-items: center; gap: .7rem; padding: .6rem .75rem; border: 1px solid #ffffff1a; background: #ffffff08; line-height: 1.5; }
+.pwa-steps b { color: #fff; }
+.pwa-n { flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1px dashed #9fd8ff; color: #9fd8ff; font: 700 .85rem var(--font-display); }
+.pwa-glyph { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.2em; color: #9fd8ff; }
+.pwa-done { margin: 0; color: #7ee2a8; font-weight: 600; }

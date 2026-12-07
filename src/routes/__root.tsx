@@ -5,6 +5,8 @@ import { LegalFooter } from "@/components/legal-footer";
 import { MagicEffects } from "@/components/magic/magic-effects";
 import { NotFoundPage } from "@/components/not-found";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { PwaSetup } from "@/components/pwa-install";
+import { PWA_THEME, shortAppName } from "@/lib/pwa";
 import { getShopData } from "@/lib/shop/store";
 import { ShopDataProvider } from "@/lib/shop/use-shop";
 import { DEFAULT_SETTINGS } from "@/lib/shop/types";
@@ -18,7 +20,12 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
       { name: "description", content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", "") },
-      { name: "theme-color", content: "#0a0f2c" },
+      { name: "theme-color", content: PWA_THEME },
+      // Home-screen app (src/lib/pwa.ts). iPhone reads these instead of the manifest.
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black" },
+      { name: "apple-mobile-web-app-title", content: shortAppName(loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh) },
       // Link-share card (LINE, Facebook, Discord): public/brand/og-v1.png, 1200x630 (owner's logo).
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
@@ -36,8 +43,8 @@ export const Route = createRootRoute({
     links: [
       { rel: "icon", type: "image/png", href: "/brand/icon-v1-64.png" },
       { rel: "stylesheet", href: appCss },
-      { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/brand/icon-v1-180.png" },
+      { rel: "manifest", href: "/api/manifest" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/brand/apple-touch-v1-180.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -65,6 +72,7 @@ function RootComponent() {
               <Outlet />
               <LegalFooter />
               <MagicEffects />
+              <PwaSetup />
             </LanguageProvider>
           </ShopDataProvider>
         </AuthProvider>
