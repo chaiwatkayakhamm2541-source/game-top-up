@@ -1,3 +1,4 @@
+import rCoinUrl from "@/assets/r-coin.svg?inline";
 import { useEffect, useRef } from "react";
 
 /**
@@ -137,6 +138,8 @@ export function Meteors() {
 }
 
 /** The shop's R coin (2.5D gold R with two bars). */
+// Imported (not /public) so Vite inlines it as a data URL: the coin shows with
+// the first HTML, with no extra request (owner: it did not show on a slow load).
 export function RCoin({ size = 30, className = "" }: { size?: number; className?: string }) {
-  return <img src="/r-coin.svg" alt="R coin" width={size} height={size} className={`r-coin ${className}`} />;
+  return <img src={rCoinUrl} alt="R coin" width={size} height={size} className={`r-coin ${className}`} />;
 }

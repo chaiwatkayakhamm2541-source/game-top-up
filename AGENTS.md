@@ -47,7 +47,7 @@ and other agents (Codex, Cursor) follow the same rules.
 | Colors | `@theme` block at the top of `src/styles.css` |
 | Space + RTS theme (owner 2026-12-07): black space with a static star tile (`public/stars.svg`), slanted header tabs, gold wordmark (first word of the shop name white, rest gold) | last block of `src/styles.css` ("Space + RTS command center theme") |
 | Home hero: night globe (`cobe`, MIT, the library behind Magic UI Globe; loads in the browser only, 30 fps cap, pauses off screen, still frame for reduced motion) + meteors + mission panel | `src/components/space/globe.tsx`, `src/routes/index.tsx` |
-| R coin balance top right (`public/r-coin.svg` + gold "0.00"). Display only: the wallet (top up / pay with coins) is not built yet | `src/components/shop-shell.tsx` |
+| R coin balance top right (`src/assets/r-coin.svg`, inlined as a data URL so it shows with the first HTML, + gold "0.00"). Display only: the wallet (top up / pay with coins) is not built yet | `src/components/shop-shell.tsx` |
 | Home game picker: all games in one grid first (owner 2026-12-07), filter chips ทั้งหมด / แยกหมวด (grouped) / one category (FPS, MOBA, STRATEGY, RPG, CASUAL; unknown ones after, empty = OTHER) and RTS unit cards with hotkeys Q W E R… (keys open games you can buy) | DB `games.category` (migration 0013), edited in /admin → เกมและราคา; `GameGrid` in `src/routes/index.tsx` |
 | Cart (owner 2026-12-07): trolley + count next to the R coin ("+1" pops on add), − n + on every pack (game page), `/cart` pays everything with ONE QR / one order number. Kept in the browser (localStorage `rts-cart-v1`), priced from the live catalog at checkout. Cart orders: `orders.items` (migration 0014, lines with qty, unit price, unit cost, UID boxes per game, Razer links); `account_info` lists every line so /admin + CSV show the whole cart; `game_id`/`package_id` = `cart` when mixed. Link games paste one Razer link per pack on the order page after paying (`setCartLinks`) | `src/lib/shop/cart.ts`, `src/components/cart-button.tsx`, `src/routes/cart.tsx`, `createCartOrder` / `setCartLinks` in `orders.server.ts`, `CartLinksCard` in `order.$orderId.tsx` |
 | Countdowns on every waiting screen (owner 2026-12-07): "mission timer" ring (radar sweep, emptying gradient ring + comet, 60 second ticks, dropping digits, last-minute red pulse) on the order page (15-min top-up wait, red) and the PlernPay "checking" wait (gold); radar loader while the QR is made; waiting cards turn dark with a scan line | `src/components/magic/mission-timer.tsx`, `.mt-*` in `src/styles.css`, used in `order.$orderId.tsx` and `auto-pay.tsx` |
@@ -150,3 +150,14 @@ Then open the app with `npm run dev` (http://localhost:8080) and try the flow.
 Grok app-builder template WEB-RTS was made with. They are not used by the shop
 and their tests (`npm run test:template`) expect the old `.grok/` folder. They
 can be removed in a cleanup.
+
+## Speed (owner 2026-12-07: "เว็บโหลดช้า")
+
+- The Vercel function runs in **Singapore (`sin1`)**, next to the Neon database
+  (`vite.config.ts` → `nitro.vercel.functions.regions`). Vercel's default is
+  Washington (US), which put several US↔Singapore round trips in every page.
+- `/games/*`, `/guides/*`, logo, mascot, stars and og.png are cached by browsers
+  for a week (`routeRules` in `vite.config.ts`). To change a cover, upload it
+  under a **new file name** and point `games.image` at it, or visitors may keep
+  the old picture for up to a week.
+- Load animations are short (0.3 s) and no longer use `filter: blur()`.
