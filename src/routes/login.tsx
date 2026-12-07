@@ -19,7 +19,8 @@ const google = GROK_PROVIDERS.find((provider) => provider.idp === "google");
 
 type Mode = "in" | "up" | "forgot";
 
-function errorCode(message: string) {
+function errorCode(message: string, status?: number) {
+  if (status === 429 || /too many requests/i.test(message)) return "busy";
   if (/invalid email or password/i.test(message)) return "creds";
   if (/already exists|already in use/i.test(message)) return "exists";
   if (/password/i.test(message)) return "password";
@@ -79,6 +80,10 @@ function LoginPage() {
         google: tx("เข้าสู่ระบบด้วย Google ไม่สำเร็จ", "Google sign-in failed"),
         "google-off": tx("ยังไม่ได้เปิดใช้ Google บนเว็บนี้ (ต้องใส่ GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET ใน Vercel) ใช้อีเมลไปก่อนได้", "Google sign-in isn't set up on this site yet. Use email for now"),
         "mail-fail": tx("ส่งอีเมลไม่สำเร็จ ลองใหม่อีกครั้ง หรือติดต่อแอดมิน", "Could not send the email. Try again or contact us"),
+        busy: tx(
+          "ลองหลายครั้งเกินไป รอสักครู่ (ไม่เกิน 15 นาที) แล้วลองใหม่",
+          "Too many tries. Wait a few minutes (up to 15) and try again",
+        ),
         fail: tx("ลงชื่อไม่สำเร็จ ลองอีกครั้ง", "Sign-in failed. Try again"),
       } as Record<string, string>
     )[error] ?? "";
@@ -103,7 +108,7 @@ function LoginPage() {
       if (mode === "forgot") {
         const result = await authClient.requestPasswordReset({ email: email.trim(), redirectTo: "/reset-password" });
         if (result.error) {
-          setError("mail-fail");
+          setError(result.error.status === 429 ? "busy" : "mail-fail");
           setDetail(result.error.message ?? "");
         } else setSent(true);
         return;
@@ -113,7 +118,7 @@ function LoginPage() {
           ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password, callbackURL: "/" })
           : await authClient.signIn.email({ email: email.trim(), password, rememberMe: true, callbackURL: "/" });
       if (result.error) {
-        setError(errorCode(result.error.message ?? ""));
+        setError(errorCode(result.error.message ?? "", result.error.status));
         return;
       }
       await navigate({ to: "/" });

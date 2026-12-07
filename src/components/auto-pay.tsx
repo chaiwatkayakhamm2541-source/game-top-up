@@ -1,3 +1,4 @@
+import { BUSY_TEXT } from "@/lib/rate-limit";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MissionTimer, RadarLoader } from "@/components/magic/mission-timer";
 import { useLang } from "@/lib/i18n";
@@ -93,7 +94,8 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
     setBusy(true);
     setMessage("");
     const r = await renewPayment({ data: { id: orderId } }).catch(() => null);
-    if (!r?.ok) setMessage(tx("ขอ QR ใหม่ไม่สำเร็จ ลองอีกครั้ง", "Couldn't make a new QR. Try again."));
+    if (r?.ok === false && r.error === "busy") setMessage(tx(BUSY_TEXT.th, BUSY_TEXT.en));
+    else if (!r?.ok) setMessage(tx("ขอ QR ใหม่ไม่สำเร็จ ลองอีกครั้ง", "Couldn't make a new QR. Try again."));
     setBusy(false);
     load();
   }
@@ -107,7 +109,9 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
       const r = await submitSlip({ data: { id: orderId, ...payload } });
       if (!r.ok && r.error !== "amount" && r.error !== "manual")
         setMessage(
-          r.error === "duplicate"
+          r.error === "busy"
+            ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
+            : r.error === "duplicate"
             ? tx("สลิปนี้เคยใช้แล้ว", "This slip was already used.")
             : r.error === "receiver"
               ? tx("สลิปนี้โอนเข้าบัญชีอื่น ไม่ใช่บัญชีร้าน", "This slip was paid to another account.")
