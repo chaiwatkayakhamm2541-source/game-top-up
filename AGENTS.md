@@ -49,6 +49,7 @@ and other agents (Codex, Cursor) follow the same rules.
 | Logo / favicon, hero mascot | `public/logo.webp`, `public/mascot.webp` (dark gray/red/white theme; `--color-ink` = dark gray) |
 | Package card tags ("ขายดี") | DB `packages.tag`, edited in /admin → เกมและราคา |
 | Home page game picker (portrait covers, black fade, bold white name (no frame); games with no packs = "เร็วๆ นี้") | `src/routes/index.tsx` `GameGrid`, `.cover-*` in `src/styles.css`; covers in `games.image` |
+| Magic UI effects (MIT, adapted to plain CSS, no `motion`): red promo strip marquee, shine border on games you can buy, sheen on hero button, blur-fade on load | `src/components/magic/` (keep its `LICENSE.md`), `.mu-*` in the last block of `src/styles.css` |
 | Pack savings helpers | `src/lib/shop/pack-display.ts` |
 | Supplier rate sync (SuperSix → `usdRate`) | `src/lib/shop/supplier-rate.ts` (pure), `supplier-rate.server.ts`, `/api/cron/supplier-rate`, `.github/workflows/supplier-rate.yml`, card in ตั้งค่าร้าน |
 | PromptPay QR payload | `src/lib/shop/promptpay.ts` |

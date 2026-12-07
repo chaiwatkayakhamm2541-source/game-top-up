@@ -1,5 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { blurFade } from "@/components/magic/blur-fade";
+import { Marquee } from "@/components/magic/marquee";
+import { ShineBorder } from "@/components/magic/shine-border";
 import { GameBadge, Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
@@ -17,25 +20,29 @@ function HomePage() {
     <ShopShell wide>
       <section className="hero-x">
         <div className="hero-copy">
-          {main ? <p className="eyebrow">{main.name}</p> : null}
-          <h1>
+          {main ? (
+            <p className="eyebrow mu-blur-fade" style={blurFade(0)}>
+              {main.name}
+            </p>
+          ) : null}
+          <h1 className="mu-blur-fade" style={blurFade(1)}>
             <Highlighted text={tx(settings.taglineTh, settings.taglineEn)} />
           </h1>
-          <p className="hero-sub">
+          <p className="hero-sub mu-blur-fade" style={blurFade(2)}>
             {tx(
               "เลือกแพ็ก โอนผ่าน QR ส่งลิงค์ Razer Gold แอดมินเติมให้ภายใน 15 นาที ไม่ต้องให้รหัสเกม",
               "Pick a pack, pay by QR and send a Razer Gold link. We top up within 15 minutes. No password needed.",
             )}
           </p>
-          <div className="hero-actions">
-            <a href="#games" className="btn btn-primary">
+          <div className="hero-actions mu-blur-fade" style={blurFade(3)}>
+            <a href="#games" className="btn btn-primary mu-sheen">
               {tx("เลือกเกม", "Choose a game")} →
             </a>
             <Link to="/orders" className="btn btn-ghost-light">
               {tx("ติดตามคำสั่งซื้อ", "Track order")}
             </Link>
           </div>
-          <dl className="hero-stats">
+          <dl className="hero-stats mu-blur-fade" style={blurFade(4)}>
             <div>
               <dt>8–10%</dt>
               <dd>{tx("ยิ่งเติมเยอะยิ่งถูก", "the more you top up, the cheaper")}</dd>
@@ -51,18 +58,36 @@ function HomePage() {
         </div>
       </section>
 
-      <p className="promo-strip">
-        {tx(
-          "ราคาถูกกว่า 8 - 10% ไม่ต้องให้รหัสเกมส์ ใช้เพียง UID และ Razer link",
-          "8–10% cheaper. No game password needed, just your UID and Razer link",
-        )}
-      </p>
+      <PromoStrip />
 
       <div className="page-inner">
         <GameGrid games={games} />
         <HowTo />
       </div>
     </ShopShell>
+  );
+}
+
+/** Red strip under the hero: the shop's selling points scroll by (Magic UI marquee). */
+function PromoStrip() {
+  const { tx } = useLang();
+  const points = [
+    tx("ราคาถูกกว่า 8 - 10%", "8–10% cheaper"),
+    tx("ไม่ต้องให้รหัสเกมส์", "No game password needed"),
+    tx("ใช้เพียง UID และ Razer link", "Just your UID and Razer link"),
+    tx("แอดมินเติมให้ภายใน 15 นาที", "Topped up within 15 minutes"),
+    tx("จ่ายง่ายผ่าน QR พร้อมเพย์", "Pay by PromptPay QR"),
+  ];
+  return (
+    <div className="promo-strip">
+      <Marquee>
+        {points.map((point) => (
+          <span key={point} className="promo-item">
+            {point}
+          </span>
+        ))}
+      </Marquee>
+    </div>
   );
 }
 
@@ -76,8 +101,8 @@ function GameGrid({ games }: { games: Game[] }) {
       </div>
       {!games.length ? <p className="card muted">{tx("ยังไม่มีเกมในร้าน", "No games yet.")}</p> : null}
       <ul className="cover-grid">
-        {games.map((game) => (
-          <li key={game.id}>
+        {games.map((game, i) => (
+          <li key={game.id} className="mu-blur-fade" style={blurFade(i, 0.05, 0.15)}>
             <GameCover game={game} />
           </li>
         ))}
@@ -120,8 +145,9 @@ function GameCover({ game }: { game: Game }) {
     );
   }
   return (
-    <Link to="/game/$gameId" params={{ gameId: game.id }} className="cover-card" aria-label={game.name}>
+    <Link to="/game/$gameId" params={{ gameId: game.id }} className="cover-card is-live" aria-label={game.name}>
       {body}
+      <ShineBorder width={2} duration={10} />
     </Link>
   );
 }

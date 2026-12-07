@@ -641,3 +641,50 @@ body { background: transparent; }
 .qr-expired { display: grid; place-items: center; background: var(--color-surface-2); color: var(--color-muted); font-weight: 700; aspect-ratio: 1; }
 .slip-view { margin-top: 6px; }
 .slip-view img { display: block; max-width: 160px; max-height: 260px; border-radius: 8px; border: 1px solid var(--color-line); }
+
+/* ── Magic UI pieces (src/components/magic/, MIT) + home polish, 2026-12-07 ──
+   Few, slow effects in the shop's own red/white; all stop under reduced motion. */
+/* Blur Fade: items sharpen into place once on load, staggered by --mu-delay. */
+.mu-blur-fade { animation: mu-blur-fade .5s ease-out var(--mu-delay, 0s) both; }
+@keyframes mu-blur-fade { from { opacity: 0; filter: blur(6px); transform: translateY(8px); } }
+/* Marquee: the red promo strip scrolls; hover pauses it. */
+.mu-marquee { --mu-gap: 2.5rem; display: flex; gap: var(--mu-gap); overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+.mu-marquee-track { display: flex; flex-shrink: 0; gap: var(--mu-gap); animation: mu-marquee 30s linear infinite; }
+.mu-marquee.is-reverse .mu-marquee-track { animation-direction: reverse; }
+.mu-marquee.is-pausable:hover .mu-marquee-track { animation-play-state: paused; }
+@keyframes mu-marquee { to { transform: translateX(calc(-100% - var(--mu-gap))); } }
+/* Shine Border: a light runs around the border of games you can buy now. */
+.mu-shine { position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; padding: var(--mu-shine-width, 1px);
+  background-size: 300% 300%; will-change: background-position;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude;
+  animation: mu-shine var(--mu-shine-duration, 14s) linear infinite; }
+@keyframes mu-shine { 0% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } 100% { background-position: 0% 0%; } }
+/* Sheen on the main button: a soft white glint passes every few seconds. */
+.mu-sheen { position: relative; overflow: hidden; isolation: isolate; }
+.mu-sheen::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, #ffffff55 50%, transparent 65%); background-size: 250% 100%;
+  animation: mu-sheen 4.5s ease-in-out 1s infinite; }
+@keyframes mu-sheen { 0% { background-position: 150% 0; } 35%, 100% { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mu-blur-fade, .mu-shine, .mu-sheen::after { animation: none; }
+  .mu-marquee-track { animation: none; }
+  .mu-marquee { flex-wrap: wrap; justify-content: center; mask-image: none; }
+  .mu-marquee-track[aria-hidden] { display: none; }
+}
+
+.promo-strip { padding: .6rem 0; }
+.promo-item { display: inline-flex; align-items: center; gap: .6rem; white-space: nowrap; }
+.promo-item::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: #fff; opacity: .8; }
+
+/* Live game cards stand out from "coming soon" ones. */
+a.cover-card.is-live { box-shadow: 0 10px 30px -12px #dc263899; }
+
+/* How-to steps: dark cards that sit in the dark page instead of white boxes. */
+.page-wide .how-steps li { background: #2b2d31; border: 1px solid #ffffff14; border-left: 3px solid var(--color-red); color: #f2f3f5; }
+.page-wide .how-steps li strong { color: #fff; }
+.page-wide .how-steps li .how-num { color: #fff; }
+.page-wide .how-steps li .muted { color: #b5bac1; }
+/* Track card heading was dark-on-dark (hidden). */
+.page-wide .card.track-card h3 { color: #fff; }
