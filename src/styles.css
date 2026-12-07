@@ -1127,3 +1127,13 @@ a.wallet:hover, a.wallet:focus-visible { border-color: #f5c84a66; background: #f
   .lang-btn { padding-inline: .35rem; }
 }
 @media (width < 360px) { .brand-text { display: none; } }
+
+/* Narrow pages (R coin top-up + pay): title, card and list centred together (owner 2026-12-07). */
+.narrow-page { width: min(46rem, 100%); margin-inline: auto; }
+.narrow-page .wallet-card { max-width: none; }
+.wallet-card .pay-grid { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1.25rem; }
+.wallet-card .pay-qr { justify-content: center; }
+.wallet-card .slip-box { text-align: center; align-items: center; }
+.wallet-card .slip-box .btn { margin-inline: auto; }
+/* Admin tables: white body so the dark text is readable on the space background. */
+.admin-table { background: var(--color-surface); }
