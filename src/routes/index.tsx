@@ -260,27 +260,37 @@ function TrackBar() {
 function HowTo() {
   const { tx } = useLang();
   const { settings } = useShop();
-  const steps = [
-    ["🎮", tx("เลือกเกมและแพ็ก", "Pick a game and pack"), tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack")],
-    ["📱", tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in")],
-    ["🔗", tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it")],
-    ["⚡", tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\"")],
+  // RTS SPACE mission route (owner 2026-12-07): 4 phases on one flight path.
+  const steps: { icon: keyof typeof HOW_ICONS; title: string; text: string; chip: string }[] = [
+    { icon: "target", title: tx("เลือกเกมและแพ็ก", "Pick a game and pack"), text: tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack"), chip: tx("ใช้เวลา ~1 นาที", "About 1 min") },
+    { icon: "qr", title: tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), text: tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in"), chip: tx("QR ใส่ยอดให้แล้ว", "Amount pre-filled") },
+    { icon: "link", title: tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), text: tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it"), chip: tx("ไม่ต้องให้รหัสเกม", "No game password") },
+    { icon: "rocket", title: tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), text: tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\""), chip: tx("ภารกิจสำเร็จ", "Mission complete") },
   ];
 
   return (
-    <section id="how" aria-labelledby="how-title" className="section">
+    <section id="how" aria-labelledby="how-title" className="section how-mission">
       <div className="section-head">
         <h2 id="how-title">{tx("วิธีเติม", "How it works")}</h2>
       </div>
-      <ol className="how-cards">
-        {steps.map(([icon, title, text], i) => (
-          <li key={title} className="how-card mu-blur-fade" style={blurFade(i, 0.06, 0.05)}>
-            <span className="how-art" aria-hidden="true">
-              <span className="how-emoji">{icon}</span>
-              <span className="how-badge">{i + 1}</span>
+      <p className="how-kick">
+        <span>MISSION BRIEFING</span> · 4 PHASES · ETA 15 MIN
+      </p>
+      <ol className="how-route">
+        {steps.map((step, i) => (
+          <li key={step.title} className={i === steps.length - 1 ? "how-phase is-goal mu-blur-fade" : "how-phase mu-blur-fade"} style={blurFade(i, 0.08, 0.05)}>
+            <span className="how-node" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d={HOW_ICONS[step.icon]} />
+              </svg>
+              <b>{String(i + 1).padStart(2, "0")}</b>
             </span>
-            <strong>{title}</strong>
-            <span className="how-text">{text}</span>
+            <div className="how-panel">
+              <span className="how-tag">PHASE {String(i + 1).padStart(2, "0")}</span>
+              <strong>{step.title}</strong>
+              <span className="how-text">{step.text}</span>
+              <span className="how-chip">{step.chip}</span>
+            </div>
           </li>
         ))}
       </ol>
@@ -293,3 +303,11 @@ function HowTo() {
     </section>
   );
 }
+
+/** Line icons for the mission route (24px grid, stroke only). */
+const HOW_ICONS = {
+  target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0-13v4m0 10v4M3 12h4m10 0h4",
+  qr: "M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zm5 0h3v3h-3zm-5 5h3v3H8zm5 0h3v3h-3zM3 12h18",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1m2 3.7a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  rocket: "M12 2c3 2.5 4.5 6 4.5 10v4h-9v-4C7.5 8 9 4.5 12 2Zm0 8.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM7.5 13 5 16v3l2.5-1.5m9-4.5 2.5 3v3l-2.5-1.5m-6 1.5c0 1.5.7 2.5 1.5 2.5s1.5-1 1.5-2.5",
+} as const;

@@ -1070,18 +1070,7 @@ html { background: #05060b url("/stars.svg") repeat; background-size: 640px; }
 .promo-static { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.6rem; padding: .7rem 1rem; }
 .promo-static .promo-item { white-space: normal; }
 
-/* "วิธีเติม": 4 big picture cards with an emoji each. */
-.how-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; counter-reset: none; }
-@media (width < 960px) { .how-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-.how-card { display: flex; flex-direction: column; gap: .4rem; padding: 1rem 1rem 1.2rem; background: #11141bcc; border: 1px solid #ffffff1a; border-top: 3px solid var(--color-red); color: #f2f3f5; }
-.how-card strong { font-size: 1.08rem; font-weight: 800; color: #fff; margin-top: .4rem; }
-.how-card .how-text { font-size: .92rem; color: #b5bac1; line-height: 1.5; }
-.how-art { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: .6rem; overflow: hidden;
-  background: radial-gradient(90% 90% at 50% 30%, #dc263855, transparent 70%), linear-gradient(160deg, #1d2333, #0b0d13); border: 1px solid #ffffff14; }
-.how-emoji { font-size: clamp(3.6rem, 7vw, 5rem); line-height: 1; filter: drop-shadow(0 8px 18px #000a); }
-.how-badge { position: absolute; top: .55rem; left: .55rem; display: grid; place-items: center; width: 2rem; height: 2rem; background: var(--color-red); color: #fff; font-weight: 800; font-family: var(--font-tech);
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+/* "วิธีเติม" is the RTS SPACE mission route: see the last block. */
 .how-help { margin-top: 1rem; }
 
 /* R coin wallet: header button "R 0.00 +" and the top-up pages (owner 2026-12-07). */
@@ -1114,12 +1103,6 @@ a.wallet:hover, a.wallet:focus-visible { border-color: #f5c84a66; background: #f
   .brand-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
   a.wallet { padding: .15rem .2rem; gap: .2rem; flex-shrink: 0; }
   .wallet-plus { width: 1.1rem; height: 1.1rem; font-size: .9rem; margin-left: 0; }
-  .how-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
-  .how-card { padding: .6rem .6rem .8rem; }
-  .how-card strong { font-size: .95rem; }
-  .how-card .how-text { font-size: .8rem; }
-  .how-art { aspect-ratio: 1 / 1; }
-  .how-emoji { font-size: 3rem; }
 }
 @media (width < 480px) {
   .brand-name { font-size: .72rem; line-height: 1.2; }
@@ -1161,7 +1144,7 @@ body { background:
 @media (width < 480px) { .brand-logo-full { height: 38px; } }
 
 /* Glass panels with a light rim */
-.holo, .brief, .track-bar, .how-card, .page:not(:has(.tabs)) .card, .flow-bar, .auth-wrap {
+.holo, .brief, .track-bar, .page:not(:has(.tabs)) .card, .flow-bar, .auth-wrap {
   position: relative; background: var(--holo-glass); border: 1px solid #ffffff24;
   box-shadow: 0 20px 50px -24px #000, inset 0 1px 0 #ffffff1f; backdrop-filter: blur(12px); }
 .brief::after, .track-bar::after, .page:not(:has(.tabs)) .card::after {
@@ -1180,9 +1163,6 @@ body { background:
 
 /* Track bar + how-to */
 .track-bar { border-radius: 10px; border-left-width: 1px; }
-.how-card { border-radius: 10px; border-top: 1px solid #ffffff24; }
-.how-art { background: radial-gradient(120% 90% at 50% 0%, #9fd8ff2e, #07090e 70%); border: 1px solid #ffffff1a; border-radius: 6px; }
-.how-badge { background: var(--holo-grad); color: var(--sx-ink); border-radius: 999px; clip-path: none; }
 .footer { background: #000000b8; border-top: 1px solid var(--holo-line); backdrop-filter: blur(10px); }
 
 /* Buttons everywhere */
@@ -1296,8 +1276,6 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .btn:active:not(:disabled), .btn-space:active { transform: translateY(0) scale(.97); }
 /* Magic UI Magic Card: ice spotlight follows the mouse (magic-effects.tsx sets --mx/--my) */
 @media (hover: hover) {
-  .how-card:hover { background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), #9fd8ff24, transparent 70%), var(--holo-glass); }
-  .how-card:hover .how-art { background: radial-gradient(200px circle at calc(var(--mx, 50%) - 12px) calc(var(--my, 50%) - 12px), #9fd8ff38, transparent 70%), radial-gradient(120% 90% at 50% 0%, #9fd8ff2e, #07090e 70%); }
   .page:not(:has(.tabs)) .card .package:hover, .page:not(:has(.tabs)) .card .wallet-preset:hover, .profile-link:hover {
     background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), #9fd8ff26, transparent 70%), #ffffff08; }
 }
@@ -1372,3 +1350,78 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .profile-chev { color: #6b7483; font-size: 1.3rem; line-height: 1; }
 .profile-out { justify-content: center; color: #ff7a88; }
 @media (prefers-reduced-motion: reduce) { .profile-avatar::before { animation: none; } }
+
+/* "วิธีเติม" as an RTS SPACE mission route (owner 2026-12-07): 4 phases on one
+   flight path. Orbit nodes with a slow dashed radar ring and line icons, HUD
+   panels with corner brackets, a Magic UI "Animated Beam" light that flies
+   along the path, the last phase gold (mission complete). Phones: vertical route. */
+.how-kick { margin: -.4rem 0 1.4rem; font: 600 .78rem var(--font-display); letter-spacing: .18em; color: #8e9aab; }
+.how-kick span { color: var(--sx-ice); }
+.how-route { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2rem; }
+.how-route::before { content: ""; position: absolute; top: 44px; left: 12.5%; right: 12.5%; height: 1px;
+  background: repeating-linear-gradient(90deg, #ffffff55 0 6px, transparent 6px 12px); }
+.how-route::after { content: ""; position: absolute; top: 43px; left: 12.5%; width: 140px; height: 3px; border-radius: 3px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, #9fd8ff, #fff 80%, transparent); box-shadow: 0 0 12px #9fd8ff; animation: how-beam 4.5s cubic-bezier(.5, 0, .5, 1) infinite; }
+@keyframes how-beam { 0% { left: 12.5%; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { left: calc(87.5% - 140px); opacity: 0; } }
+.how-phase { position: relative; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 1rem; }
+.how-node { position: relative; z-index: 1; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; color: #fff;
+  background: radial-gradient(circle at 35% 30%, #1d2533, #05070c 70%); box-shadow: 0 0 0 1px #ffffff33, 0 0 0 7px #000, 0 0 30px -6px #9fd8ff66; }
+.how-node::before { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 1px dashed #9fd8ff66; animation: how-spin 24s linear infinite; }
+.how-node::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from var(--sx-a), transparent 0 80%, #9fd8ff66 95%, transparent);
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 55%); mask: radial-gradient(circle, transparent 54%, #000 55%); animation: sx-beam 3s linear infinite; }
+@keyframes how-spin { to { rotate: 360deg; } }
+.how-node svg { width: 36px; height: 36px; filter: drop-shadow(0 0 8px #9fd8ffaa); }
+.how-node b { position: absolute; top: -6px; right: -8px; display: grid; place-items: center; min-width: 30px; height: 22px; padding: 0 .35rem; border-radius: 4px;
+  background: #fff; color: var(--sx-ink); font: 700 .75rem var(--font-display); box-shadow: 0 0 14px -2px #9fd8ff; }
+.how-panel { position: relative; align-self: stretch; display: flex; flex-direction: column; gap: .35rem; width: 100%; padding: 1rem 1.05rem 1.1rem; border-radius: 4px; color: #eef1f6;
+  --b: #9fd8ffcc;
+  background:
+    linear-gradient(var(--b), var(--b)) top left / 14px 1px no-repeat, linear-gradient(var(--b), var(--b)) top left / 1px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) top right / 14px 1px no-repeat, linear-gradient(var(--b), var(--b)) top right / 1px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom left / 14px 1px no-repeat, linear-gradient(var(--b), var(--b)) bottom left / 1px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom right / 14px 1px no-repeat, linear-gradient(var(--b), var(--b)) bottom right / 1px 14px no-repeat,
+    linear-gradient(180deg, #0e1118d9, #05070cdb);
+  box-shadow: inset 0 0 0 1px #ffffff14; transition: transform .25s, box-shadow .25s; }
+.how-tag { font: 600 .7rem var(--font-display); letter-spacing: .16em; color: var(--sx-ice); }
+.how-panel strong { font-size: 1.05rem; font-weight: 800; color: #fff; }
+.how-panel .how-text { flex: 1; font-size: .9rem; line-height: 1.5; color: #9aa3b2; }
+.how-chip { align-self: flex-start; margin-top: .3rem; padding: .2rem .55rem; border: 1px solid #ffffff2e; border-radius: 999px; font-size: .75rem; font-weight: 600; color: #dfe5ee; background: #ffffff0a; }
+/* Last phase: gold = reward / mission complete */
+.how-phase.is-goal .how-node { color: #ffd166; box-shadow: 0 0 0 1px #ffd16666, 0 0 0 7px #000, 0 0 34px -4px #ffd16688; }
+.how-phase.is-goal .how-node::before { border-color: #ffd16677; }
+.how-phase.is-goal .how-node svg { filter: drop-shadow(0 0 8px #ffd166aa); }
+.how-phase.is-goal .how-node b { background: #ffd166; box-shadow: 0 0 14px -2px #ffd166; }
+.how-phase.is-goal .how-panel { --b: #ffd166cc; }
+.how-phase.is-goal .how-tag { color: #ffd166; }
+.how-phase.is-goal .how-chip { border-color: #ffd16677; color: #ffd166; background: #ffd16612; }
+@media (hover: hover) {
+  .how-phase:hover .how-panel { transform: translateY(-3px); box-shadow: inset 0 0 0 1px #ffffff2e, 0 16px 30px -16px #9fd8ff66;
+    background:
+      linear-gradient(var(--b), var(--b)) top left / 14px 1px no-repeat, linear-gradient(var(--b), var(--b)) top left / 1px 14px no-repeat,
+      linear-gradient(var(--b), var(--b)) top right / 14px 1px no-repeat, linear-gradient(var(--b), var(--b)) top right / 1px 14px no-repeat,
+      linear-gradient(var(--b), var(--b)) bottom left / 14px 1px no-repeat, linear-gradient(var(--b), var(--b)) bottom left / 1px 14px no-repeat,
+      linear-gradient(var(--b), var(--b)) bottom right / 14px 1px no-repeat, linear-gradient(var(--b), var(--b)) bottom right / 1px 14px no-repeat,
+      radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), #9fd8ff22, transparent 70%),
+      linear-gradient(180deg, #0e1118d9, #05070cdb); }
+  .how-phase:hover .how-node::before { animation-duration: 6s; }
+}
+@media (width < 860px) {
+  .how-route { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-left: 12px; }
+  .how-route::before { top: 30px; bottom: 30px; left: 42px; right: auto; width: 1px; height: auto;
+    background: repeating-linear-gradient(180deg, #ffffff55 0 6px, transparent 6px 12px); }
+  .how-route::after { top: 30px; left: 41px; width: 3px; height: 100px; background: linear-gradient(180deg, transparent, #9fd8ff, #fff 80%, transparent);
+    animation-name: how-beam-v; }
+  @keyframes how-beam-v { 0% { top: 30px; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: calc(100% - 130px); opacity: 0; } }
+  .how-phase { grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: auto; justify-items: stretch; align-items: start; gap: .9rem; }
+  .how-node { width: 60px; height: 60px; box-shadow: 0 0 0 1px #ffffff33, 0 0 0 5px #000, 0 0 22px -6px #9fd8ff66; }
+  .how-phase.is-goal .how-node { box-shadow: 0 0 0 1px #ffd16666, 0 0 0 5px #000, 0 0 26px -4px #ffd16688; }
+  .how-node::before, .how-node::after { inset: -8px; }
+  .how-node svg { width: 26px; height: 26px; }
+  .how-node b { top: -8px; right: -10px; min-width: 24px; height: 18px; font-size: .65rem; }
+  .how-panel { padding: .8rem .9rem .9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .how-route::after { display: none; }
+  .how-node::before, .how-node::after { animation: none; }
+}
