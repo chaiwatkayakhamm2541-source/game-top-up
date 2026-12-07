@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db";
 import { gameFields } from "./game-fields";
+import { autoBadges, type BadgeSettings, cardTag, readBadgeSettings } from "./pack-sales";
 import {
   type CostSettings,
   DEFAULT_SETTINGS,
@@ -46,7 +47,32 @@ export async function getCostSettings(): Promise<CostSettings> {
   };
 }
 
-export async function saveSettings(values: Partial<ShopSettings & PaymentSettings & CostSettings>) {
+export async function getBadgeSettings(): Promise<BadgeSettings> {
+  return readBadgeSettings(await readSettingRows());
+}
+
+/**
+ * Packs sold per package id: completed orders only (like the sales summary), every
+ * channel, one-pack orders by quantity and cart orders by each line's qty.
+ */
+export async function getPackSales(): Promise<Map<string, number>> {
+  const sql = await getSql();
+  const rows = await sql<{ id: string; sold: number }>`
+    select id, sum(sold)::int as sold from (
+      select package_id as id, quantity as sold
+      from orders where status = 'done' and items is null
+      union all
+      select line->>'packageId', coalesce((line->>'qty')::int, 1)
+      from orders, jsonb_array_elements(case when jsonb_typeof(items) = 'array' then items else '[]'::jsonb end) as line
+      where status = 'done' and items is not null
+    ) s
+    where id is not null
+    group by id
+  `;
+  return new Map(rows.map((row) => [row.id, Number(row.sold) || 0]));
+}
+
+export async function saveSettings(values: Partial<ShopSettings & PaymentSettings & CostSettings & BadgeSettings>) {
   const sql = await getSql();
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined) continue;
@@ -91,6 +117,7 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
   const sql = await getSql();
   const games = await sql<GameRow>`select * from games order by sort, created_at`;
   const packs = await sql<PackageRow>`select * from packages order by sort, price, created_at`;
+  const [sales, badgeSettings] = await Promise.all([getPackSales(), getBadgeSettings()]);
   const byGame = new Map<string, Package[]>();
   for (const row of packs) {
     if (!includeHidden && !row.active) continue;
@@ -102,6 +129,7 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       price: Number(row.price),
       fullPrice: row.full_price == null ? null : Number(row.full_price),
       tag: row.tag ?? "",
+      sold: sales.get(row.id) ?? 0,
       category: row.category ?? "",
       active: row.active,
       sort: Number(row.sort),
@@ -110,6 +138,21 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       cost: includeHidden && row.cost != null ? Number(row.cost) : null,
     });
     byGame.set(row.game_id, list);
+  }
+  if (!includeHidden) {
+    // Public cards: automatic "ขายดี" / "แนะนำ" from sales, sold count only when the owner shows it.
+    for (const list of byGame.values()) {
+      const badges = badgeSettings.autoBadges
+        ? autoBadges(
+            list.map((p) => ({ id: p.id, sold: p.sold ?? 0, price: p.price, sort: p.sort })),
+            badgeSettings.badgeMinSold,
+          )
+        : new Map();
+      for (const p of list) {
+        p.tag = cardTag(p.tag, badges.get(p.id), badges.size > 0);
+        if (!badgeSettings.showSold || (p.sold ?? 0) < badgeSettings.soldShowMin) p.sold = null;
+      }
+    }
   }
   return games
     .filter((row) => includeHidden || row.active)
@@ -181,7 +224,7 @@ function slug(text: string) {
 }
 
 export type GameInput = Omit<Game, "id" | "packages"> & { id?: string };
-export type PackageInput = Omit<Package, "id"> & { id?: string };
+export type PackageInput = Omit<Package, "id" | "sold"> & { id?: string };
 
 export async function upsertGame(input: GameInput) {
   const sql = await getSql();
