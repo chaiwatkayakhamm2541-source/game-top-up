@@ -77,3 +77,28 @@ export async function notifyOrder(id: string, event: Exclude<AlertEvent, "test">
     console.error("[notify] discord alert failed", String((error as Error)?.message ?? error).slice(0, 200));
   }
 }
+
+/** R coin top-up alerts: money seen by PlernPay, or a slip to check. */
+export async function notifyWallet(id: string, event: "paid" | "slip") {
+  try {
+    const url = await discordWebhook();
+    if (!url) return;
+    const sql = await getSql();
+    const rows = await sql<{ id: string; amount: string; pay_amount: string | null; paid_at: string | null }>`
+      select id, amount, pay_amount, paid_at from wallet_topups where id = ${id}
+    `;
+    const row = rows[0];
+    if (!row) return;
+    await postDiscord(url, event, {
+      id: row.id,
+      lines: [`เติม R coin ${Number(row.amount).toLocaleString("en-US")} R`],
+      price: Number(row.pay_amount ?? row.amount),
+      payment: row.paid_at ? "PlernPay ยืนยันเงินเข้าแล้ว" : "สลิปรอแอดมินตรวจเอง",
+      needsLink: false,
+      hasLink: false,
+      todo: "เช็กเงินเข้าธนาคาร แล้วกด \"เติมเหรียญให้\" ใน /admin → เติม R coin",
+    });
+  } catch (error) {
+    console.error("[notify] wallet alert failed", String((error as Error)?.message ?? error).slice(0, 200));
+  }
+}

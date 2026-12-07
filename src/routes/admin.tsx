@@ -7,18 +7,19 @@ import { AdminOrders } from "@/components/admin/orders-tab";
 import { SettingsTab } from "@/components/admin/settings-tab";
 import { RateChangeBanner } from "@/components/admin/supplier-rate-card";
 import { SummaryTab } from "@/components/admin/summary-tab";
+import { WalletTab } from "@/components/admin/wallet-tab";
 import { ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { amIAdmin } from "@/lib/shop/orders";
 
-type Tab = "orders" | "summary" | "settings" | "catalog" | "admins";
+type Tab = "orders" | "wallet" | "summary" | "settings" | "catalog" | "admins";
 
 export const Route = createFileRoute("/admin")({
   component: AdminPage,
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
     const tab = search.tab;
-    return tab === "summary" || tab === "settings" || tab === "catalog" || tab === "admins" ? { tab } : {};
+    return tab === "wallet" || tab === "summary" || tab === "settings" || tab === "catalog" || tab === "admins" ? { tab } : {};
   },
 });
 
@@ -64,6 +65,7 @@ function AdminBody() {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "orders", label: tx("ออเดอร์", "Orders") },
+    { id: "wallet", label: tx("เติม R coin", "R coin top-ups") },
     { id: "summary", label: tx("สรุปยอดขาย", "Sales summary") },
     { id: "catalog", label: tx("เกมและราคา", "Games & prices") },
     { id: "settings", label: tx("ตั้งค่าร้าน", "Shop settings") },
@@ -87,6 +89,7 @@ function AdminBody() {
       </nav>
       <RateChangeBanner />
       {tab === "orders" ? <AdminOrders /> : null}
+      {tab === "wallet" ? <WalletTab /> : null}
       {tab === "summary" ? <SummaryTab /> : null}
       {tab === "catalog" ? <CatalogTab /> : null}
       {tab === "settings" ? <SettingsTab /> : null}

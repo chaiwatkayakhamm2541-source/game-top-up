@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { LoginLink } from "@/components/login-link";
+import { useWalletBalance } from "@/lib/shop/use-wallet";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { UserButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -38,7 +39,9 @@ function ShopHeader() {
           <img src="/logo.webp" alt="" className="brand-logo" width={44} height={44} />
           <span className="brand-text">
             <BrandName name={lang === "en" ? settings.nameEn : settings.nameTh} />
-            <span className="brand-sub">{tx("ร้านเติมเกมส์ RTSGAMETOPUP", "RTSGAMETOPUP game top-ups")}</span>
+            <span className="brand-sub">
+              {tx(`ร้านเติมเกมส์ ${settings.nameTh}`, `${settings.nameEn} game top-ups`)}
+            </span>
           </span>
         </Link>
         <nav className="topnav" aria-label={tx("เมนูหลัก", "Main menu")}>
@@ -60,10 +63,7 @@ function ShopHeader() {
               {tx("ติดต่อแอดมิน", "Contact us")}
             </a>
           ) : null}
-          <span className="wallet" title={tx("R coin ของฉัน (ระบบเติมเหรียญกำลังจะมา)", "My R coin (top-ups coming soon)")}>
-            <RCoin size={30} />
-            <b>0.00</b>
-          </span>
+          <WalletButton />
           <CartButton />
           <button className="lang-btn" type="button" onClick={() => setLang(lang === "th" ? "en" : "th")}>
             {lang === "th" ? "EN" : "TH"}
@@ -135,5 +135,20 @@ export function GameBadge({
     <span className={`game-badge ${className}`} style={{ background: game.color }}>
       {game.badge}
     </span>
+  );
+}
+
+/** "R 0.00 +": the whole thing is one button to the top-up page (owner 2026-12-07). */
+function WalletButton() {
+  const { tx } = useLang();
+  const balance = useWalletBalance();
+  return (
+    <Link to="/wallet" className="wallet" aria-label={tx(`R coin ${balance.toFixed(2)} · เติมเครดิต`, `R coin ${balance.toFixed(2)} · top up`)}>
+      <RCoin size={30} />
+      <b>{balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>
+      <span className="wallet-plus" aria-hidden="true">
+        +
+      </span>
+    </Link>
   );
 }

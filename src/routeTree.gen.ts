@@ -17,9 +17,11 @@ import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as AuthPopupRouteImport } from './routes/auth/popup'
 import { Route as GameGameIdRouteImport } from './routes/game.$gameId'
 import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
+import { Route as TopupTopupIdRouteImport } from './routes/topup.$topupId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronSupplierRateRouteImport } from './routes/api/cron/supplier-rate'
 
@@ -63,6 +65,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WalletRoute = WalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthPopupRoute = AuthPopupRouteImport.update({
   id: '/auth/popup',
   path: '/auth/popup',
@@ -76,6 +83,11 @@ const GameGameIdRoute = GameGameIdRouteImport.update({
 const OrderOrderIdRoute = OrderOrderIdRouteImport.update({
   id: '/order/$orderId',
   path: '/order/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TopupTopupIdRoute = TopupTopupIdRouteImport.update({
+  id: '/topup/$topupId',
+  path: '/topup/$topupId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -98,9 +110,11 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
+  '/wallet': typeof WalletRoute
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
+  '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
@@ -113,9 +127,11 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
+  '/wallet': typeof WalletRoute
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
+  '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
@@ -129,9 +145,11 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
+  '/wallet': typeof WalletRoute
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
+  '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
@@ -146,9 +164,11 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/terms'
+    | '/wallet'
     | '/auth/popup'
     | '/game/$gameId'
     | '/order/$orderId'
+    | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/supplier-rate'
   fileRoutesByTo: FileRoutesByTo
@@ -161,9 +181,11 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/terms'
+    | '/wallet'
     | '/auth/popup'
     | '/game/$gameId'
     | '/order/$orderId'
+    | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/supplier-rate'
   id:
@@ -176,9 +198,11 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/terms'
+    | '/wallet'
     | '/auth/popup'
     | '/game/$gameId'
     | '/order/$orderId'
+    | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/supplier-rate'
   fileRoutesById: FileRoutesById
@@ -192,9 +216,11 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
+  WalletRoute: typeof WalletRoute
   AuthPopupRoute: typeof AuthPopupRoute
   GameGameIdRoute: typeof GameGameIdRoute
   OrderOrderIdRoute: typeof OrderOrderIdRoute
+  TopupTopupIdRoute: typeof TopupTopupIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronSupplierRateRoute: typeof ApiCronSupplierRateRoute
 }
@@ -257,6 +283,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/wallet': {
+      id: '/wallet'
+      path: '/wallet'
+      fullPath: '/wallet'
+      preLoaderRoute: typeof WalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/popup': {
       id: '/auth/popup'
       path: '/auth/popup'
@@ -276,6 +309,13 @@ declare module '@tanstack/react-router' {
       path: '/order/$orderId'
       fullPath: '/order/$orderId'
       preLoaderRoute: typeof OrderOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/topup/$topupId': {
+      id: '/topup/$topupId'
+      path: '/topup/$topupId'
+      fullPath: '/topup/$topupId'
+      preLoaderRoute: typeof TopupTopupIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -304,9 +344,11 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,
+  WalletRoute: WalletRoute,
   AuthPopupRoute: AuthPopupRoute,
   GameGameIdRoute: GameGameIdRoute,
   OrderOrderIdRoute: OrderOrderIdRoute,
+  TopupTopupIdRoute: TopupTopupIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronSupplierRateRoute: ApiCronSupplierRateRoute,
 }

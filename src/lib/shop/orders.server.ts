@@ -145,7 +145,7 @@ async function unitCostOf(pack: { cost: number | null; usdValue: number | null }
   return Math.round((pack.usdValue * usdRate + (feePerPack || 0)) * 100) / 100;
 }
 
-async function payQr(price: number) {
+export async function payQr(price: number) {
   const payment = await getPaymentSettings();
   if (!payment.promptPayId) return null;
   try {
@@ -866,7 +866,7 @@ export async function adminExportCsv(userId: string, filter: OrderFilter) {
   return "﻿" + lines.join("\n");
 }
 
-function slipBytes(image: string, imageHash: string) {
+export function slipBytes(image: string, imageHash: string) {
   if (image.length > 1_600_000) return null;
   const bytes = Buffer.from(image, "base64");
   if (bytes.length < 32 || bytes.length > 1_200_000) return null;

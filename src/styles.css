@@ -1065,3 +1065,65 @@ html { background: #05060b url("/stars.svg") repeat; background-size: 640px; }
 .not-found-code { margin: 0; font-family: "Space Grotesk", sans-serif; font-size: 4.5rem; font-weight: 700; line-height: 1; color: var(--color-brand, #e11d48); }
 .not-found h1 { margin: .5rem 0; font-size: 1.4rem; font-weight: 800; color: var(--color-ink); }
 .not-found-actions { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; margin-top: 1.25rem; }
+
+/* Red strip: shop message standing still (owner 2026-12-07, was a marquee). */
+.promo-static { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.6rem; padding: .7rem 1rem; }
+.promo-static .promo-item { white-space: normal; }
+
+/* "วิธีเติม": 4 big picture cards with an emoji each. */
+.how-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; counter-reset: none; }
+@media (width < 960px) { .how-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.how-card { display: flex; flex-direction: column; gap: .4rem; padding: 1rem 1rem 1.2rem; background: #11141bcc; border: 1px solid #ffffff1a; border-top: 3px solid var(--color-red); color: #f2f3f5; }
+.how-card strong { font-size: 1.08rem; font-weight: 800; color: #fff; margin-top: .4rem; }
+.how-card .how-text { font-size: .92rem; color: #b5bac1; line-height: 1.5; }
+.how-art { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: .6rem; overflow: hidden;
+  background: radial-gradient(90% 90% at 50% 30%, #dc263855, transparent 70%), linear-gradient(160deg, #1d2333, #0b0d13); border: 1px solid #ffffff14; }
+.how-emoji { font-size: clamp(3.6rem, 7vw, 5rem); line-height: 1; filter: drop-shadow(0 8px 18px #000a); }
+.how-badge { position: absolute; top: .55rem; left: .55rem; display: grid; place-items: center; width: 2rem; height: 2rem; background: var(--color-red); color: #fff; font-weight: 800; font-family: var(--font-tech);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.how-help { margin-top: 1rem; }
+
+/* R coin wallet: header button "R 0.00 +" and the top-up pages (owner 2026-12-07). */
+a.wallet { cursor: pointer; text-decoration: none; padding: .2rem .35rem .2rem .2rem; border: 1px solid transparent; transition: border-color .15s, background .15s; }
+a.wallet:hover, a.wallet:focus-visible { border-color: #f5c84a66; background: #f5c84a12; }
+.wallet-plus { display: grid; place-items: center; width: 1.35rem; height: 1.35rem; margin-left: .15rem; background: linear-gradient(180deg, #ffe27a, var(--color-gold)); color: #1a1200; font-weight: 900; font-size: 1.05rem; line-height: 1; border-radius: 50%; }
+.wallet-card { max-width: 46rem; display: grid; gap: 1rem; }
+.wallet-balance { display: flex; align-items: center; gap: .75rem; padding-bottom: .9rem; border-bottom: 1px solid var(--color-line); }
+.wallet-balance > span { display: flex; flex-direction: column; }
+.wallet-balance b { font: 700 1.8rem var(--font-tech); color: var(--color-ink); line-height: 1.1; }
+.wallet-rate { margin-left: auto; }
+.wallet-label { margin: 0; font-weight: 700; color: var(--color-ink); }
+.wallet-presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; }
+@media (width < 560px) { .wallet-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.wallet-preset { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .8rem .4rem; background: #fff; border: 2px solid var(--color-line); border-radius: .8rem; cursor: pointer; color: var(--color-ink); }
+.wallet-preset b { font: 700 1.25rem var(--font-tech); }
+.wallet-preset small { color: var(--color-muted); }
+.wallet-preset:hover { border-color: #dc263866; }
+.wallet-preset.is-on { border-color: var(--color-red); background: #dc26380d; box-shadow: 0 0 0 3px #dc263826; }
+.wallet-custom input { font-size: 1.1rem; }
+.wallet-submit { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-top: .9rem; border-top: 1px solid var(--color-line); color: var(--color-ink); }
+.wallet-submit b { font-size: 1.3rem; color: var(--color-red); }
+.wallet-done { display: grid; justify-items: center; gap: .6rem; padding: 1.5rem; text-align: center; }
+.wallet-done span { font-size: 3rem; }
+.wallet-done strong { font-size: 1.3rem; color: var(--color-ok); }
+.wallet-wait { padding: 1.2rem; }
+@media (width < 480px) {
+  .brand { min-width: 0; flex-shrink: 1; }
+  .brand-text { min-width: 0; overflow: hidden; }
+  .brand-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  a.wallet { padding: .15rem .2rem; gap: .2rem; flex-shrink: 0; }
+  .wallet-plus { width: 1.1rem; height: 1.1rem; font-size: .9rem; margin-left: 0; }
+  .how-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .how-card { padding: .6rem .6rem .8rem; }
+  .how-card strong { font-size: .95rem; }
+  .how-card .how-text { font-size: .8rem; }
+  .how-art { aspect-ratio: 1 / 1; }
+  .how-emoji { font-size: 3rem; }
+}
+@media (width < 480px) {
+  .brand-name { font-size: .72rem; line-height: 1.2; }
+  .brand-name em { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .lang-btn { padding-inline: .35rem; }
+}
+@media (width < 360px) { .brand-text { display: none; } }

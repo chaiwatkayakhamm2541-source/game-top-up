@@ -19,6 +19,8 @@ export const RATE_RULES = {
   renew: { max: 6, windowSeconds: 600 },
   /** Saving Razer links on an order. */
   link: { max: 30, windowSeconds: 600 },
+  /** R coin top-up requests and their slips. */
+  wallet: { max: 10, windowSeconds: 600 },
 } as const satisfies Record<string, RateRule>;
 
 export type RateAction = keyof typeof RATE_RULES;

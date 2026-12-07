@@ -80,6 +80,12 @@ export function SettingsTab() {
         {field("taglineTh", tx("คำโปรยหน้าแรก (ไทย) ใส่ *คำ* เพื่อทำเป็นสีแดง", "Tagline (Thai), wrap *words* to make them red"))}
         {field("taglineEn", tx("คำโปรยหน้าแรก (อังกฤษ)", "Tagline (English)"))}
         {field("contactUrl", tx("ลิงก์ติดต่อร้าน (LINE / Facebook)", "Contact link"), "https://...")}
+        {field(
+          "promoTh",
+          tx("ข้อความแถบแดงหน้าแรก (ไทย)", "Red strip text (Thai)"),
+          tx("ข้อความอยู่นิ่ง ไม่วิ่ง ใช้ • คั่นแต่ละข้อ", "Static text; separate points with •"),
+        )}
+        {field("promoEn", tx("ข้อความแถบแดงหน้าแรก (อังกฤษ)", "Red strip text (English)"))}
         {field("noticeTh", tx("ประกาศบนสุดของเว็บ", "Banner notice"), tx("เว้นว่างถ้าไม่ต้องการ", "Leave empty for none"), true)}
       </fieldset>
       <fieldset className="card">
