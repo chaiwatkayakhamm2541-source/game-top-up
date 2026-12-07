@@ -1,4 +1,24 @@
+import { useEffect } from "react";
 import { authClient, authEnabled } from "./client";
+
+/**
+ * A failed `/get-session` (network blip, cold database) is NOT "signed out":
+ * the session cookie is still there. Ask again a few times before showing the
+ * "เข้าสู่ระบบ" button, so customers aren't told to sign in again for nothing
+ * (owner 2026-12-07). Shared by every component, so only one retry runs.
+ */
+const SESSION_RETRY_DELAYS_MS = [500, 1500, 4000];
+let sessionRetries = 0;
+let sessionRetryTimer: ReturnType<typeof setTimeout> | undefined;
+function retrySessionSoon(refetch: () => unknown): void {
+  if (sessionRetryTimer || sessionRetries >= SESSION_RETRY_DELAYS_MS.length) return;
+  const delay = SESSION_RETRY_DELAYS_MS[sessionRetries++];
+  sessionRetryTimer = setTimeout(() => {
+    sessionRetryTimer = undefined;
+    void refetch();
+  }, delay);
+}
+
 
 /** Normalized user shape used across the app, auth on or off. */
 export type AppUser = {
@@ -57,7 +77,14 @@ export type CurrentUserState = {
 export function useCurrentUserState(): CurrentUserState {
   if (!authEnabled) return { user: DEV_USER, isPending: false };
   // eslint-disable-next-line react-hooks/rules-of-hooks -- authEnabled is constant for the app's lifetime
-  const { data, isPending } = authClient.useSession();
+  const { data, isPending, error, refetch } = authClient.useSession();
+  const failed = Boolean(error) && !data;
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- see above
+  useEffect(() => {
+    if (failed) retrySessionSoon(refetch);
+    else if (data) sessionRetries = 0;
+  }, [failed, data, refetch]);
+  const retrying = failed && (sessionRetryTimer !== undefined || sessionRetries < SESSION_RETRY_DELAYS_MS.length);
   const user = data?.user;
   return {
     user: user
@@ -69,7 +96,7 @@ export function useCurrentUserState(): CurrentUserState {
           isDevFallback: false,
         }
       : null,
-    isPending,
+    isPending: isPending || retrying,
   };
 }
 
