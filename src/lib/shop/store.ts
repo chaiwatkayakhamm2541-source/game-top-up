@@ -76,7 +76,7 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
       discordWebhook?: string;
     } = {};
     for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof ShopSettings)[]) {
-      if (key in row) out[key] = str(row[key], key === "noticeTh" ? 500 : 200);
+      if (key in row) out[key] = str(row[key], key === "noticeTh" || key.startsWith("promo") ? 500 : 200);
     }
     if ("promptPayId" in row) out.promptPayId = str(row.promptPayId, 20).replace(/[^\d]/g, "");
     if ("promptPayName" in row) out.promptPayName = str(row.promptPayName, 100);

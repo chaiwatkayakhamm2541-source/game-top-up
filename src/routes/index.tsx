@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { blurFade } from "@/components/magic/blur-fade";
-import { Marquee } from "@/components/magic/marquee";
 import { Meteors, SpaceGlobe } from "@/components/space/globe";
 import { GameBadge, Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
@@ -59,25 +58,20 @@ function HomePage() {
   );
 }
 
-/** Red strip under the hero: the shop's selling points scroll by (Magic UI marquee). */
+/** Red strip under the hero: the shop's own message, standing still (owner 2026-12-07). Text in /admin → ตั้งค่าร้าน. */
 function PromoStrip() {
-  const { tx } = useLang();
-  const points = [
-    tx("ราคาถูกกว่า 8 - 10%", "8–10% cheaper"),
-    tx("ไม่ต้องให้รหัสเกมส์", "No game password needed"),
-    tx("ใช้เพียง UID และ Razer link", "Just your UID and Razer link"),
-    tx("แอดมินเติมให้ภายใน 15 นาที", "Topped up within 15 minutes"),
-    tx("จ่ายง่ายผ่าน QR พร้อมเพย์", "Pay by PromptPay QR"),
-  ];
+  const { lang } = useLang();
+  const { settings } = useShop();
+  const text = (lang === "en" ? settings.promoEn : settings.promoTh).trim() || settings.promoTh.trim();
+  if (!text) return null;
+  const points = text.split("•").map((p) => p.trim()).filter(Boolean);
   return (
-    <div className="promo-strip">
-      <Marquee>
-        {points.map((point) => (
-          <span key={point} className="promo-item">
-            {point}
-          </span>
-        ))}
-      </Marquee>
+    <div className="promo-strip promo-static">
+      {points.map((point, i) => (
+        <span key={`${i}-${point}`} className="promo-item">
+          {point}
+        </span>
+      ))}
     </div>
   );
 }
@@ -91,8 +85,6 @@ const CATEGORY_TH: Record<string, [string, string]> = {
   RPG: ["ผจญภัย", "Role-playing"],
   CASUAL: ["ไลฟ์สไตล์ & แซนด์บ็อกซ์", "Life & sandbox"],
 };
-/** RTS-style hotkeys: press the key to open that game (games you can buy now only). */
-const HOTKEYS = "QWERTYUIOPASDFGHJKL";
 
 function groupGames(games: Game[]) {
   const groups = new Map<string, Game[]>();
@@ -112,31 +104,14 @@ type GameView = "all" | "grouped" | string;
 
 function GameGrid({ games }: { games: Game[] }) {
   const { tx } = useLang();
-  const navigate = useNavigate();
   const [view, setView] = useState<GameView>("all");
   const groups = groupGames(games);
-  // Hotkeys follow the "all" order so a game keeps its key whatever the view.
-  const keyOf = new Map(games.map((game, i) => [game.id, HOTKEYS[i] ?? ""]));
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable]")) return;
-      const key = event.key.toUpperCase();
-      const game = games.find((g) => keyOf.get(g.id) === key && g.packages.length);
-      if (game) void navigate({ to: "/game/$gameId", params: { gameId: game.id } });
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-
   const catLabel = (key: string) => key || "OTHER";
   const unitList = (list: Game[]) => (
     <ul className="unit-grid">
       {list.map((game, i) => (
         <li key={game.id} className="mu-blur-fade" style={blurFade(i, 0.04, 0.05)}>
-          <UnitCard game={game} hotkey={keyOf.get(game.id) ?? ""} />
+          <UnitCard game={game} />
         </li>
       ))}
     </ul>
@@ -193,8 +168,8 @@ function GameGrid({ games }: { games: Game[] }) {
   );
 }
 
-/** Game card like an RTS unit card: cover art, hotkey, name, and a ready / coming-soon status bar. */
-function UnitCard({ game, hotkey }: { game: Game; hotkey: string }) {
+/** Game card like an RTS unit card: cover art, name, and a ready / coming-soon status bar (no hotkey letter, owner 2026-12-07). */
+function UnitCard({ game }: { game: Game }) {
   const { tx } = useLang();
   const from = minPrice(game);
   const body = (
@@ -206,11 +181,6 @@ function UnitCard({ game, hotkey }: { game: Game; hotkey: string }) {
           <GameBadge game={game} className="game-badge-lg" />
         </span>
       )}
-      {hotkey ? (
-        <kbd className="unit-key" aria-hidden="true">
-          {hotkey}
-        </kbd>
-      ) : null}
       <span className="unit-fade" aria-hidden="true" />
       <span className="unit-name">{game.name}</span>
       <span className="unit-status">
@@ -239,7 +209,6 @@ function UnitCard({ game, hotkey }: { game: Game; hotkey: string }) {
       params={{ gameId: game.id }}
       className="unit is-live"
       aria-label={game.name}
-      aria-keyshortcuts={hotkey || undefined}
     >
       {body}
     </Link>
@@ -284,42 +253,40 @@ function TrackBar() {
   );
 }
 
+/** "วิธีเติม": 4 big picture cards, one emoji each (owner 2026-12-07). */
 function HowTo() {
   const { tx } = useLang();
   const { settings } = useShop();
   const steps = [
-    [tx("เลือกเกมและแพ็ก", "Pick a game and pack"), tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack")],
-    [tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in")],
-    [tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it")],
-    [tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\"")],
+    ["🎮", tx("เลือกเกมและแพ็ก", "Pick a game and pack"), tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack")],
+    ["📱", tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in")],
+    ["🔗", tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it")],
+    ["⚡", tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\"")],
   ];
 
   return (
-    <section id="how" aria-labelledby="how-title" className="section how-grid">
-      <div>
-        <div className="section-head">
-          <h2 id="how-title">{tx("วิธีเติม", "How it works")}</h2>
-        </div>
-        <ol className="how-steps">
-          {steps.map(([title, text], i) => (
-            <li key={title}>
-              <span className="how-num">{i + 1}</span>
-              <span>
-                <strong>{title}</strong>
-                <span className="muted">{text}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
+    <section id="how" aria-labelledby="how-title" className="section">
+      <div className="section-head">
+        <h2 id="how-title">{tx("วิธีเติม", "How it works")}</h2>
       </div>
-      <aside className="side-stack">
-        {settings.contactUrl ? (
-          <a className="help-card" href={settings.contactUrl} target="_blank" rel="noopener noreferrer">
-            <strong>{tx("ติดปัญหา? คุยกับแอดมิน", "Need help? Talk to us")}</strong>
-            <span>{tx("ตอบไวในแชท", "We reply fast")} →</span>
-          </a>
-        ) : null}
-      </aside>
+      <ol className="how-cards">
+        {steps.map(([icon, title, text], i) => (
+          <li key={title} className="how-card mu-blur-fade" style={blurFade(i, 0.06, 0.05)}>
+            <span className="how-art" aria-hidden="true">
+              <span className="how-emoji">{icon}</span>
+              <span className="how-badge">{i + 1}</span>
+            </span>
+            <strong>{title}</strong>
+            <span className="how-text">{text}</span>
+          </li>
+        ))}
+      </ol>
+      {settings.contactUrl ? (
+        <a className="help-card how-help" href={settings.contactUrl} target="_blank" rel="noopener noreferrer">
+          <strong>{tx("ติดปัญหา? คุยกับแอดมิน", "Need help? Talk to us")}</strong>
+          <span>{tx("ตอบไวในแชท", "We reply fast")} →</span>
+        </a>
+      ) : null}
     </section>
   );
 }

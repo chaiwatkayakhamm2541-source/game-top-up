@@ -149,6 +149,9 @@ export type ShopSettings = {
   taglineEn: string;
   contactUrl: string;
   noticeTh: string;
+  /** Red strip under the home hero (static text, owner 2026-12-07). */
+  promoTh: string;
+  promoEn: string;
 };
 
 /** Admin-only settings. */
@@ -187,4 +190,6 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   taglineEn: "Cheap, fast and safe game top-ups",
   contactUrl: "",
   noticeTh: "",
+  promoTh: "ราคาถูกกว่า 8 - 10% • ไม่ต้องให้รหัสเกมส์ • ใช้เพียง UID และ Razer link • แอดมินเติมให้ภายใน 15 นาที",
+  promoEn: "8–10% cheaper • No game password • Just your UID or Razer link • Topped up within 15 minutes",
 };

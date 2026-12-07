@@ -29,6 +29,8 @@ export type AlertOrder = {
   /** Link games: whether the Razer link(s) are in. */
   needsLink: boolean;
   hasLink: boolean;
+  /** Overrides the "ต้องทำ" line (e.g. R coin top-ups). */
+  todo?: string;
 };
 
 const TITLE: Record<AlertEvent, string> = {
@@ -45,8 +47,9 @@ const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0,
 
 /** Discord webhook body. No customer email, costs or the Razer link itself: the channel only says what to do. */
 export function orderAlert(event: AlertEvent, order: AlertOrder, siteOrigin: string) {
-  const next =
-    order.needsLink && !order.hasLink
+  const next = order.todo
+    ? order.todo
+    : order.needsLink && !order.hasLink
       ? "รอลูกค้าส่งลิงก์ Razer ก่อนเติม"
       : event === "slip"
         ? "เช็กเงินเข้าบัญชีธนาคาร แล้วเติมให้ลูกค้า"
