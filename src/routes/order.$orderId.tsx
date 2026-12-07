@@ -4,6 +4,7 @@ import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { AutoPay } from "@/components/auto-pay";
+import { MissionTimer } from "@/components/magic/mission-timer";
 import { getOrder, setCartLinks, setOrderLink, submitSlip } from "@/lib/shop/orders";
 import { razerLinkOf } from "@/lib/shop/razer-link";
 import { slipPayload } from "@/lib/shop/slip-upload";
@@ -371,17 +372,10 @@ function TopupStatus({ view }: { view: OrderView }) {
     0,
     Math.round((new Date(order.createdAt).getTime() + total * 1000 - now) / 1000),
   );
-  const mm = String(Math.floor(left / 60)).padStart(2, "0");
-  const ss = String(left % 60).padStart(2, "0");
   const slipChecked = order.status === "slip_ok";
   return (
     <section className="card topup-status is-waiting" role="status" aria-live="polite">
-      <div className="countdown" style={{ "--left": left / total } as CSSProperties}>
-        <span className="countdown-time">
-          {mm}:{ss}
-        </span>
-        <span className="countdown-label">{tx("นาที", "min")}</span>
-      </div>
+      <MissionTimer left={left} total={total} label={tx("นาที", "min")} />
       <h2>
         {left > 0
           ? tx("แอดมินกำลังเติมให้", "We're topping you up")

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MissionTimer, RadarLoader } from "@/components/magic/mission-timer";
 import { useLang } from "@/lib/i18n";
 import { getOrder, renewPayment, submitSlip } from "@/lib/shop/orders";
 import { secondsLeft } from "@/lib/shop/plernpay";
@@ -121,8 +122,6 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
     }
   }
 
-  const mm = String(Math.floor(checkLeft / 60)).padStart(2, "0");
-  const ss = String(checkLeft % 60).padStart(2, "0");
 
   return (
     <div className="pay-grid">
@@ -143,14 +142,11 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
           ) : null}
         </div>
       </div>
-      <div className="auto-pay" aria-live="polite">
+      <div className={checking ? "auto-pay is-checking" : "auto-pay"} aria-live="polite">
         {checking ? (
           <>
-            <span className="auto-pay-spinner" aria-hidden="true" />
+            <MissionTimer left={checkLeft} total={CHECK_SECONDS} label={tx("ตรวจเงินเข้า", "checking")} tone="gold" />
             <strong>{tx("กำลังตรวจเงินเข้า…", "Checking for your payment…")}</strong>
-            <span className="auto-pay-timer">
-              {mm}:{ss}
-            </span>
             <span className="muted">
               {tx(
                 "สแกน QR แล้วโอนให้ตรงทุกสตางค์ ไม่ต้องแนบสลิป เงินเข้าแล้วจะไปขั้นต่อไปให้เอง",
@@ -192,8 +188,8 @@ export function AutoPayStep({ auto }: { auto: AutoOrderState }) {
   useEffect(start, [start]);
   if (!auto.orderId)
     return (
-      <div className="auto-pay">
-        <span className="auto-pay-spinner" aria-hidden="true" />
+      <div className="auto-pay is-checking">
+        <RadarLoader label={tx("กำลังสร้าง QR", "Making your QR")} />
         <span className="muted">{tx("กำลังสร้าง QR…", "Making your QR…")}</span>
       </div>
     );
