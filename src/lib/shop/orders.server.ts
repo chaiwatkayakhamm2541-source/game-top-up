@@ -5,6 +5,7 @@ import { checkFieldValues } from "./game-fields";
 import { formatOrderNumber, periodOf, type Channel } from "./order-number";
 import { promptPayPayload } from "./promptpay";
 import { findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } from "./store.server";
+import type { ReceiptLine } from "../auth/mailer.server";
 import type { CreatedTopup } from "./plernpay";
 import { unavailableCheck, type SlipCheck } from "./slipok";
 import type { CartLine, Order, OrderStatus, OrderView } from "./types";
@@ -624,7 +625,78 @@ export async function adminSetStatus(
       fulfilled_by = case when ${status} = 'done' then coalesce(fulfilled_by, ${email}) else fulfilled_by end
     where id = ${id}
   `;
-  return { ok: true as const };
+  const emailed = status === "done" ? await sendReceipt(sql, id) : false;
+  return { ok: true as const, emailed };
+}
+
+/** Public address of the shop for links in emails. */
+function siteOrigin(): string | null {
+  const raw = process.env.BETTER_AUTH_URL?.trim() || process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || "";
+  if (!raw) return null;
+  try {
+    return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * "Order complete" email to the customer, once per order (owner 2026-12-07:
+ * the receipt goes by email). Skipped without SMTP or a customer account;
+ * a failed send never blocks marking the order done.
+ */
+async function sendReceipt(sql: Sql, id: string): Promise<boolean> {
+  const { mailConfigured, sendOrderReceiptEmail } = await import("../auth/mailer.server");
+  if (!mailConfigured()) return false;
+  const claimed = await sql<Row & { email: string | null; user_name: string | null }>`
+    update orders o set receipt_sent_at = now()
+    from "user" u
+    where o.id = ${id} and o.status = 'done' and o.receipt_sent_at is null and u.id = o.user_id
+    returning o.*, u.email, u.name as user_name
+  `;
+  const row = claimed[0];
+  if (!row?.email) return false;
+  const order = toOrder(row);
+  const lines: ReceiptLine[] = order.items
+    ? order.items.map((line) => ({
+        label: `${line.gameName} · ${line.packageLabel} ×${line.qty}`,
+        detail: [
+          ...(line.fields ?? []),
+          ...line.links.map((link, n) => ({
+            label: line.links.length > 1 ? `Razer Link ${n + 1}` : "Razer Link",
+            value: link,
+            link: true,
+          })),
+        ],
+        price: line.unitPrice * line.qty,
+      }))
+    : [
+        {
+          label: `${order.gameName ?? order.gameId} · ${order.packageLabel}${order.quantity > 1 ? ` ×${order.quantity}` : ""}`,
+          detail: order.razerLink
+            ? [{ label: "Razer Link", value: order.razerLink, link: true }]
+            : (order.accountInfo ?? [{ label: "ไอดีผู้เล่น", value: order.playerId }]),
+          price: order.price,
+        },
+      ];
+  const origin = siteOrigin();
+  try {
+    await sendOrderReceiptEmail({
+      to: row.email,
+      name: order.customerName ?? row.user_name,
+      orderId: order.id,
+      createdAt: new Date(order.createdAt),
+      lines,
+      total: order.price,
+      orderUrl: origin ? `${origin}/order/${encodeURIComponent(order.id)}` : null,
+    });
+    return true;
+  } catch (error) {
+    console.error("[orders] receipt email failed", error);
+    // Let a later "done" try again.
+    await sql`update orders set receipt_sent_at = null where id = ${id}`;
+    return false;
+  }
 }
 
 export async function adminSetBonus(userId: string, id: string, bonusCredit: boolean) {

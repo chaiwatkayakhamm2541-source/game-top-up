@@ -131,6 +131,7 @@ function OrderDetail() {
     Boolean(order.items?.some((line) => line.linkFlow && line.links.length < line.qty)) &&
     (order.status === "slip_ok" || (order.status === "pending" && order.slipReceived));
   // A fresh cart order already lists its lines in accountInfo; that is not "details sent after paying".
+  const showFacts = (order.status === "pending" && !order.slipReceived) || needLinks;
   const sentDetails = Boolean(order.razerLink || (order.accountInfo && !order.items));
 
   return (
@@ -146,72 +147,83 @@ function OrderDetail() {
       (order.status !== "pending" || order.slipReceived) ? (
         <TopupStatus view={view} />
       ) : null}
-      <section className="card">
-        <h1 className="order-title">
-          {tx("ออเดอร์", "Order")} <code>{order.id}</code>
-        </h1>
-        <span className={`status status-${order.status}`}>
-          {tx(STATUS_TEXT[order.status].th, STATUS_TEXT[order.status].en)}
-        </span>
-        <dl className="order-facts">
-          {order.items ? (
-            order.items.map((line, i) => (
-              <Fragment key={`${line.gameId}-${line.packageId}-${i}`}>
-                <dt>
-                  {line.gameName} · {line.packageLabel} ×{line.qty}
-                </dt>
-                <dd>
-                  <Baht value={line.unitPrice * line.qty} />
-                  {line.fields ? (
-                    <span className="muted">
-                      {" "}
-                      · {line.fields.map((f) => `${f.label}: ${f.value}`).join(" · ")}
-                    </span>
-                  ) : null}
-                  {line.links.map((link) => (
-                    <span key={link} className="link-cell">
-                      {link}
-                    </span>
-                  ))}
-                </dd>
-              </Fragment>
-            ))
-          ) : (
-            <>
-              <dt>{tx("เกม", "Game")}</dt>
-              <dd>{order.gameName ?? order.gameId}</dd>
-              <dt>{tx("แพ็กเกจ", "Package")}</dt>
-              <dd>{order.packageLabel}</dd>
-              {order.razerLink ? (
-                <>
-                  <dt>{tx("ลิงค์ Razer Gold", "Razer Gold link")}</dt>
-                  <dd className="link-cell">{order.razerLink}</dd>
-                </>
-              ) : order.accountInfo ? (
-                order.accountInfo.map((item) => (
-                  <Fragment key={item.label}>
-                    <dt>{item.label}</dt>
-                    <dd>{item.value}</dd>
-                  </Fragment>
-                ))
-              ) : (
-                <>
-                  <dt>{tx("ไอดีผู้เล่น", "Player ID")}</dt>
+      {/* Owner 2026-12-07: once paid, the order summary goes by email (receipt), not on this page. */}
+      {showFacts ? (
+        <section className="card">
+          <h1 className="order-title">
+            {tx("ออเดอร์", "Order")} <code>{order.id}</code>
+          </h1>
+          <span className={`status status-${order.status}`}>
+            {tx(STATUS_TEXT[order.status].th, STATUS_TEXT[order.status].en)}
+          </span>
+          <dl className="order-facts">
+            {order.items ? (
+              order.items.map((line, i) => (
+                <Fragment key={`${line.gameId}-${line.packageId}-${i}`}>
+                  <dt>
+                    {line.gameName} · {line.packageLabel} ×{line.qty}
+                  </dt>
                   <dd>
-                    {order.playerId}
-                    {order.serverId ? ` (${order.serverId})` : ""}
+                    <Baht value={line.unitPrice * line.qty} />
+                    {line.fields ? (
+                      <span className="muted">
+                        {" "}
+                        · {line.fields.map((f) => `${f.label}: ${f.value}`).join(" · ")}
+                      </span>
+                    ) : null}
+                    {line.links.map((link) => (
+                      <span key={link} className="link-cell">
+                        {link}
+                      </span>
+                    ))}
                   </dd>
-                </>
-              )}
-            </>
+                </Fragment>
+              ))
+            ) : (
+              <>
+                <dt>{tx("เกม", "Game")}</dt>
+                <dd>{order.gameName ?? order.gameId}</dd>
+                <dt>{tx("แพ็กเกจ", "Package")}</dt>
+                <dd>{order.packageLabel}</dd>
+                {order.razerLink ? (
+                  <>
+                    <dt>{tx("ลิงค์ Razer Gold", "Razer Gold link")}</dt>
+                    <dd className="link-cell">{order.razerLink}</dd>
+                  </>
+                ) : order.accountInfo ? (
+                  order.accountInfo.map((item) => (
+                    <Fragment key={item.label}>
+                      <dt>{item.label}</dt>
+                      <dd>{item.value}</dd>
+                    </Fragment>
+                  ))
+                ) : (
+                  <>
+                    <dt>{tx("ไอดีผู้เล่น", "Player ID")}</dt>
+                    <dd>
+                      {order.playerId}
+                      {order.serverId ? ` (${order.serverId})` : ""}
+                    </dd>
+                  </>
+                )}
+              </>
+            )}
+            <dt>{tx("ยอดชำระ", "Total")}</dt>
+            <dd className="total">
+              <Baht value={order.price} />
+            </dd>
+          </dl>
+          {order.adminNote ? <p className="hint">{order.adminNote}</p> : null}
+        </section>
+      ) : (
+        <p className="order-receipt-note muted">
+          {tx("ออเดอร์", "Order")} <code>{order.id}</code> ·{" "}
+          {tx(
+            "ใบเสร็จจะส่งไปทางอีเมลเมื่อเติมสำเร็จ",
+            "The receipt is emailed when the top-up is done",
           )}
-          <dt>{tx("ยอดชำระ", "Total")}</dt>
-          <dd className="total">
-            <Baht value={order.price} />
-          </dd>
-        </dl>
-        {order.adminNote ? <p className="hint">{order.adminNote}</p> : null}
-      </section>
+        </p>
+      )}
 
       {order.autoPay && order.status === "pending" && !order.slipReceived ? (
         <section className="card pay-card">
