@@ -56,7 +56,7 @@ export function orderAlert(event: AlertEvent, order: AlertOrder, siteOrigin: str
         : "เติมให้ลูกค้า แล้วกด \"เติมแล้ว\" ใน /admin";
   const adminUrl = siteOrigin ? `${siteOrigin}/admin` : "";
   return {
-    username: "RTS SHOP",
+    username: "RTS SPACE TOPUP",
     allowed_mentions: { parse: [] as string[] },
     embeds: [
       {

@@ -184,8 +184,8 @@ export type ShopData = {
 };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
-  nameTh: "RTS GAME-TOP UP",
-  nameEn: "RTS GAME-TOP UP",
+  nameTh: "RTS SPACE TOPUP",
+  nameEn: "RTS SPACE TOPUP",
   taglineTh: "เติมเกมราคาถูก ได้ของไว ปลอดภัย",
   taglineEn: "Cheap, fast and safe game top-ups",
   contactUrl: "",
