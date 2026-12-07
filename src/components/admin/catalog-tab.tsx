@@ -257,6 +257,7 @@ function GameEditor({
               price: 0,
               fullPrice: null,
               tag: "",
+              sold: 0,
               category: "",
               usdValue: null,
               cost: null,
@@ -339,7 +340,11 @@ function PackageRow({
       />
       <input
         aria-label={tx("ป้ายบนการ์ด", "Card tag")}
-        placeholder={tx("เช่น ขายดี", "e.g. Best seller")}
+        placeholder={tx("เช่น คุ้มค่า", "e.g. Best value")}
+        title={tx(
+          `ขายแล้ว ${pack.sold ?? 0} แพ็ก · "ขายดี" / "แนะนำ" ใส่ให้อัตโนมัติจากยอดขาย`,
+          `${pack.sold ?? 0} sold · "Best seller" / "Recommended" are set from sales`,
+        )}
         maxLength={20}
         value={form.tag}
         onChange={(e) => setForm({ ...form, tag: e.target.value })}

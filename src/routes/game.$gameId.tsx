@@ -9,6 +9,7 @@ import { QtyStepper } from "@/components/cart-button";
 import { cart, useCart } from "@/lib/shop/cart";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { groupPacks } from "@/lib/shop/pack-display";
+import { AUTO_BADGE_TEXT, soldText } from "@/lib/shop/pack-sales";
 import { useShop } from "@/lib/shop/use-shop";
 
 export const Route = createFileRoute("/game/$gameId")({
@@ -56,7 +57,15 @@ function GamePage() {
                     onChange={() => setPackageId(pack.id)}
                   />
                   {pack.id === packageId ? <ShineBorder width={2} duration={8} /> : null}
-                  {pack.tag ? <span className="pack-tag">{pack.tag}</span> : null}
+                  {pack.tag ? (
+                    <span className={`pack-tag ${pack.tag === AUTO_BADGE_TEXT.pick.th ? "pack-tag-pick" : ""}`}>
+                      {pack.tag === AUTO_BADGE_TEXT.best.th
+                        ? tx(pack.tag, AUTO_BADGE_TEXT.best.en)
+                        : pack.tag === AUTO_BADGE_TEXT.pick.th
+                          ? tx(pack.tag, AUTO_BADGE_TEXT.pick.en)
+                          : pack.tag}
+                    </span>
+                  ) : null}
                   <span className="package-label">{pack.label}</span>
                   <span className="package-price">
                     <Baht value={pack.price} />
@@ -66,6 +75,11 @@ function GamePage() {
                       </s>
                     ) : null}
                   </span>
+                  {pack.sold ? (
+                    <span className="package-sold">
+                      {tx(`ขายแล้ว ${soldText(pack.sold)} แพ็ก`, `${soldText(pack.sold)} sold`)}
+                    </span>
+                  ) : null}
                 </label>
                 <QtyStepper
                   qty={inCart(pack.id)}

@@ -50,9 +50,14 @@ export const adminGetSettings = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     await admin(context.userId);
-    const { getShopSettings, getPaymentSettings, getCostSettings } = await import("./store.server");
-    const [settings, payment, cost] = await Promise.all([getShopSettings(), getPaymentSettings(), getCostSettings()]);
-    return { ...settings, ...payment, ...cost };
+    const { getShopSettings, getPaymentSettings, getCostSettings, getBadgeSettings } = await import("./store.server");
+    const [settings, payment, cost, badges] = await Promise.all([
+      getShopSettings(),
+      getPaymentSettings(),
+      getCostSettings(),
+      getBadgeSettings(),
+    ]);
+    return { ...settings, ...payment, ...cost, ...badges };
   });
 
 export const adminSaveSettings = createServerFn({ method: "POST" })
@@ -64,6 +69,10 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
       promptPayName?: string;
       usdRate?: number;
       feePerPack?: number;
+      showSold?: boolean;
+      autoBadges?: boolean;
+      badgeMinSold?: number;
+      soldShowMin?: number;
     } = {};
     for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof ShopSettings)[]) {
       if (key in row) out[key] = str(row[key], key === "noticeTh" ? 500 : 200);
@@ -72,6 +81,11 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     if ("promptPayName" in row) out.promptPayName = str(row.promptPayName, 100);
     if ("usdRate" in row) out.usdRate = money(row.usdRate);
     if ("feePerPack" in row) out.feePerPack = money(row.feePerPack);
+    if ("showSold" in row) out.showSold = row.showSold === true;
+    if ("autoBadges" in row) out.autoBadges = row.autoBadges === true;
+    const count = (value: unknown) => Math.min(100000, Math.max(1, Math.floor(Number(value)) || 1));
+    if ("badgeMinSold" in row) out.badgeMinSold = count(row.badgeMinSold);
+    if ("soldShowMin" in row) out.soldShowMin = count(row.soldShowMin);
     return out;
   })
   .handler(async ({ data, context }) => {

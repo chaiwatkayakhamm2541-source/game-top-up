@@ -4,9 +4,11 @@ import { useLang } from "@/lib/i18n";
 import { adminGetSettings, adminSaveSettings } from "@/lib/shop/store";
 import { SlipOkCard } from "./slipok-card";
 import { SupplierRateCard } from "./supplier-rate-card";
+import type { BadgeSettings } from "@/lib/shop/pack-sales";
 import type { CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
 
-type Form = ShopSettings & PaymentSettings & CostSettings;
+type Form = ShopSettings & PaymentSettings & CostSettings & BadgeSettings;
+type TextKey = Exclude<keyof Form, "showSold" | "autoBadges">;
 
 export function SettingsTab() {
   const { tx } = useLang();
@@ -23,7 +25,7 @@ export function SettingsTab() {
 
   if (!form) return <p className="muted">{message || tx("กำลังโหลด…", "Loading…")}</p>;
 
-  const field = (key: keyof Form, label: string, hint?: string, long?: boolean, numeric?: boolean) => (
+  const field = (key: TextKey, label: string, hint?: string, long?: boolean, numeric?: boolean) => (
     <label className="field">
       {label}
       {long ? (
@@ -31,7 +33,7 @@ export function SettingsTab() {
       ) : (
         <input
           type={numeric ? "number" : "text"}
-          step={numeric ? "0.0001" : undefined}
+          step={numeric ? (key === "badgeMinSold" || key === "soldShowMin" ? "1" : "0.0001") : undefined}
           value={form[key]}
           onChange={(e) => setForm({ ...form, [key]: numeric ? Number(e.target.value) : e.target.value })}
         />
@@ -82,6 +84,41 @@ export function SettingsTab() {
         )}
         {field("promptPayName", tx("ชื่อบัญชี (แสดงใต้ QR)", "Account name (shown under the QR)"))}
         <SlipOkCard />
+      </fieldset>
+      <fieldset className="card">
+        <legend>{tx("ยอดขายใต้แพ็ก + ป้ายขายดี/แนะนำ", "Sold counts + automatic badges")}</legend>
+        <p className="muted">
+          {tx(
+            "นับจากออเดอร์ที่ \"เติมสำเร็จ\" ทุกช่องทาง (รวมตะกร้า) ในแต่ละเกม แพ็กที่ขายมากสุดได้ป้าย \"ขายดี\" อันดับ 2 ได้ \"แนะนำ\" อัตโนมัติ ถ้ายังขายไม่ถึงขั้นต่ำ จะใช้ป้ายที่ตั้งเองใน เกมและราคา",
+            "Counts completed orders from every channel (carts included). In each game the top seller gets \"Best seller\" and the runner-up \"Recommended\". Below the minimum, the tags you set in Games & prices are shown.",
+          )}
+        </p>
+        <label className="check">
+          <input type="checkbox" checked={form.showSold} onChange={(e) => setForm({ ...form, showSold: e.target.checked })} />
+          {tx("แสดง \"ขายแล้ว N แพ็ก\" ใต้แพ็ก", "Show \"N sold\" under each pack")}
+        </label>
+        {field(
+          "soldShowMin",
+          tx("เริ่มแสดงยอดขายเมื่อขายได้อย่างน้อย (แพ็ก)", "Show the count from (packs sold)"),
+          tx("เช่น 5 = แพ็กที่ขายไม่ถึง 5 จะยังไม่แสดงตัวเลข", "e.g. 5 = packs under 5 sold show no number"),
+          false,
+          true,
+        )}
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={form.autoBadges}
+            onChange={(e) => setForm({ ...form, autoBadges: e.target.checked })}
+          />
+          {tx("ให้ป้าย \"ขายดี\" / \"แนะนำ\" อัตโนมัติจากยอดขาย", "Automatic \"Best seller\" / \"Recommended\" badges")}
+        </label>
+        {field(
+          "badgeMinSold",
+          tx("ขั้นต่ำที่แพ็กต้องขายได้ก่อนได้ป้าย (แพ็ก)", "Packs sold before a badge (minimum)"),
+          undefined,
+          false,
+          true,
+        )}
       </fieldset>
       <fieldset className="card">
         <legend>{tx("ต้นทุน (เห็นเฉพาะแอดมิน)", "Costs (admins only)")}</legend>

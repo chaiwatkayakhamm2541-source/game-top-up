@@ -97,8 +97,13 @@ export type Package = {
   price: number;
   /** Optional crossed-out price to show a discount. */
   fullPrice: number | null;
-  /** Short label shown on the package card, e.g. "ขายดี". Empty = none. */
+  /**
+   * Short label shown on the package card, e.g. "คุ้มค่า". Empty = none. Admin catalog: what the
+   * admin typed. Public catalog: what the card shows ("ขายดี" / "แนะนำ" from sales win, see pack-sales.ts).
+   */
   tag: string;
+  /** Packs sold in completed orders (cart lines included). Public: null when hidden by the setting or under the minimum. */
+  sold: number | null;
   /** Group heading on the game page (e.g. "Diamonds", "Pass"). Empty = no group. */
   category: string;
   active: boolean;

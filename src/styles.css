@@ -1042,3 +1042,10 @@ html { background: #05060b url("/stars.svg") repeat; background-size: 640px; }
   .wallet b { font-size: .9rem; }
 }
 .order-receipt-note { grid-column: 1 / -1; margin: 0; text-align: center; font-size: .9rem; color: #b5bac1; }
+
+/* Sold count + automatic badges on pack cards (owner 2026-12-07, src/lib/shop/pack-sales.ts) */
+.package-sold { display: inline-flex; align-items: center; gap: .3rem; margin-top: .15rem; font-size: .75rem; font-weight: 600; color: var(--color-muted); }
+.package-sold::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px #22c55e33; }
+.pack-tag.pack-tag-pick { background: linear-gradient(160deg, #ffe08a, var(--color-gold) 60%, #c98a22); color: #2b1a00; box-shadow: 0 2px 6px -2px #c98a22aa; }
+.package-item { grid-template-rows: 1fr auto; align-content: stretch; }
+.package-item .package { height: 100%; }
