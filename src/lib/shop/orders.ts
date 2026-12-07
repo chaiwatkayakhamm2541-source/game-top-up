@@ -69,6 +69,45 @@ export const setOrderLink = createServerFn({ method: "POST" })
     return save(context.userId, data.id, data.link);
   });
 
+/** Cart checkout: one order + one QR for every pack in the cart. */
+export const checkoutCart = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const row = (data ?? {}) as Record<string, unknown>;
+    const lines = (Array.isArray(row.lines) ? row.lines : []).slice(0, 50).flatMap((raw) => {
+      const line = (raw ?? {}) as Record<string, unknown>;
+      const qty = Math.round(Number(line.qty));
+      const gameId = str(line.gameId, 64);
+      const packageId = str(line.packageId, 64);
+      return gameId && packageId && qty >= 1 && qty <= 99 ? [{ gameId, packageId, qty }] : [];
+    });
+    const fields: Record<string, string[]> = {};
+    const rawFields = row.fields && typeof row.fields === "object" ? (row.fields as Record<string, unknown>) : {};
+    for (const [gameId, values] of Object.entries(rawFields).slice(0, 50)) {
+      if (Array.isArray(values)) fields[str(gameId, 64)] = values.slice(0, 5).map((v) => str(v, 64));
+    }
+    return { lines, fields };
+  })
+  .handler(async ({ data, context }) => {
+    const { createCartOrder } = await import("./orders.server");
+    return createCartOrder(context.userId, data);
+  });
+
+/** Cart orders: the Razer links, one per pack of each link game (links[line][n]). */
+export const setCartLinks = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const row = (data ?? {}) as Record<string, unknown>;
+    const links = (Array.isArray(row.links) ? row.links : [])
+      .slice(0, 50)
+      .map((line) => (Array.isArray(line) ? line.slice(0, 99).map((l) => razerLinkOf(l)) : []));
+    return { id: str(row.id, 32), links };
+  })
+  .handler(async ({ data, context }) => {
+    const { setCartLinks: save } = await import("./orders.server");
+    return save(context.userId, data.id, data.links);
+  });
+
 export const renewPayment = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))

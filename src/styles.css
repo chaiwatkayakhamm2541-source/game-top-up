@@ -921,3 +921,123 @@ html { background: #05060b url("/stars.svg") repeat; background-size: 640px; }
 .track-bar .track-row { flex: 1; min-width: min(100%, 280px); }
 .track-bar .track-row input { background: #fff; color: var(--color-text); }
 .track-bar .small-link { color: #cfd2d7; font-size: .9rem; }
+
+/* ── Cart (owner 2026-12-07): trolley next to the R coin, − n + on every pack,
+   /cart pays everything with one QR. ── */
+.cart-btn { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; color: #e6e7ea; text-decoration: none; }
+.cart-btn:hover { color: #fff; }
+.cart-count { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--color-red); color: #fff; font: 700 .7rem/1 var(--font-tech); box-shadow: 0 0 0 2px #0b0d13; }
+.cart-plus { position: absolute; top: -6px; left: 50%; font: 800 .85rem var(--font-tech); color: var(--color-gold); pointer-events: none;
+  animation: cart-plus .9s ease-out both; }
+@keyframes cart-plus { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.8); } 20% { opacity: 1; transform: translate(-50%, -4px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -22px) scale(1); } }
+.package-item { display: grid; gap: .4rem; align-content: start; }
+.package-item .package { height: auto; }
+.qty-add, .qty { justify-self: stretch; display: flex; align-items: center; justify-content: center; height: 34px; border-radius: .55rem; font-weight: 700; }
+.qty-add { border: 1px dashed #ffffff40; background: #ffffff0a; color: #e6e7ea; font-size: .85rem; }
+.qty-add:hover { border-color: var(--color-gold); color: var(--color-gold); }
+.qty { border: 1px solid var(--color-gold); background: #f5b82e14; overflow: hidden; }
+.qty button { width: 38px; height: 100%; border: 0; background: transparent; color: var(--color-gold); font-size: 1.2rem; font-weight: 700; }
+.qty button:hover:not(:disabled) { background: #f5b82e26; }
+.qty button:disabled { opacity: .35; }
+.qty output { flex: 1; text-align: center; color: #fff; font: 700 1rem var(--font-tech); font-variant-numeric: tabular-nums; }
+.card .qty-add { border-color: #c9ccd3; background: #f4f4f5; color: var(--color-ink); }
+.card .qty output { color: var(--color-ink); }
+.card .qty, .card .qty button { color: #a86d06; }
+.cart-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin: 0 0 1rem; padding: .75rem 1rem; text-decoration: none;
+  background: linear-gradient(90deg, #f5b82e22, #f5b82e08); border: 1px solid #f5b82e66; color: #fff; }
+.cart-bar b { color: var(--color-gold); }
+.cart-layout { display: grid; grid-template-columns: 1fr 320px; gap: 1rem; align-items: start; }
+@media (width < 860px) { .cart-layout { grid-template-columns: 1fr; } }
+.cart-games { display: grid; gap: 1rem; }
+.cart-game-head { display: flex; align-items: center; gap: .7rem; margin-bottom: .6rem; }
+.cart-game-head .game-badge { width: 44px; height: 44px; }
+.cart-game-head a { text-decoration: none; }
+.cart-lines { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; gap: .5rem; }
+.cart-lines li { display: grid; grid-template-columns: 1fr 140px 90px; align-items: center; gap: .6rem; padding: .55rem 0; border-top: 1px solid var(--color-line); }
+.cart-pack { display: grid; font-weight: 700; }
+.cart-pack small { font-weight: 400; }
+.cart-sum { text-align: right; }
+@media (width < 480px) { .cart-lines li { grid-template-columns: 1fr 120px; } .cart-sum { grid-column: 1 / -1; text-align: left; } }
+.cart-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .6rem; }
+.cart-total { position: sticky; top: 5.5rem; display: grid; gap: .75rem; }
+.cart-total h2 { margin: 0; font-size: 1.15rem; }
+.cart-total dl { display: grid; grid-template-columns: 1fr auto; gap: .3rem; margin: 0; }
+.cart-total dd { margin: 0; text-align: right; font-weight: 700; }
+.cart-total .total { color: var(--color-red); font-size: 1.4rem; }
+.cart-total .btn-lg { width: 100%; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .cart-plus { animation: none; opacity: 0; } }
+.order-facts dd .link-cell { display: block; margin-top: .2rem; }
+/* "แอดมินตรวจยอดเงิน" step was dark text on a dark pill. */
+.page .topup-track li.is-current { color: #fff; }
+.cart-admin-line { display: grid; gap: .2rem; padding: .25rem 0; border-bottom: 1px dashed var(--color-line); }
+
+/* ── Mission timer: every countdown (owner 2026-12-07) ──
+   src/components/magic/mission-timer.tsx. Ring empties, comet rides its tip,
+   ticks light per second, digits drop in, last minute pulses red. */
+.mt { --c1: #ff5a6b; --c2: #dc2638; --size: 11.5rem; position: relative; display: grid; place-items: center; width: var(--size); height: var(--size); isolation: isolate; }
+.mt-gold { --c1: #ffe08a; --c2: #f5b82e; }
+.mt-glow { position: absolute; inset: 8%; border-radius: 50%; z-index: -2;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c2) 35%, transparent), transparent 70%); filter: blur(10px); animation: mt-breathe 3s ease-in-out infinite; }
+.mt-sweep { position: absolute; inset: 14%; border-radius: 50%; z-index: -1; overflow: hidden;
+  background: radial-gradient(circle, #0b0d13 0 58%, #05060b 100%); box-shadow: inset 0 0 0 1px #ffffff14, inset 0 0 30px #000; }
+.mt-sweep::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 75%, color-mix(in srgb, var(--c1) 45%, transparent) 98%, var(--c1) 100%); animation: mt-spin 3.2s linear infinite; }
+.mt-sweep::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 13px, #ffffff0d 13px 14px), linear-gradient(90deg, transparent 49.6%, #ffffff12 50%, transparent 50.4%), linear-gradient(0deg, transparent 49.6%, #ffffff12 50%, transparent 50.4%); }
+.mt-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.mt-track { fill: none; stroke: #ffffff14; stroke-width: 6; }
+.mt-arc { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 1s linear; filter: drop-shadow(0 0 6px var(--c2)); }
+.mt-tick { stroke: #ffffff26; stroke-width: 1.4; stroke-linecap: round; transform-box: view-box; }
+.mt-tick.is-on { stroke: var(--c1); opacity: .85; }
+.mt-comet { position: absolute; inset: 0; transform: rotate(var(--angle)); transition: transform 1s linear; pointer-events: none; }
+.mt-comet::before { content: ""; position: absolute; left: 50%; top: calc(50% - var(--size) * 54 / 140); width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 8px 3px var(--c1), 0 0 22px 8px color-mix(in srgb, var(--c2) 60%, transparent); }
+.is-zero .mt-comet { display: none; }
+.mt-face { position: relative; display: grid; justify-items: center; gap: .1rem; }
+.mt-digits { display: flex; align-items: baseline; font: 700 2.3rem/1 var(--font-tech); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 14px color-mix(in srgb, var(--c2) 70%, transparent); }
+.mt-digit { display: inline-block; width: .62em; text-align: center; animation: mt-drop .35s cubic-bezier(.2,1.4,.5,1) both; }
+.mt-colon { width: .3em; text-align: center; animation: mt-blink 1s steps(1) infinite; }
+.mt-label { font-size: .75rem; color: #9aa0a8; letter-spacing: 0; }
+.is-urgent .mt-digits { color: #ffd1d6; }
+.is-urgent .mt-glow { animation-duration: 1s; }
+.is-urgent.mt { animation: mt-shake .5s ease-in-out infinite alternate; }
+@keyframes mt-spin { to { transform: rotate(360deg); } }
+@keyframes mt-breathe { 50% { opacity: .55; transform: scale(.94); } }
+@keyframes mt-drop { from { opacity: 0; transform: translateY(-.45em); filter: blur(3px); } }
+@keyframes mt-blink { 50% { opacity: .25; } }
+@keyframes mt-shake { from { transform: scale(1); } to { transform: scale(1.015); } }
+/* Radar loader */
+.mt-radar { position: relative; display: inline-block; width: 46px; height: 46px; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle, #0b0d13 0 60%, #05060b); box-shadow: 0 0 0 1px #dc263866, 0 0 18px -4px #dc2638; }
+.mt-radar-sweep { position: absolute; inset: 0; background: conic-gradient(from 0deg, transparent 0 70%, #ff5a6b88 97%, #ff5a6b); animation: mt-spin 1.4s linear infinite; }
+.mt-radar-blip { position: absolute; left: 64%; top: 30%; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px #ff5a6b; animation: mt-blink 1.4s steps(1) infinite; }
+
+/* Waiting panels turn into dark mission-control cards so the timer glows. */
+.page .topup-status.is-waiting { color: #eef0f3; background: radial-gradient(120% 90% at 50% 0%, #1b2030, #0b0d13 70%); border: 1px solid #ffffff1a; position: relative; overflow: hidden; }
+.page .topup-status.is-waiting::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(transparent 0 48%, #ff5a6b10 50%, transparent 52%); background-size: 100% 220%; animation: mt-scan 4s linear infinite; }
+@keyframes mt-scan { from { background-position: 0 -110%; } to { background-position: 0 110%; } }
+.page .topup-status.is-waiting h2 { color: #fff; }
+.page .topup-status.is-waiting .muted { color: #b5bac1; }
+.page .topup-status.is-waiting .topup-track li { background: #ffffff10; color: #9aa0a8; }
+.page .topup-status.is-waiting .topup-track li.is-done { background: #22c55e26; color: #5be49b; }
+.page .topup-status.is-waiting .topup-track li.is-current { background: linear-gradient(180deg, #dc2638, #9e1526); color: #fff; box-shadow: 0 0 14px -2px #dc2638; }
+.page .auto-pay.is-checking { color: #eef0f3; background: radial-gradient(120% 90% at 50% 0%, #1b2030, #0b0d13 70%); border: 1px solid #f5b82e55; }
+.page .auto-pay.is-checking strong { color: #fff; }
+.page .auto-pay.is-checking .muted { color: #b5bac1; }
+@media (prefers-reduced-motion: reduce) {
+  .mt-glow, .mt-sweep::before, .mt-digit, .mt-colon, .is-urgent.mt, .mt-radar-sweep, .mt-radar-blip,
+  .page .topup-status.is-waiting::before { animation: none !important; }
+  .mt-arc, .mt-comet { transition: none; }
+}
+@media (width < 480px) {
+  .brand-logo { width: 30px; height: 30px; }
+  .brand-name { font-size: .8rem; }
+  .topbar-tools { gap: .3rem; }
+  .cart-btn { width: 30px; }
+  .wallet .r-coin { width: 22px; height: 22px; }
+  .wallet b { font-size: .9rem; }
+}
+.order-receipt-note { grid-column: 1 / -1; margin: 0; text-align: center; font-size: .9rem; color: #b5bac1; }

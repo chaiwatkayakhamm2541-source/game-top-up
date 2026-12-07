@@ -1,5 +1,22 @@
 import type { SlipCheck } from "./slipok";
 
+/** One line of a cart order (orders.items). */
+export type CartLine = {
+  gameId: string;
+  gameName: string;
+  packageId: string;
+  packageLabel: string;
+  qty: number;
+  unitPrice: number;
+  /** Admin only; null for customers or when unknown. */
+  unitCost: number | null;
+  /** UID games: what the customer typed. */
+  fields: { label: string; value: string }[] | null;
+  /** Razer link games: one link per pack (qty links), sent after paying. */
+  linkFlow: boolean;
+  links: string[];
+};
+
 export type OrderStatus = "pending" | "slip_ok" | "done" | "rejected";
 
 export const ORDER_STATUSES: OrderStatus[] = ["pending", "slip_ok", "done", "rejected"];
@@ -21,6 +38,8 @@ export type Order = {
   /** What the customer filled in (UID, server...), with the label shown at the time. */
   accountInfo: { label: string; value: string }[] | null;
   quantity: number;
+  /** Cart orders: the packs bought together (one QR for all). Null for one-pack orders. */
+  items: CartLine[] | null;
   unitPrice: number;
   /** Total price (unitPrice x quantity). */
   price: number;

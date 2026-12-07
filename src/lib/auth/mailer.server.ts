@@ -75,3 +75,106 @@ export async function sendPasswordResetEmail(to: string, name: string | null, ur
     html,
   });
 }
+
+export type ReceiptLine = { label: string; detail: { label: string; value: string; link?: boolean }[]; price: number };
+
+const baht = (n: number) => `฿${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * "Order complete" receipt (owner 2026-12-07, modelled on the email they sent):
+ * dark card, shop name, red rule, greeting, order facts, red total, button to
+ * the order page. No address or tax id, just the shop name.
+ */
+export async function sendOrderReceiptEmail(input: {
+  to: string;
+  name: string | null;
+  orderId: string;
+  createdAt: Date;
+  lines: ReceiptLine[];
+  total: number;
+  orderUrl: string | null;
+}): Promise<void> {
+  if (!mailConfigured()) throw new Error("Email sender is not configured (SMTP_USER / SMTP_PASS)");
+  const shop = await shopName();
+  const hello = input.name ? `สวัสดีคุณ ${input.name},` : "สวัสดีครับ,";
+  const when = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Bangkok",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+    .format(input.createdAt)
+    .replace(",", "");
+  const e = escapeHtml;
+  const row = (label: string, value: string, opts: { link?: boolean; strong?: boolean } = {}) =>
+    `<tr><td style="padding:10px 0;color:#9aa0a8;white-space:nowrap;vertical-align:top;width:1%">${e(label)}</td>` +
+    `<td style="padding:10px 0 10px 16px;text-align:right;color:#eef0f3;${opts.link ? "word-break:break-all;" : "overflow-wrap:break-word;"}${opts.strong ? "font-weight:700;" : ""}">` +
+    (opts.link ? `<a href="${e(value)}" style="color:#7fb0ff">${e(value)}</a>` : e(value)) +
+    `</td></tr>`;
+  const lineRows = input.lines
+    .map(
+      (line) =>
+        row("รายการ", line.label, { strong: true }) +
+        line.detail.map((d) => row(d.label, d.value, { link: d.link })).join("") +
+        row("ราคา", baht(line.price)),
+    )
+    .join(`<tr><td colspan="2" style="border-top:1px dashed #ffffff1f"></td></tr>`);
+  const html = `<div style="background:#111317;padding:24px 12px;font-family:'Noto Sans Thai',Tahoma,sans-serif">
+<div style="max-width:560px;margin:auto;background:#1c1f25;border-radius:16px;overflow:hidden;color:#eef0f3">
+<div style="padding:28px 24px 20px;text-align:center">
+<div style="font-size:24px;font-weight:800;letter-spacing:.02em;color:#fff">${e(shop)}</div>
+</div>
+<div style="height:3px;background:#dc2638"></div>
+<div style="padding:28px 24px;text-align:center;font-size:16px;line-height:1.7">
+<p style="margin:0 0 12px">${e(hello)}</p>
+<p style="margin:0">คำสั่งซื้อของคุณสำเร็จแล้ว สินค้าได้ถูกจัดส่งเรียบร้อย<br>กรุณาตรวจสอบในบัญชีเกมของคุณ</p>
+</div>
+<div style="margin:0 24px;border:1px solid #ffffff1f;border-radius:14px;padding:8px 20px">
+<table role="presentation" style="width:100%;border-collapse:collapse;font-size:15px">
+${row("เลขที่คำสั่งซื้อ", input.orderId)}
+${row("วันที่ทำรายการ", when)}
+${input.name ? row("ชื่อลูกค้า", input.name) : ""}
+<tr><td colspan="2" style="border-top:1px solid #ffffff1f"></td></tr>
+${lineRows}
+<tr><td colspan="2" style="border-top:1px solid #ffffff1f"></td></tr>
+<tr><td style="padding:14px 0;font-weight:800;white-space:nowrap;color:#fff">รวมทั้งสิ้น</td>
+<td style="padding:14px 0;text-align:right;font-size:22px;font-weight:800;color:#ef4b3c">${e(baht(input.total))}</td></tr>
+</table>
+</div>
+${
+  input.orderUrl
+    ? `<p style="text-align:center;margin:28px 0"><a href="${e(input.orderUrl)}" style="display:inline-block;background:#dc2638;color:#fff;padding:14px 36px;border-radius:10px;text-decoration:none;font-weight:700">ดูรายละเอียดคำสั่งซื้อ</a></p>`
+    : `<div style="height:28px"></div>`
+}
+<p style="margin:0;padding:0 24px 24px;text-align:center;color:#7d828b;font-size:12px">${e(shop)}</p>
+</div></div>`;
+  const text = [
+    e(shop),
+    "",
+    hello,
+    "คำสั่งซื้อของคุณสำเร็จแล้ว สินค้าได้ถูกจัดส่งเรียบร้อย กรุณาตรวจสอบในบัญชีเกมของคุณ",
+    "",
+    `เลขที่คำสั่งซื้อ: ${input.orderId}`,
+    `วันที่ทำรายการ: ${when}`,
+    ...(input.name ? [`ชื่อลูกค้า: ${input.name}`] : []),
+    ...input.lines.flatMap((l) => [
+      "",
+      l.label,
+      ...l.detail.map((d) => `${d.label}: ${d.value}`),
+      `ราคา: ${baht(l.price)}`,
+    ]),
+    "",
+    `รวมทั้งสิ้น: ${baht(input.total)}`,
+    ...(input.orderUrl ? ["", `ดูรายละเอียด: ${input.orderUrl}`] : []),
+  ].join("\n");
+  await getTransport().sendMail({
+    from: { name: shop, address: env("SMTP_USER") as string },
+    to: input.to,
+    subject: `คำสั่งซื้อ #${input.orderId} - สำเร็จ`,
+    text,
+    html,
+  });
+}

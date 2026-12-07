@@ -145,7 +145,25 @@ export function AdminOrders() {
                     {order.quantity > 1 ? ` × ${order.quantity}` : ""}
                   </td>
                   <td>
-                    {order.razerLink ? (
+                    {order.items ? (
+                      // Cart order: every line, with its UID boxes or one Razer link per pack.
+                      order.items.map((line, i) => (
+                        <div key={`${line.gameId}-${line.packageId}-${i}`} className="cart-admin-line">
+                          <small className="muted">
+                            {line.gameName} · {line.packageLabel} ×{line.qty}
+                          </small>
+                          {line.fields ? (
+                            <div>
+                              <code>{line.fields.map((f) => f.value).join(" · ")}</code>
+                            </div>
+                          ) : line.links.length ? (
+                            line.links.map((link) => <RazerLinkCell key={link} link={link} />)
+                          ) : (
+                            <div className="muted">{tx("รอลูกค้าส่งลิงค์", "Waiting for the link")}</div>
+                          )}
+                        </div>
+                      ))
+                    ) : order.razerLink ? (
                       <RazerLinkCell link={order.razerLink} />
                     ) : order.accountInfo ? (
                       order.accountInfo.map((item) => (
