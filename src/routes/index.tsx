@@ -19,6 +19,9 @@ function HomePage() {
       <section className="space-hero">
         <Meteors />
         <SpaceGlobe />
+        <span className="hero-orb" aria-hidden="true">
+          <img src="/brand/mascot-thumbs-v1.webp" alt="" width={900} height={878} />
+        </span>
         <div className="brief cut mu-blur-fade">
           <p className="brief-kick">
             MISSION 01 <em>· {tx("ภารกิจเติมเกม", "game top-up mission")}</em>

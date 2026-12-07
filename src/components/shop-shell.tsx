@@ -35,14 +35,9 @@ function ShopHeader() {
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <Link to="/" className="brand">
-          <img src="/logo.webp" alt="" className="brand-logo" width={44} height={44} />
-          <span className="brand-text">
-            <BrandName name={lang === "en" ? settings.nameEn : settings.nameTh} />
-            <span className="brand-sub">
-              {tx(`ร้านเติมเกมส์ ${settings.nameTh}`, `${settings.nameEn} game top-ups`)}
-            </span>
-          </span>
+        <Link to="/" className="brand" aria-label={lang === "en" ? settings.nameEn : settings.nameTh}>
+          {/* Owner's logo (2026-12-07). New file name = no stale week-long cache. */}
+          <img src="/brand/logo-v1-640.webp" alt={lang === "en" ? settings.nameEn : settings.nameTh} className="brand-logo-full" width={118} height={66} />
         </Link>
         <nav className="topnav" aria-label={tx("เมนูหลัก", "Main menu")}>
           <Link to="/" activeOptions={{ exact: true, includeHash: false }}>
@@ -78,17 +73,6 @@ function ShopHeader() {
         </div>
       </div>
     </header>
-  );
-}
-
-/** Shop name with the first word white and the rest gold ("RTS" + "GAME-TOP UP"). */
-function BrandName({ name }: { name: string }) {
-  const cut = name.indexOf(" ");
-  if (cut < 0) return <span className="brand-name">{name}</span>;
-  return (
-    <span className="brand-name">
-      {name.slice(0, cut)} <em>{name.slice(cut + 1)}</em>
-    </span>
   );
 }
 
