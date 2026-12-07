@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
-import { adminSlipOkStatus, adminTestPlernPay } from "@/lib/shop/store";
+import { adminSlipOkStatus, adminTestEmail, adminTestPlernPay } from "@/lib/shop/store";
 import type { SlipOkStatus } from "@/lib/shop/slipok.server";
 
 /** In Shop settings → PromptPay: shows whether SlipOK slip checking is on. */
@@ -68,6 +68,7 @@ export function SlipOkCard() {
 
   return (
     <>
+      <EmailTestCard />
       <div
         className={`slip-check slip-check-${plernPay ? "ok" : "warn"} slipok-card`}
         style={{ maxWidth: "none" }}
@@ -144,4 +145,49 @@ function plernHint(code: number | null) {
     default:
       return "";
   }
+}
+
+/** "ส่งเมลทดสอบ": a sample receipt to the signed-in admin, to check the Gmail sender. */
+function EmailTestCard() {
+  const { tx } = useLang();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState("");
+  async function send() {
+    setBusy(true);
+    setResult("");
+    const r = await adminTestEmail().catch(() => null);
+    setBusy(false);
+    if (!r) return setResult(tx("✗ ส่งไม่สำเร็จ ลองอีกครั้ง", "✗ Couldn't send. Try again."));
+    if (r.ok) return setResult(tx(`✓ ส่งใบเสร็จตัวอย่างไปที่ ${r.to} แล้ว (ดูในสแปมด้วย)`, `✓ Sample receipt sent to ${r.to}`));
+    if (r.error === "off")
+      return setResult(
+        tx(
+          "✗ ยังไม่ได้ตั้งเมลผู้ส่ง: ใส่ SMTP_USER และ SMTP_PASS ใน Vercel แล้ว Redeploy",
+          "✗ No sender yet: add SMTP_USER and SMTP_PASS in Vercel, then Redeploy.",
+        ),
+      );
+    setResult(
+      tx(
+        `✗ Gmail ไม่ยอมส่ง: ${r.error} (เช็กว่า SMTP_PASS เป็นรหัสผ่านแอป 16 ตัว ไม่ใช่รหัส Gmail ปกติ)`,
+        `✗ Gmail refused: ${r.error}`,
+      ),
+    );
+  }
+  return (
+    <div className="slip-check slip-check-ok slipok-card" style={{ maxWidth: "none" }}>
+      <b>{tx("อีเมลใบเสร็จ / ลืมรหัสผ่าน", "Receipt / password emails")}</b>
+      <small>
+        {tx(
+          "กดเพื่อส่งใบเสร็จตัวอย่างไปที่อีเมลแอดมินที่ล็อกอินอยู่",
+          "Sends a sample receipt to the admin email you're signed in with.",
+        )}
+      </small>
+      <div>
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => void send()} disabled={busy}>
+          {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งเมลทดสอบ", "Send test email")}
+        </button>
+      </div>
+      {result ? <small role="status">{result}</small> : null}
+    </div>
+  );
 }

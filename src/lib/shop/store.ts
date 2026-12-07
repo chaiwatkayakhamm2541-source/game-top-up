@@ -251,6 +251,37 @@ export const adminSlipOkStatus = createServerFn({ method: "GET" })
     return { slipOk: await slipOkStatus(), plernPay: plernPayConfigured() };
   });
 
+/** Sends a sample order receipt to the signed-in admin, to check the Gmail sender (SMTP_USER / SMTP_PASS). */
+export const adminTestEmail = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const to = await admin(context.userId);
+    const { mailConfigured, sendOrderReceiptEmail } = await import("../auth/mailer.server");
+    if (!mailConfigured()) return { ok: false as const, to, error: "off" };
+    const origin = siteOrigin();
+    try {
+      await sendOrderReceiptEmail({
+        to,
+        name: "ทดสอบ",
+        orderId: "ORD-W-TEST-00000",
+        createdAt: new Date(),
+        lines: [
+          {
+            label: "ตัวอย่าง · 648 โทเคน ×1",
+            detail: [{ label: "Razer Link", value: "https://pay.gold.razer.com/order/example", link: true }],
+            price: 100,
+          },
+        ],
+        total: 100,
+        orderUrl: origin ? `${origin}/orders` : null,
+      });
+      return { ok: true as const, to };
+    } catch (error) {
+      // Gmail's reason (e.g. "535 Username and Password not accepted"), no secrets.
+      return { ok: false as const, to, error: String((error as Error)?.message ?? error).slice(0, 200) };
+    }
+  });
+
 export const adminTestPlernPay = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
