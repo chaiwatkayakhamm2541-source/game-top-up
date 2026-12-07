@@ -110,6 +110,8 @@ export type Game = {
   topupUrl: string;
   /** Picture that shows how to make the Razer Gold link. */
   guideImage: string;
+  /** Heading the game sits under on the home page (FPS, MOBA...); empty = "other". */
+  category: string;
   active: boolean;
   sort: number;
   packages: Package[];

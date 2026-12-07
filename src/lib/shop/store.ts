@@ -27,12 +27,23 @@ async function admin(userId: string) {
 }
 
 /** Public: settings + visible catalog. Used by the root loader. */
+/** Public address of the shop, for the link-share image (og:image needs a full URL). */
+function siteOrigin(): string {
+  const raw = process.env.BETTER_AUTH_URL?.trim() || process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || "";
+  if (!raw) return "";
+  try {
+    return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).origin;
+  } catch {
+    return "";
+  }
+}
+
 export const getShopData = createServerFn({ method: "GET" }).handler(async () => {
   const { getShopData: load } = await import("./store.server");
   const data = await load();
   const googleSignIn = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
   const { mailConfigured } = await import("../auth/mailer.server");
-  return { ...data, googleSignIn, passwordReset: mailConfigured() };
+  return { ...data, googleSignIn, passwordReset: mailConfigured(), siteOrigin: siteOrigin() };
 });
 
 export const adminGetSettings = createServerFn({ method: "GET" })
@@ -101,6 +112,7 @@ export const adminSaveGame = createServerFn({ method: "POST" })
       image: assetUrl(row.image),
       topupUrl: /^https:\/\//i.test(str(row.topupUrl, 300)) ? str(row.topupUrl, 300) : "",
       guideImage: assetUrl(row.guideImage),
+      category: str(row.category, 30).toUpperCase(),
       active: row.active !== false,
       sort: int(row.sort, 0, 9999),
     };

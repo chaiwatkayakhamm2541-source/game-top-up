@@ -32,6 +32,7 @@ const NEW_GAME: Game = {
   image: "",
   topupUrl: "",
   guideImage: "",
+  category: "",
   active: true,
   sort: 0,
   packages: [],
@@ -179,6 +180,20 @@ function GameEditor({
             onChange={(e) => setFieldsText(e.target.value)}
             placeholder={"UID | 1234567890\nเซิร์ฟเวอร์ | | Asia, America, Europe"}
           />
+        </label>
+        <label className="field">
+          {tx("หมวดหมู่ (หัวข้อบนหน้าแรก เช่น FPS, MOBA)", "Category (home page heading, e.g. FPS, MOBA)")}
+          <input
+            value={form.category}
+            onChange={(e) => set("category", e.target.value.toUpperCase())}
+            placeholder="FPS"
+            list="game-categories"
+          />
+          <datalist id="game-categories">
+            {["FPS", "MOBA", "STRATEGY", "RPG", "CASUAL"].map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
         </label>
         <label className="field field-wide">
           {tx("รูปปกเกม (เช่น /games/ชื่อ.webp หรือ https://…)", "Cover image (/games/name.webp or https://…)")}

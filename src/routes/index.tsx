@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { blurFade } from "@/components/magic/blur-fade";
 import { Marquee } from "@/components/magic/marquee";
-import { ShineBorder } from "@/components/magic/shine-border";
+import { Meteors, SpaceGlobe } from "@/components/space/globe";
 import { GameBadge, Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
@@ -14,47 +14,37 @@ function HomePage() {
   const { tx } = useLang();
   const { settings, games } = useShop();
   usePageTitle(settings.nameTh, settings.nameEn);
-  const main = games.find((g) => g.packages.length) ?? null;
 
   return (
     <ShopShell wide>
-      <section className="hero-x">
-        <div className="hero-copy">
-          {main ? (
-            <p className="eyebrow mu-blur-fade" style={blurFade(0)}>
-              {main.name}
-            </p>
-          ) : null}
-          <h1 className="mu-blur-fade" style={blurFade(1)}>
+      <section className="space-hero">
+        <Meteors />
+        <SpaceGlobe />
+        <div className="brief cut mu-blur-fade">
+          <p className="brief-kick">
+            MISSION 01 <em>· {tx("ภารกิจเติมเกม", "game top-up mission")}</em>
+          </p>
+          <h1>
             <Highlighted text={tx(settings.taglineTh, settings.taglineEn)} />
           </h1>
-          <p className="hero-sub mu-blur-fade" style={blurFade(2)}>
+          <p className="brief-sub">
             {tx(
-              "เลือกแพ็ก โอนผ่าน QR ส่งลิงค์ Razer Gold แอดมินเติมให้ภายใน 15 นาที ไม่ต้องให้รหัสเกม",
-              "Pick a pack, pay by QR and send a Razer Gold link. We top up within 15 minutes. No password needed.",
+              "เลือกแพ็ก โอนผ่าน QR ส่ง UID หรือลิงค์ Razer Gold แอดมินเติมให้ภายใน 15 นาที ไม่ต้องให้รหัสเกม",
+              "Pick a pack, pay by QR, send your UID or a Razer Gold link. We top up within 15 minutes. No password needed.",
             )}
           </p>
-          <div className="hero-actions mu-blur-fade" style={blurFade(3)}>
-            <a href="#games" className="btn btn-primary mu-sheen">
-              {tx("เลือกเกม", "Choose a game")} →
+          <ul className="brief-obj">
+            <li>{tx("ไม่ต้องให้รหัสเกม ใช้แค่ UID หรือ Razer link", "No game password: just your UID or Razer link")}</li>
+            <li>{tx("ยิ่งเติมเยอะยิ่งถูก 8–10%", "The more you top up, the cheaper: 8–10%")}</li>
+          </ul>
+          <div className="brief-actions">
+            <a href="#games" className="btn-space go cut">
+              {tx("เลือกเกม", "Choose a game")}
             </a>
-            <Link to="/orders" className="btn btn-ghost-light">
+            <Link to="/orders" className="btn-space cut">
               {tx("ติดตามคำสั่งซื้อ", "Track order")}
             </Link>
           </div>
-          <dl className="hero-stats mu-blur-fade" style={blurFade(4)}>
-            <div>
-              <dt>8–10%</dt>
-              <dd>{tx("ยิ่งเติมเยอะยิ่งถูก", "the more you top up, the cheaper")}</dd>
-            </div>
-            <div>
-              <dt>{games.length}</dt>
-              <dd>{tx("เกมในร้าน", "games")}</dd>
-            </div>
-          </dl>
-        </div>
-        <div className="hero-art">
-          <img src="/mascot.webp" alt={settings.nameTh} width={715} height={720} />
         </div>
       </section>
 
@@ -91,63 +81,134 @@ function PromoStrip() {
   );
 }
 
+/** Category headings in this order; any other category the owner types comes after, then "other". */
+const CATEGORY_ORDER = ["FPS", "MOBA", "STRATEGY", "RPG", "CASUAL"];
+const CATEGORY_TH: Record<string, [string, string]> = {
+  FPS: ["ยิงปืน", "Shooters"],
+  MOBA: ["แบทเทิลอารีน่า", "Battle arena"],
+  STRATEGY: ["วางแผน", "Strategy"],
+  RPG: ["ผจญภัย", "Role-playing"],
+  CASUAL: ["ไลฟ์สไตล์ & แซนด์บ็อกซ์", "Life & sandbox"],
+};
+/** RTS-style hotkeys: press the key to open that game (games you can buy now only). */
+const HOTKEYS = "QWERTYUIOPASDFGHJKL";
+
+function groupGames(games: Game[]) {
+  const groups = new Map<string, Game[]>();
+  for (const game of games) {
+    const key = game.category.trim().toUpperCase();
+    groups.set(key, [...(groups.get(key) ?? []), game]);
+  }
+  const rank = (key: string) => {
+    const i = CATEGORY_ORDER.indexOf(key);
+    return key === "" ? 999 : i < 0 ? 500 : i;
+  };
+  return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
 function GameGrid({ games }: { games: Game[] }) {
   const { tx } = useLang();
+  const navigate = useNavigate();
+  const groups = groupGames(games);
+  const keyOf = new Map(groups.flatMap(([, list]) => list).map((game, i) => [game.id, HOTKEYS[i] ?? ""]));
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      const key = event.key.toUpperCase();
+      const game = games.find((g) => keyOf.get(g.id) === key && g.packages.length);
+      if (game) void navigate({ to: "/game/$gameId", params: { gameId: game.id } });
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   return (
     <section id="games" aria-labelledby="games-title" className="section">
-      <div className="section-head">
+      <div className="space-head">
         <h2 id="games-title">{tx("เลือกเกม", "Choose a game")}</h2>
-        <p className="muted">{tx("กดที่เกม แล้วเลือกแพ็กที่ต้องการ", "Tap a game, then pick a pack")}</p>
+        <span className="space-line" />
       </div>
       {!games.length ? <p className="card muted">{tx("ยังไม่มีเกมในร้าน", "No games yet.")}</p> : null}
-      <ul className="cover-grid">
-        {games.map((game, i) => (
-          <li key={game.id} className="mu-blur-fade" style={blurFade(i, 0.05, 0.15)}>
-            <GameCover game={game} />
-          </li>
-        ))}
-      </ul>
+      <div className="cats">
+        {groups.map(([key, list], gi) => {
+          const sub = CATEGORY_TH[key];
+          return (
+            <section key={key || "other"} className="cat mu-blur-fade" style={blurFade(gi, 0.08, 0.1)} aria-label={key || tx("อื่นๆ", "Other")}>
+              <div className="cat-head">
+                <b>{key || "OTHER"}</b>
+                <span>{sub ? tx(sub[0], sub[1]) : key ? "" : tx("อื่นๆ", "Other")}</span>
+                <i />
+                <small>
+                  {list.length} {tx("เกม", list.length === 1 ? "game" : "games")}
+                </small>
+              </div>
+              <ul className="unit-grid">
+                {list.map((game) => (
+                  <li key={game.id}>
+                    <UnitCard game={game} hotkey={keyOf.get(game.id) ?? ""} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </section>
   );
 }
 
-/** Portrait cover card: art fills the card, a black fade rises from the bottom, the name sits in bold white text. */
-function GameCover({ game }: { game: Game }) {
+/** Game card like an RTS unit card: cover art, hotkey, name, and a ready / coming-soon status bar. */
+function UnitCard({ game, hotkey }: { game: Game; hotkey: string }) {
   const { tx } = useLang();
   const from = minPrice(game);
   const body = (
-    <>
+    <span className="unit-in">
       {game.image ? (
-        <img className="cover-img" src={game.image} alt="" loading="lazy" />
+        <img className="unit-img" src={game.image} alt="" loading="lazy" />
       ) : (
-        <span className="cover-img cover-blank">
+        <span className="unit-img unit-blank">
           <GameBadge game={game} className="game-badge-lg" />
         </span>
       )}
-      <span className="cover-fade" aria-hidden="true" />
-      {from === null ? (
-        <span className="cover-chip is-soon">{tx("เร็วๆ นี้", "Coming soon")}</span>
-      ) : (
-        <span className="cover-chip">
-          {tx("เริ่ม", "from")} ฿{from.toLocaleString("en-US")}
-        </span>
-      )}
-      <span className="cover-plate">
-        <span className="cover-name">{game.name}</span>
+      {hotkey ? (
+        <kbd className="unit-key" aria-hidden="true">
+          {hotkey}
+        </kbd>
+      ) : null}
+      <span className="unit-fade" aria-hidden="true" />
+      <span className="unit-name">{game.name}</span>
+      <span className="unit-status">
+        {from === null ? (
+          <span>{tx("เร็วๆ นี้", "Coming soon")}</span>
+        ) : (
+          <span>
+            <i className="unit-pulse" aria-hidden="true" />
+            {tx("พร้อมเติม", "Ready")} <b>{tx("เริ่ม", "from")} ฿{from.toLocaleString("en-US")}</b>
+          </span>
+        )}
+        <span className="unit-bar" aria-hidden="true" />
       </span>
-    </>
+    </span>
   );
   if (from === null) {
     return (
-      <div className="cover-card is-soon" aria-disabled="true" aria-label={`${game.name} · ${tx("เร็วๆ นี้", "coming soon")}`}>
+      <div className="unit is-soon" aria-disabled="true" aria-label={`${game.name} · ${tx("เร็วๆ นี้", "coming soon")}`}>
         {body}
       </div>
     );
   }
   return (
-    <Link to="/game/$gameId" params={{ gameId: game.id }} className="cover-card is-live" aria-label={game.name}>
+    <Link
+      to="/game/$gameId"
+      params={{ gameId: game.id }}
+      className="unit is-live"
+      aria-label={game.name}
+      aria-keyshortcuts={hotkey || undefined}
+    >
       {body}
-      <ShineBorder width={2} duration={10} />
     </Link>
   );
 }

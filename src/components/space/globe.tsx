@@ -1,0 +1,142 @@
+import { useEffect, useRef } from "react";
+
+/**
+ * Night Earth behind the home hero (owner 2026-12-07): city lights, slow spin,
+ * no arcs, no sun. Built on `cobe` (MIT, the library behind Magic UI's Globe).
+ *
+ * Kept light so the page never stutters: cobe loads only in the browser after
+ * the page is up, 30 fps cap, pixel ratio <= 1.5, it pauses when the hero is
+ * off screen or the tab is hidden, and shows one still frame when the visitor
+ * turns motion off. It runs on the visitor's device, never on the server.
+ */
+
+// [lat, lng, size] — Thailand and big cities around it, plus a few far ones.
+const CITIES: [number, number, number][] = [
+  [13.75, 100.5, 0.07], [18.79, 98.98, 0.03], [7.88, 98.39, 0.025], [16.43, 102.83, 0.025], [12.93, 100.88, 0.03],
+  [14.97, 102.1, 0.02], [7.0, 100.47, 0.02], [1.35, 103.82, 0.05], [3.14, 101.69, 0.045], [-6.2, 106.85, 0.06],
+  [-7.25, 112.75, 0.04], [14.6, 120.98, 0.05], [10.31, 123.89, 0.025], [10.82, 106.63, 0.05], [21.03, 105.85, 0.045],
+  [16.05, 108.2, 0.025], [11.56, 104.92, 0.03], [16.87, 96.2, 0.035], [17.97, 102.63, 0.02], [22.32, 114.17, 0.055],
+  [23.13, 113.26, 0.06], [31.23, 121.47, 0.07], [39.9, 116.4, 0.07], [30.57, 104.07, 0.05], [29.56, 106.55, 0.05],
+  [34.34, 108.94, 0.04], [30.59, 114.3, 0.05], [25.03, 121.56, 0.05], [37.57, 126.98, 0.06], [35.1, 129.04, 0.03],
+  [35.68, 139.69, 0.08], [34.69, 135.5, 0.05], [43.06, 141.35, 0.03], [28.61, 77.21, 0.07], [19.08, 72.88, 0.07],
+  [12.97, 77.59, 0.05], [13.08, 80.27, 0.05], [22.57, 88.36, 0.06], [23.81, 90.41, 0.06], [24.86, 67.0, 0.05],
+  [31.55, 74.34, 0.05], [6.93, 79.86, 0.03], [27.7, 85.32, 0.03], [25.2, 55.27, 0.05], [24.71, 46.68, 0.04],
+  [35.69, 51.39, 0.05], [-33.87, 151.21, 0.05], [-37.81, 144.96, 0.04], [-31.95, 115.86, 0.03], [30.04, 31.24, 0.05],
+  [41.01, 28.98, 0.05], [55.75, 37.62, 0.05], [51.51, -0.13, 0.05], [48.86, 2.35, 0.05],
+];
+
+export function SpaceGlobe() {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    const canvas = canvasRef.current;
+    if (!box || !canvas) return;
+    let cancelled = false;
+    let destroy = () => {};
+
+    void import("cobe").then(({ default: createGlobe }) => {
+      if (cancelled) return;
+      const small = window.innerWidth < 760;
+      const dpr = Math.min(window.devicePixelRatio || 1, small ? 1.25 : 1.5);
+      // Big globe; only its top cap shows, like Earth seen from orbit.
+      const layout = () => {
+        const bw = box.clientWidth;
+        const bh = box.clientHeight;
+        const size = Math.min(bw * (small ? 2.1 : 1.3), 2100);
+        Object.assign(canvas.style, {
+          width: `${size}px`,
+          height: `${size}px`,
+          left: `${bw * (small ? 0.36 : 0.62)}px`,
+          top: `${bh * (small ? 0.62 : 0.4)}px`,
+        });
+        return size;
+      };
+      let size = layout();
+      let phi = 2.96; // Thailand on the visible cap
+      let globe: ReturnType<typeof createGlobe>;
+      try {
+        globe = createGlobe(canvas, {
+          devicePixelRatio: dpr,
+          width: size * dpr,
+          height: size * dpr,
+          phi,
+          theta: -0.6,
+          dark: 1,
+          diffuse: 1.1,
+          mapSamples: small ? 12000 : 20000,
+          mapBrightness: 2.4,
+          mapBaseBrightness: 0.02,
+          baseColor: [0.09, 0.11, 0.2],
+          markerColor: [1, 0.72, 0.32],
+          glowColor: [0.35, 0.55, 1],
+          markers: CITIES.map(([lat, lng, s]) => ({ location: [lat, lng], size: s * (small ? 0.16 : 0.1) })),
+        });
+      } catch {
+        return; // no WebGL: the hero keeps its stars only
+      }
+      canvas.classList.add("is-ready");
+
+      let visible = true;
+      let last = 0;
+      let frame = 0;
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const seen = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+      });
+      seen.observe(box);
+      const tick = (t: number) => {
+        if (visible && !document.hidden && t - last > 33) {
+          phi += 0.0009;
+          globe.update({ phi });
+          last = t;
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      if (!still) frame = requestAnimationFrame(tick);
+      const onResize = () => {
+        size = layout();
+        globe.update({ width: size * dpr, height: size * dpr });
+      };
+      window.addEventListener("resize", onResize);
+      destroy = () => {
+        cancelAnimationFrame(frame);
+        seen.disconnect();
+        window.removeEventListener("resize", onResize);
+        globe.destroy();
+      };
+    });
+
+    return () => {
+      cancelled = true;
+      destroy();
+    };
+  }, []);
+
+  return (
+    <div ref={boxRef} className="space-globe" aria-hidden="true">
+      <canvas ref={canvasRef} />
+    </div>
+  );
+}
+
+/** Magic UI "Meteors": a few streaks fall across the hero (CSS only). */
+const METEORS = [
+  [40, 5.3, 4.5], [87, 4.3, 6.3], [87, 0.1, 7.3], [43, 5.0, 4.8], [70, 4.9, 6.2],
+  [60, 5.8, 4.6], [91, 1.4, 7.7], [59, 6.7, 6.7], [18, 1.4, 7.8], [15, 2.7, 4.1],
+];
+export function Meteors() {
+  return (
+    <div className="space-meteors" aria-hidden="true">
+      {METEORS.map(([left, delay, duration], i) => (
+        <i key={i} style={{ left: `${left}%`, animationDelay: `${delay}s`, animationDuration: `${duration}s` }} />
+      ))}
+    </div>
+  );
+}
+
+/** The shop's R coin (2.5D gold R with two bars). */
+export function RCoin({ size = 30, className = "" }: { size?: number; className?: string }) {
+  return <img src="/r-coin.svg" alt="R coin" width={size} height={size} className={`r-coin ${className}`} />;
+}

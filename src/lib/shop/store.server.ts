@@ -69,6 +69,7 @@ type GameRow = {
   image: string | null;
   topup_url: string | null;
   guide_image: string | null;
+  category: string | null;
   active: boolean;
   sort: number;
 };
@@ -124,6 +125,7 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       image: row.image ?? "",
       topupUrl: row.topup_url ?? "",
       guideImage: row.guide_image ?? "",
+      category: row.category ?? "",
       active: row.active,
       sort: Number(row.sort),
       packages: byGame.get(row.id) ?? [],
@@ -186,15 +188,15 @@ export async function upsertGame(input: GameInput) {
   const id = input.id || slug(input.name);
   await sql`
     insert into games (id, name, badge, color, player_id_label_th, player_id_label_en, needs_server,
-                       image, topup_url, guide_image, active, sort, fields)
+                       image, topup_url, guide_image, category, active, sort, fields)
     values (${id}, ${input.name}, ${input.badge}, ${input.color}, ${input.playerIdLabelTh},
             ${input.playerIdLabelEn}, ${input.needsServer}, ${input.image}, ${input.topupUrl},
-            ${input.guideImage}, ${input.active}, ${input.sort}, ${JSON.stringify(input.fields)}::jsonb)
+            ${input.guideImage}, ${input.category}, ${input.active}, ${input.sort}, ${JSON.stringify(input.fields)}::jsonb)
     on conflict (id) do update set
       name = excluded.name, badge = excluded.badge, color = excluded.color,
       player_id_label_th = excluded.player_id_label_th, player_id_label_en = excluded.player_id_label_en,
       needs_server = excluded.needs_server, image = excluded.image, topup_url = excluded.topup_url,
-      guide_image = excluded.guide_image, active = excluded.active, sort = excluded.sort,
+      guide_image = excluded.guide_image, category = excluded.category, active = excluded.active, sort = excluded.sort,
       fields = excluded.fields
   `;
   return id;
