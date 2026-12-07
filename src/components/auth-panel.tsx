@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ShineBorder } from "@/components/magic/shine-border";
 import { useLang } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 
@@ -7,7 +8,8 @@ export function AuthPanel({ children }: { children: ReactNode }) {
   const { tx, lang } = useLang();
   const { settings } = useShop();
   return (
-    <div className="auth-wrap">
+    <div className="auth-wrap mu-blur-fade">
+      <ShineBorder width={1} duration={16} color={["#dc2638", "#ffffff99", "#dc2638"]} />
       <aside className="auth-side" aria-hidden="true">
         <img src="/mascot.webp" alt="" className="auth-mascot" width={220} height={220} />
         <p className="auth-side-name">{lang === "en" ? settings.nameEn : settings.nameTh}</p>

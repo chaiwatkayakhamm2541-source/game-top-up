@@ -42,7 +42,7 @@ function ShopHeader() {
           <Link to="/" activeOptions={{ exact: true, includeHash: false }}>
             {tx("หน้าแรก", "Home")}
           </Link>
-          <Link to="/" hash="packs" activeOptions={{ exact: true, includeHash: true }}>
+          <Link to="/" hash="games" activeOptions={{ exact: true, includeHash: true }}>
             {tx("เติมเกม", "Top up")}
           </Link>
           <Link to="/orders">{tx("ติดตามคำสั่งซื้อ", "Track order")}</Link>
@@ -67,7 +67,7 @@ function ShopHeader() {
               {tx("เข้าสู่ระบบ", "Sign in")}
             </Link>
           )}
-          <Link to="/" hash="packs" className="btn btn-primary btn-sm">
+          <Link to="/" hash="games" className="btn btn-primary btn-sm">
             {tx("เติมเลย", "Top up")}
           </Link>
         </div>

@@ -38,7 +38,7 @@ function OrderList() {
   if (!orders) return <p className="muted">{tx("กำลังโหลด…", "Loading…")}</p>;
   if (!orders.length)
     return (
-      <div className="card">
+      <div className="card empty-card">
         <p>{tx("ยังไม่มีออเดอร์", "No orders yet.")}</p>
         <Link to="/" className="btn btn-primary">
           {tx("เลือกเกม", "Choose a game")}

@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { blurFade } from "@/components/magic/blur-fade";
+import { ShineBorder } from "@/components/magic/shine-border";
 import { RazerLinkOrder } from "@/components/razer-link-order";
 import { UidOrder } from "@/components/uid-order";
 import { Baht, GameBadge, ShopShell } from "@/components/shop-shell";
@@ -38,8 +40,12 @@ function GamePage() {
         <section key={category || "-"}>
           {category ? <h3 className="pack-cat">{category}</h3> : null}
           <div className="package-grid">
-            {packs.map((pack) => (
-              <label key={pack.id} className={`package ${pack.id === packageId ? "is-selected" : ""}`}>
+            {packs.map((pack, i) => (
+              <label
+                key={pack.id}
+                className={`package mu-blur-fade ${pack.id === packageId ? "is-selected" : ""}`}
+                style={blurFade(i, 0.03)}
+              >
                 <input
                   type="radio"
                   name="package"
@@ -47,6 +53,7 @@ function GamePage() {
                   checked={pack.id === packageId}
                   onChange={() => setPackageId(pack.id)}
                 />
+                {pack.id === packageId ? <ShineBorder width={2} duration={8} /> : null}
                 {pack.tag ? <span className="pack-tag">{pack.tag}</span> : null}
                 <span className="package-label">{pack.label}</span>
                 <span className="package-price">
