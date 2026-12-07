@@ -21,21 +21,24 @@ function TopupPage() {
   usePageTitle("จ่ายเงินเติม R coin", "Pay for R coin");
   return (
     <ShopShell>
-      <SignInGate
-        fallback={
-          <div className="card">
-            <p>{tx("เข้าสู่ระบบเพื่อดูรายการเติม", "Sign in to see this top-up.")}</p>
-            <LoginLink className="btn btn-primary">{tx("เข้าสู่ระบบ", "Sign in")}</LoginLink>
-          </div>
-        }
-      >
-        <TopupBody />
-      </SignInGate>
+      <div className="narrow-page">
+        <SignInGate
+          fallback={
+            <div className="card">
+              <p>{tx("เข้าสู่ระบบเพื่อดูรายการเติม", "Sign in to see this top-up.")}</p>
+              <LoginLink className="btn btn-primary">{tx("เข้าสู่ระบบ", "Sign in")}</LoginLink>
+            </div>
+          }
+        >
+          <TopupBody />
+        </SignInGate>
+      </div>
     </ShopShell>
   );
 }
 
-const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) =>
+  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function TopupBody() {
   const { tx } = useLang();
@@ -108,7 +111,9 @@ function TopupBody() {
     }
   }
 
-  const left = view.expiresAt ? Math.max(0, Math.floor((new Date(view.expiresAt).getTime() - now) / 1000)) : null;
+  const left = view.expiresAt
+    ? Math.max(0, Math.floor((new Date(view.expiresAt).getTime() - now) / 1000))
+    : null;
   const expired = left === 0 && !view.paid && !view.slipSent;
 
   return (
@@ -127,19 +132,35 @@ function TopupBody() {
         {view.status === "credited" ? (
           <div className="wallet-done mu-pop">
             <span aria-hidden="true">🎉</span>
-            <strong>{tx(`เติม ${view.amount.toLocaleString("en-US")} R สำเร็จ`, `${view.amount.toLocaleString("en-US")} R added`)}</strong>
+            <strong>
+              {tx(
+                `เติม ${view.amount.toLocaleString("en-US")} R สำเร็จ`,
+                `${view.amount.toLocaleString("en-US")} R added`,
+              )}
+            </strong>
             <Link to="/" hash="games" className="btn btn-primary">
               {tx("ไปเลือกเกม", "Choose a game")}
             </Link>
           </div>
         ) : view.status === "rejected" ? (
           <div className="flow-empty">
-            <p>{tx("รายการนี้ไม่ผ่าน (ไม่พบเงินเข้า) ถ้าโอนแล้วติดต่อแอดมิน", "This top-up was rejected. If you paid, contact us.")}</p>
-            <Link to="/wallet" className="btn btn-primary">{tx("เติมใหม่", "Top up again")}</Link>
+            <p>
+              {tx(
+                "รายการนี้ไม่ผ่าน (ไม่พบเงินเข้า) ถ้าโอนแล้วติดต่อแอดมิน",
+                "This top-up was rejected. If you paid, contact us.",
+              )}
+            </p>
+            <Link to="/wallet" className="btn btn-primary">
+              {tx("เติมใหม่", "Top up again")}
+            </Link>
           </div>
         ) : view.paid || view.slipSent ? (
           <div className="topup-status is-waiting wallet-wait">
-            <h2>{view.paid ? tx("เงินเข้าแล้ว รอแอดมินเติมเหรียญ", "Payment received, adding your coins") : tx("ได้รับสลิปแล้ว รอแอดมินตรวจ", "Slip received, we're checking")}</h2>
+            <h2>
+              {view.paid
+                ? tx("เงินเข้าแล้ว รอแอดมินเติมเหรียญ", "Payment received, adding your coins")
+                : tx("ได้รับสลิปแล้ว รอแอดมินตรวจ", "Slip received, we're checking")}
+            </h2>
             <p className="muted">
               {tx(
                 `แอดมินจะเติม ${view.amount.toLocaleString("en-US")} R เข้าบัญชีให้ หน้านี้จะอัปเดตเอง`,
@@ -156,12 +177,22 @@ function TopupBody() {
                 ) : view.qr ? (
                   <img src={view.qr} alt={tx("QR PromptPay", "PromptPay QR")} className="qr" />
                 ) : (
-                  <p className="error">{tx("ร้านยังไม่ได้ตั้งค่าบัญชีรับเงิน", "The shop hasn't set up its payment account yet.")}</p>
+                  <p className="error">
+                    {tx(
+                      "ร้านยังไม่ได้ตั้งค่าบัญชีรับเงิน",
+                      "The shop hasn't set up its payment account yet.",
+                    )}
+                  </p>
                 )}
                 <div className="pay-amount">
                   <span className="muted">{tx("ยอดที่ต้องโอน", "Amount")}</span>
                   <strong>฿{money(view.payAmount)}</strong>
-                  <span className="muted">{tx(`ได้ ${view.amount.toLocaleString("en-US")} R`, `You get ${view.amount.toLocaleString("en-US")} R`)}</span>
+                  <span className="muted">
+                    {tx(
+                      `ได้ ${view.amount.toLocaleString("en-US")} R`,
+                      `You get ${view.amount.toLocaleString("en-US")} R`,
+                    )}
+                  </span>
                   {view.payeeName ? (
                     <span className="muted">
                       {tx("ชื่อบัญชี", "Account")}: {view.payeeName}
@@ -170,11 +201,21 @@ function TopupBody() {
                 </div>
               </div>
               {left !== null && !expired ? (
-                <MissionTimer left={left} total={15 * 60} label={tx("QR หมดเวลาใน", "QR expires in")} tone="gold" />
+                <MissionTimer
+                  left={left}
+                  total={15 * 60}
+                  label={tx("QR หมดเวลาใน", "QR expires in")}
+                  tone="gold"
+                />
               ) : null}
             </div>
             {view.payAmount !== view.amount ? (
-              <p className="hint">{tx("โอนให้ตรงยอดรวมเศษสตางค์ ระบบจะเช็กเงินเข้าให้อัตโนมัติ", "Pay the exact amount including satang; we detect it automatically.")}</p>
+              <p className="hint">
+                {tx(
+                  "โอนให้ตรงยอดรวมเศษสตางค์ ระบบจะเช็กเงินเข้าให้อัตโนมัติ",
+                  "Pay the exact amount including satang; we detect it automatically.",
+                )}
+              </p>
             ) : null}
             {expired ? (
               <Link to="/wallet" search={{ amount: view.amount }} className="btn btn-primary">
@@ -183,17 +224,39 @@ function TopupBody() {
             ) : (
               <div className="slip-box">
                 <p className="slip-title">{tx("แนบสลิปหลังโอน", "Attach the slip after paying")}</p>
-                {slipUrl ? <img src={slipUrl} alt={tx("สลิปที่แนบ", "Attached slip")} className="slip-preview" /> : null}
+                {slipUrl ? (
+                  <img
+                    src={slipUrl}
+                    alt={tx("สลิปที่แนบ", "Attached slip")}
+                    className="slip-preview"
+                  />
+                ) : null}
                 <label className="btn btn-outline">
-                  {slip ? tx("เปลี่ยนรูปสลิป", "Change slip") : tx("เลือกรูปสลิป", "Choose slip image")}
-                  <input type="file" accept="image/*" hidden onChange={(e) => setSlip(e.target.files?.[0] ?? null)} />
+                  {slip
+                    ? tx("เปลี่ยนรูปสลิป", "Change slip")
+                    : tx("เลือกรูปสลิป", "Choose slip image")}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => setSlip(e.target.files?.[0] ?? null)}
+                  />
                 </label>
                 {slip ? (
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void sendSlip()}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy}
+                    onClick={() => void sendSlip()}
+                  >
                     {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งสลิป", "Send slip")}
                   </button>
                 ) : null}
-                {error ? <p className="error" role="alert">{error}</p> : null}
+                {error ? (
+                  <p className="error" role="alert">
+                    {error}
+                  </p>
+                ) : null}
               </div>
             )}
           </>
