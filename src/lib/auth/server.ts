@@ -36,6 +36,7 @@ import { getCookie } from "@tanstack/react-start/server";
 import { createHash, randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { ensureDbReady, getPglite } from "../db";
+import { createResilientPool } from "../pg-pool.server";
 import { emailAndPasswordEnabled } from "./email-password";
 import { sendPasswordResetEmail } from "./mailer.server";
 import { GATE_PROVIDER_ID, gateIdentitySessions } from "./gate-session.server";
@@ -167,12 +168,10 @@ const grokUserInfoUrl = `${issuerBase}/api/auth/oauth2/userinfo`;
 // schema from `migrations/auth/0001_auth.sql`, copied into `migrations/` when
 // the app turns sign-in on.
 function authPool(connectionString: string): Pool {
-  // Neon closes idle connections. Without an error listener a dropped idle
-  // client crashes the function, and the next request can't read the session
-  // (the visitor looks signed out). Short idle timeout = fewer dead sockets.
-  const pool = new Pool({ connectionString, max: 3, idleTimeoutMillis: 10_000 });
-  pool.on("error", (err) => console.error("[auth] idle Postgres client error", err.message));
-  return pool;
+  // Neon closes idle connections (and suspends after a few idle minutes). A
+  // dead pooled connection used to make `/get-session` fail, so the visitor
+  // looked signed out. The resilient pool checks stale connections first.
+  return createResilientPool(Pool, { connectionString, max: 3, idleTimeoutMillis: 10_000 }, "auth");
 }
 const database = databaseUrl
   ? authPool(databaseUrl)

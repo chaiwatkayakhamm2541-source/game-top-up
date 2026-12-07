@@ -64,7 +64,7 @@ and other agents (Codex, Cursor) follow the same rules.
 | Slip amount reader (OCR, fallback) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
 | Automatic payment, no slip (PlernPay) | `src/lib/shop/plernpay.ts` (pure), `plernpay.server.ts`, `startAutoOrder` / `refreshPayment` / `renewPayment` in `orders.server.ts`, `src/components/auto-pay.tsx`, `src/lib/shop/use-auto-order.ts`; columns `orders.pay_*` |
 | SlipOK bank slip check | `src/lib/shop/slipok.ts` (pure), `slipok.server.ts`, `orders.slip_check`, card in ตั้งค่าร้าน (`slipok-card.tsx`) |
-| Sign in / register / forgot password | `src/routes/login.tsx`, `reset-password.tsx`, `src/components/auth-panel.tsx`; reset emails via Gmail SMTP (`SMTP_USER` + `SMTP_PASS`, Vercel only) in `src/lib/auth/mailer.server.ts`. Sessions last 60 days, refreshed daily (`session` in `src/lib/auth/server.ts`) |
+| Sign in / register / forgot password | `src/routes/login.tsx`, `reset-password.tsx`, `src/components/auth-panel.tsx`; reset emails via Gmail SMTP (`SMTP_USER` + `SMTP_PASS`, Vercel only) in `src/lib/auth/mailer.server.ts`. Sessions last 60 days, refreshed daily (`session` in `src/lib/auth/server.ts`). Both Postgres pools use `createResilientPool` (`src/lib/pg-pool.server.ts`): a connection idle over 5 s is checked with `select 1` and replaced if Neon closed it (a dead one made `/get-session` fail, so signed-in customers saw "เข้าสู่ระบบ"; owner 2026-12-07). `useCurrentUserState` retries a failed session check 3 times before showing signed out |
 
 Order numbers: `ORD-{W|L|D}-YYMM-NNNNN` (W web, L LINE, D Discord; YYMM in
 Bangkok time). **One running number per month shared by all channels**
