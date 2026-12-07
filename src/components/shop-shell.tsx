@@ -9,6 +9,8 @@ import { useShop } from "@/lib/shop/use-shop";
 import { amIAdmin } from "@/lib/shop/orders";
 import { RCoin } from "@/components/space/globe";
 import { CartButton } from "@/components/cart-button";
+import { MobileTabBar } from "@/components/mobile-tabbar";
+import { NumberTicker } from "@/components/magic/number-ticker";
 
 export function ShopShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
@@ -16,6 +18,7 @@ export function ShopShell({ children, wide = false }: { children: ReactNode; wid
       <ShopNotice />
       <ShopHeader />
       <main className={wide ? "page page-wide" : "page"}>{children}</main>
+      <MobileTabBar />
     </div>
   );
 }
@@ -129,7 +132,9 @@ function WalletButton() {
   return (
     <Link to="/wallet" className="wallet" aria-label={tx(`R coin ${balance.toFixed(2)} · เติมเครดิต`, `R coin ${balance.toFixed(2)} · top up`)}>
       <RCoin size={30} />
-      <b>{balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>
+      <b>
+        <NumberTicker value={balance} />
+      </b>
       <span className="wallet-plus" aria-hidden="true">
         +
       </span>

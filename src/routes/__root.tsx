@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { LanguageProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/lib/auth/provider";
 import { LegalFooter } from "@/components/legal-footer";
+import { MagicEffects } from "@/components/magic/magic-effects";
 import { NotFoundPage } from "@/components/not-found";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { getShopData } from "@/lib/shop/store";
@@ -63,6 +64,7 @@ function RootComponent() {
             <LanguageProvider>
               <Outlet />
               <LegalFooter />
+              <MagicEffects />
             </LanguageProvider>
           </ShopDataProvider>
         </AuthProvider>
