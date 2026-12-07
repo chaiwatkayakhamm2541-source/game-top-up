@@ -11,7 +11,7 @@ export function AuthPanel({ children }: { children: ReactNode }) {
     <div className="auth-wrap mu-blur-fade">
       <ShineBorder width={1} duration={16} color={["#3fd2ff", "#ffffff99", "#b25cff"]} />
       <aside className="auth-side" aria-hidden="true">
-        <img src="/brand/mascot-full-v1.webp" alt="" className="auth-mascot" width={220} height={220} />
+        <img src="/brand/logo-v1-640.webp" alt="" className="auth-mascot auth-logo" width={640} height={357} />
         <p className="auth-side-name">{lang === "en" ? settings.nameEn : settings.nameTh}</p>
         <ul className="auth-perks">
           <li>{tx("เติมเกมราคาถูก ได้ของไว", "Cheap top-ups, fast delivery")}</li>

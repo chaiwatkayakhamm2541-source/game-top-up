@@ -1245,3 +1245,6 @@ body { background:
 .page:not(:has(.tabs)) .card .wallet-preset.is-on { border-color: #7fe3ff; background: #7fe3ff14; box-shadow: 0 0 0 3px #7fe3ff26; }
 .page:not(:has(.tabs)) .card .wallet-submit b { color: #ffd166; }
 .page > h1, .page > .section-title { font-size: 1.6rem; }
+/* Sign in: the shop logo in place of the mascot (owner 2026-12-07). */
+.auth-mascot.auth-logo { width: min(300px, 92%); }
+@media (max-width: 760px) { .auth-mascot.auth-logo { width: 150px; } }
