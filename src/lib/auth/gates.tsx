@@ -130,3 +130,27 @@ export function UserButton() {
     </div>
   );
 }
+
+/**
+ * Sign-out button on its own (profile page). Same rules as `UserButton`:
+ * hidden when auth is off or the session comes from the preview gate.
+ */
+export function SignOutButton({ className }: { className?: string }) {
+  const { tx } = useLang();
+  const [signingOut, setSigningOut] = useState(false);
+  const gateSession = useSyncExternalStore(subscribeToNothing, hasGateSessionMarker, noGateSessionOnServer);
+  if (!authEnabled || gateSession) return null;
+  return (
+    <button
+      type="button"
+      className={className}
+      disabled={signingOut}
+      onClick={() => {
+        setSigningOut(true);
+        void signOut().catch(() => setSigningOut(false));
+      }}
+    >
+      {signingOut ? tx("กำลังออก…", "Signing out…") : tx("ออกจากระบบ", "Sign out")}
+    </button>
+  );
+}

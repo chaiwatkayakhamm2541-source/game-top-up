@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { LanguageProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/lib/auth/provider";
 import { LegalFooter } from "@/components/legal-footer";
+import { MagicEffects } from "@/components/magic/magic-effects";
 import { NotFoundPage } from "@/components/not-found";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { getShopData } from "@/lib/shop/store";
@@ -17,8 +18,8 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
       { name: "description", content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", "") },
-      { name: "theme-color", content: "#05060b" },
-      // Link-share card (LINE, Facebook, Discord): public/og.png, 1200x630.
+      { name: "theme-color", content: "#0a0f2c" },
+      // Link-share card (LINE, Facebook, Discord): public/brand/og-v1.png, 1200x630 (owner's logo).
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
       { property: "og:title", content: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
@@ -26,22 +27,22 @@ export const Route = createRootRoute({
         property: "og:description",
         content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", ""),
       },
-      { property: "og:image", content: `${loaderData?.siteOrigin ?? ""}/og.png` },
+      { property: "og:image", content: `${loaderData?.siteOrigin ?? ""}/brand/og-v1.png` },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: `${loaderData?.siteOrigin ?? ""}/og.png` },
+      { name: "twitter:image", content: `${loaderData?.siteOrigin ?? ""}/brand/og-v1.png` },
     ],
     links: [
-      { rel: "icon", type: "image/webp", href: "/logo.webp" },
+      { rel: "icon", type: "image/png", href: "/brand/icon-v1-64.png" },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/__grok/icon-180.png" },
+      { rel: "apple-touch-icon", href: "/brand/icon-v1-180.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Chakra+Petch:wght@500;600;700&display=swap",
       },
     ],
   }),
@@ -63,6 +64,7 @@ function RootComponent() {
             <LanguageProvider>
               <Outlet />
               <LegalFooter />
+              <MagicEffects />
             </LanguageProvider>
           </ShopDataProvider>
         </AuthProvider>

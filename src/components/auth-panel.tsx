@@ -9,9 +9,9 @@ export function AuthPanel({ children }: { children: ReactNode }) {
   const { settings } = useShop();
   return (
     <div className="auth-wrap mu-blur-fade">
-      <ShineBorder width={1} duration={16} color={["#dc2638", "#ffffff99", "#dc2638"]} />
+      <ShineBorder width={1} duration={16} color={["#ffffff", "#9fd8ff", "#ffffff55"]} />
       <aside className="auth-side" aria-hidden="true">
-        <img src="/mascot.webp" alt="" className="auth-mascot" width={220} height={220} />
+        <img src="/brand/logo-v1-640.webp" alt="" className="auth-mascot auth-logo" width={640} height={357} />
         <p className="auth-side-name">{lang === "en" ? settings.nameEn : settings.nameTh}</p>
         <ul className="auth-perks">
           <li>{tx("เติมเกมราคาถูก ได้ของไว", "Cheap top-ups, fast delivery")}</li>
