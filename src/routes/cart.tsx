@@ -1,3 +1,4 @@
+import { BUSY_TEXT } from "@/lib/rate-limit";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { QtyStepper } from "@/components/cart-button";
@@ -68,7 +69,9 @@ function CartPage() {
         return;
       }
       setError(
-        result.error === "player"
+        result.error === "busy"
+          ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
+          : result.error === "player"
           ? tx("กรอกข้อมูลไอดีให้ครบทุกเกม", "Fill in the account details for every game")
           : result.error === "package"
             ? tx(

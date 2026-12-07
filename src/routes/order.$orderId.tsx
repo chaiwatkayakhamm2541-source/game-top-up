@@ -1,3 +1,4 @@
+import { BUSY_TEXT } from "@/lib/rate-limit";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Baht, ShopShell } from "@/components/shop-shell";
@@ -110,6 +111,8 @@ function OrderDetail() {
         setMessage(tx("สลิปนี้เคยใช้แล้ว", "This slip was already used."));
       } else if (result.error === "receiver" || result.error === "fake") {
         setMessage(slipProblemText(result.error, tx));
+      } else if (result.error === "busy") {
+        setMessage(tx(BUSY_TEXT.th, BUSY_TEXT.en));
       } else if (result.error === "manual") {
         setMessage(
           tx("ได้รับสลิปแล้ว แอดมินจะตรวจยอดให้", "Slip received. An admin will check it."),
@@ -459,7 +462,9 @@ function CartLinksCard({
     if (r?.ok) onSaved();
     else
       setError(
-        r?.error === "same"
+        r?.error === "busy"
+          ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
+          : r?.error === "same"
           ? tx(
               "มีลิงค์ซ้ำกัน ลิงค์ 1 อันใช้ได้ 1 แพ็ก",
               "Two links are the same: one link per pack",
@@ -528,6 +533,7 @@ function SendLinkCard({ orderId, onSaved }: { orderId: string; onSaved: () => vo
     setError("");
     const r = await setOrderLink({ data: { id: orderId, link } }).catch(() => null);
     if (r?.ok) onSaved();
+    else if (r?.error === "busy") setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
     else setError(tx("ส่งลิงค์ไม่สำเร็จ ลองอีกครั้ง", "Couldn't send the link. Try again."));
   }
   return (

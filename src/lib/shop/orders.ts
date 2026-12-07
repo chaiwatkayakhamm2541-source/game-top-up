@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
+import { allowAction } from "@/lib/rate-limit";
 import { razerLinkOf } from "./razer-link";
 import { ORDER_STATUSES, type OrderStatus } from "./types";
 
@@ -29,6 +30,7 @@ export const createOrder = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data, context }) => {
+    if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
     const { createOrder: create } = await import("./orders.server");
     return create(context.userId, data);
   });
@@ -54,6 +56,7 @@ export const startAutoOrder = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(orderInput)
   .handler(async ({ data, context }) => {
+    if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
     const { startAutoOrder: start } = await import("./orders.server");
     return start(context.userId, data);
   });
@@ -65,6 +68,7 @@ export const setOrderLink = createServerFn({ method: "POST" })
     return { id: str(row.id, 32), link: razerLinkOf(row.link) };
   })
   .handler(async ({ data, context }) => {
+    if (!(await allowAction("link", context.userId))) return { ok: false as const, error: "busy" as const };
     const { setOrderLink: save } = await import("./orders.server");
     return save(context.userId, data.id, data.link);
   });
@@ -89,6 +93,7 @@ export const checkoutCart = createServerFn({ method: "POST" })
     return { lines, fields };
   })
   .handler(async ({ data, context }) => {
+    if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
     const { createCartOrder } = await import("./orders.server");
     return createCartOrder(context.userId, data);
   });
@@ -104,6 +109,7 @@ export const setCartLinks = createServerFn({ method: "POST" })
     return { id: str(row.id, 32), links };
   })
   .handler(async ({ data, context }) => {
+    if (!(await allowAction("link", context.userId))) return { ok: false as const, error: "busy" as const };
     const { setCartLinks: save } = await import("./orders.server");
     return save(context.userId, data.id, data.links);
   });
@@ -112,6 +118,7 @@ export const renewPayment = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))
   .handler(async ({ data, context }) => {
+    if (!(await allowAction("renew", context.userId))) return { ok: false as const, error: "busy" as const };
     const { renewPayment: renew } = await import("./orders.server");
     return renew(context.userId, data.id);
   });
@@ -145,6 +152,7 @@ export const submitSlip = createServerFn({ method: "POST" })
     return { id: str(row.id, 32), imageHash: valid ? imageHash : "", image: valid ? image : "" };
   })
   .handler(async ({ data, context }) => {
+    if (!(await allowAction("slip", context.userId))) return { ok: false as const, error: "busy" as const };
     if (!data.imageHash) return { ok: false as const, error: "invalid" as const };
     const { attachSlip } = await import("./orders.server");
     return attachSlip(context.userId, data.id, data.imageHash, data.image);

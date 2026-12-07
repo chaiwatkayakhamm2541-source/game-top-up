@@ -1,3 +1,4 @@
+import { BUSY_TEXT } from "@/lib/rate-limit";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Baht } from "@/components/shop-shell";
@@ -101,6 +102,7 @@ export function RazerLinkOrder({
     if (auto.on && auto.orderId) {
       const saved = await setOrderLink({ data: { id: auto.orderId, link } }).catch(() => null);
       setBusy(false);
+      if (saved?.ok === false && saved.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
       if (!saved?.ok) return setError(tx("ส่งลิงค์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the link. Try again."));
       await navigate({ to: "/order/$orderId", params: { orderId: auto.orderId } });
       return;
@@ -118,6 +120,7 @@ export function RazerLinkOrder({
         data: { gameId: game.id, packageId: selected.id, fields: [], razerLink: link },
       });
       if (!result.ok) {
+        if (result.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
         setError(tx("ส่งออเดอร์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the order. Try again."));
         return;
       }

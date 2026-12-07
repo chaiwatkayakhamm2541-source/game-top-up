@@ -288,6 +288,26 @@ export const auth = betterAuth({
       }
     : {}),
 
+  // Bot / abuse protection without CAPTCHA (owner 2026-12-07). Counted per
+  // visitor IP in the database ("rateLimit", migration 0016) so the limits hold
+  // across every Vercel instance. Better Auth turns this on in production only.
+  // Limits stay loose enough for customers who share a mobile network IP.
+  rateLimit: {
+    storage: "database",
+    window: 60,
+    max: 120,
+    customRules: {
+      // Read on every page: cheap and not a target, skip the DB write.
+      "/get-session": false,
+      "/sign-in/email": { window: 300, max: 15 },
+      "/sign-in/social": { window: 60, max: 10 },
+      "/sign-up/email": { window: 900, max: 5 },
+      // Each one sends a Gmail email (Gmail allows ~500 a day).
+      "/request-password-reset": { window: 900, max: 3 },
+      "/reset-password": { window: 600, max: 10 },
+    },
+  },
+
   // `__Host-` prefixed cookies: the browser REFUSES any same-named cookie that
   // carries a `Domain` attribute, so a sibling `*.grok.me` app cannot "toss" a
   // `Domain=.grok.me` session cookie onto this app. `__Host-` requires Secure +
@@ -297,6 +317,9 @@ export const auth = betterAuth({
   // `http://localhost`, so local dev still works.)
   advanced: {
     useSecureCookies: false,
+    // Vercel sets these to the visitor's real IP (it overwrites any value the
+    // browser sends), so rate limits count per visitor, not one shared bucket.
+    ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"] },
     defaultCookieAttributes: { secure: true, sameSite: "lax", path: "/" },
     cookies: {
       session_token: { name: SESSION_TOKEN_COOKIE },
