@@ -896,3 +896,20 @@ html { background: #05060b url("/stars.svg") repeat; background-size: 640px; }
   .topbar-tools .btn-sm { padding: .35rem .55rem; font-size: .8rem; }
   .topbar .lang-btn { padding: .25rem .4rem; }
 }
+
+/* Home game picker views (owner 2026-12-07): all games in one grid first,
+   then "แยกหมวด" (grouped) or one category from the filter chips. */
+.cat-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: -.6rem 0 1.4rem; }
+.cat-filter button { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem 1rem; color: #c9ced6; background: #ffffff08;
+  border: 1px solid #ffffff1f; font: 600 .9rem var(--font-display); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.cat-filter button:hover { background: #ffffff14; color: #fff; }
+.cat-filter button[aria-pressed="true"] { background: linear-gradient(180deg, #dc2638, #9e1526); border-color: transparent; color: #fff; }
+.cat-filter small { font: 600 .75rem var(--font-tech); color: var(--color-gold); }
+.cat-filter button[aria-pressed="true"] small { color: #ffe9b3; }
+.cat-filter-sep { width: 1px; height: 1.4rem; margin: 0 .3rem; background: #ffffff26; }
+.unit-all .unit-grid { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); }
+@media (width < 760px) {
+  .cat-filter { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding: 0 1rem .3rem; scrollbar-width: none; }
+  .cat-filter button { flex: none; }
+  .unit-all .unit-grid { grid-template-columns: repeat(2, 1fr); }
+}

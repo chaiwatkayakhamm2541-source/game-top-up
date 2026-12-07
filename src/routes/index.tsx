@@ -106,11 +106,16 @@ function groupGames(games: Game[]) {
   return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
+/** "all" = every game in one grid (default, owner 2026-12-07), "grouped" = one block per category, else one category. */
+type GameView = "all" | "grouped" | string;
+
 function GameGrid({ games }: { games: Game[] }) {
   const { tx } = useLang();
   const navigate = useNavigate();
+  const [view, setView] = useState<GameView>("all");
   const groups = groupGames(games);
-  const keyOf = new Map(groups.flatMap(([, list]) => list).map((game, i) => [game.id, HOTKEYS[i] ?? ""]));
+  // Hotkeys follow the "all" order so a game keeps its key whatever the view.
+  const keyOf = new Map(games.map((game, i) => [game.id, HOTKEYS[i] ?? ""]));
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -125,6 +130,18 @@ function GameGrid({ games }: { games: Game[] }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const catLabel = (key: string) => key || "OTHER";
+  const unitList = (list: Game[]) => (
+    <ul className="unit-grid">
+      {list.map((game, i) => (
+        <li key={game.id} className="mu-blur-fade" style={blurFade(i, 0.04, 0.05)}>
+          <UnitCard game={game} hotkey={keyOf.get(game.id) ?? ""} />
+        </li>
+      ))}
+    </ul>
+  );
+  const picked = view !== "all" && view !== "grouped" ? groups.find(([key]) => key === view) : undefined;
+
   return (
     <section id="games" aria-labelledby="games-title" className="section">
       <div className="space-head">
@@ -132,30 +149,45 @@ function GameGrid({ games }: { games: Game[] }) {
         <span className="space-line" />
       </div>
       {!games.length ? <p className="card muted">{tx("ยังไม่มีเกมในร้าน", "No games yet.")}</p> : null}
-      <div className="cats">
-        {groups.map(([key, list], gi) => {
-          const sub = CATEGORY_TH[key];
-          return (
-            <section key={key || "other"} className="cat mu-blur-fade" style={blurFade(gi, 0.08, 0.1)} aria-label={key || tx("อื่นๆ", "Other")}>
-              <div className="cat-head">
-                <b>{key || "OTHER"}</b>
-                <span>{sub ? tx(sub[0], sub[1]) : key ? "" : tx("อื่นๆ", "Other")}</span>
-                <i />
-                <small>
-                  {list.length} {tx("เกม", list.length === 1 ? "game" : "games")}
-                </small>
-              </div>
-              <ul className="unit-grid">
-                {list.map((game) => (
-                  <li key={game.id}>
-                    <UnitCard game={game} hotkey={keyOf.get(game.id) ?? ""} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+      {games.length ? (
+        <div className="cat-filter" role="group" aria-label={tx("เลือกหมวด", "Filter by category")}>
+          <button type="button" aria-pressed={view === "all"} onClick={() => setView("all")}>
+            {tx("ทั้งหมด", "All")} <small>{games.length}</small>
+          </button>
+          <button type="button" aria-pressed={view === "grouped"} onClick={() => setView("grouped")}>
+            {tx("แยกหมวด", "By category")}
+          </button>
+          <span className="cat-filter-sep" aria-hidden="true" />
+          {groups.map(([key, list]) => (
+            <button key={key || "other"} type="button" aria-pressed={view === key} onClick={() => setView(key)}>
+              {catLabel(key)} <small>{list.length}</small>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {view === "all" ? <div className="unit-all">{unitList(games)}</div> : null}
+
+      {view === "grouped" || picked ? (
+        <div className="cats">
+          {(picked ? [picked] : groups).map(([key, list], gi) => {
+            const sub = CATEGORY_TH[key];
+            return (
+              <section key={key || "other"} className="cat mu-blur-fade" style={blurFade(gi, 0.08, 0.1)} aria-label={catLabel(key)}>
+                <div className="cat-head">
+                  <b>{catLabel(key)}</b>
+                  <span>{sub ? tx(sub[0], sub[1]) : key ? "" : tx("อื่นๆ", "Other")}</span>
+                  <i />
+                  <small>
+                    {list.length} {tx("เกม", list.length === 1 ? "game" : "games")}
+                  </small>
+                </div>
+                {unitList(list)}
+              </section>
+            );
+          })}
+        </div>
+      ) : null}
     </section>
   );
 }
