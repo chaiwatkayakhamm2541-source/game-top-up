@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { interpretSlipOk, receiverMatches } from "./slipok.ts";
+import { interpretSlipOk, readSlipOkEnv, receiverMatches } from "./slipok.ts";
 
 const okBody = (amount: number, proxy = "xxx-xxx-5678") => ({
   success: true,
@@ -50,4 +50,26 @@ test("receiver digits", () => {
   assert.equal(receiverMatches("xxx-x-x5678-x", "0812345678"), null);
   assert.equal(receiverMatches("xxx-xxx-0000", "0812345678"), false);
   assert.equal(receiverMatches(null, "0812345678"), null);
+});
+
+test("readSlipOkEnv: plain values", () => {
+  assert.deepEqual(readSlipOkEnv("12345", "SLIPOKABC"), { ok: true, branch: "12345", key: "SLIPOKABC" });
+});
+test("readSlipOkEnv: strips quotes, NAME= prefixes and spaces", () => {
+  assert.deepEqual(readSlipOkEnv(' SLIPOK_BRANCH_ID="12345" ', "SLIPOK_API_KEY=SLIP OKABC"), {
+    ok: true,
+    branch: "12345",
+    key: "SLIPOKABC",
+  });
+});
+test("readSlipOkEnv: branch from a pasted API URL", () => {
+  assert.deepEqual(readSlipOkEnv("https://api.slipok.com/api/line/apikey/67890", "k"), {
+    ok: true,
+    branch: "67890",
+    key: "k",
+  });
+});
+test("readSlipOkEnv: names what is wrong", () => {
+  assert.deepEqual(readSlipOkEnv("", undefined), { ok: false, problems: ["branch-missing", "key-missing"] });
+  assert.deepEqual(readSlipOkEnv("สาขา 1", "k"), { ok: false, problems: ["branch-format"] });
 });
