@@ -661,14 +661,16 @@ body { background: transparent; }
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude;
   animation: mu-shine var(--mu-shine-duration, 14s) linear infinite; }
 @keyframes mu-shine { 0% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } 100% { background-position: 0% 0%; } }
-/* Sheen on the main button: a soft white glint passes every few seconds. */
-.mu-sheen { position: relative; overflow: hidden; isolation: isolate; }
-.mu-sheen::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+/* Sheen on the main buttons: a soft white glint passes every few seconds.
+   Also on the wizard's enabled "next"/"send" buttons and the login button. */
+.mu-sheen, .step-nav .btn-primary:not(:disabled), .flow-card .btn-lg:not(:disabled), .auth-submit:not(:disabled) { position: relative; overflow: hidden; isolation: isolate; }
+:is(.mu-sheen, .step-nav .btn-primary:not(:disabled), .flow-card .btn-lg:not(:disabled), .auth-submit:not(:disabled))::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(110deg, transparent 35%, #ffffff55 50%, transparent 65%); background-size: 250% 100%;
   animation: mu-sheen 4.5s ease-in-out 1s infinite; }
 @keyframes mu-sheen { 0% { background-position: 150% 0; } 35%, 100% { background-position: -50% 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .mu-blur-fade, .mu-shine, .mu-sheen::after { animation: none; }
+  .mu-blur-fade, .mu-shine, .mu-pop, .page:not(.page-wide) > * { animation: none !important; }
+  :is(.mu-sheen, .step-nav .btn-primary, .flow-card .btn-lg, .auth-submit)::after { animation: none !important; }
   .mu-marquee-track { animation: none; }
   .mu-marquee { flex-wrap: wrap; justify-content: center; mask-image: none; }
   .mu-marquee-track[aria-hidden] { display: none; }
@@ -688,3 +690,54 @@ a.cover-card.is-live { box-shadow: 0 10px 30px -12px #dc263899; }
 .page-wide .how-steps li .muted { color: #b5bac1; }
 /* Track card heading was dark-on-dark (hidden). */
 .page-wide .card.track-card h3 { color: #fff; }
+
+/* ── Whole site (owner 2026-12-07: "ลองทำทั้งเว็บ") ── */
+/* Every inner page eases in like the home page. */
+.page:not(.page-wide) > * { animation: mu-blur-fade .45s ease-out both; }
+.page:not(.page-wide) > :nth-child(2) { animation-delay: .06s; }
+.page:not(.page-wide) > :nth-child(n+3) { animation-delay: .12s; }
+
+/* Pack picker: tag sits on the card's top edge so long names don't wrap
+   around it; the chosen pack gets the shine border. */
+.package-grid { row-gap: .9rem; margin-top: .75rem; }
+.package .pack-tag { top: -.6rem; right: .6rem; box-shadow: 0 2px 6px -2px #dc2638aa; }
+.package:has(.pack-tag) .package-label { padding-right: 0; }
+.package { transition: transform .15s, box-shadow .15s, border-color .15s; }
+.package:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -12px #1a1c2066; }
+.package.is-selected { background: #fff5f6; transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .package, .package:hover, .package.is-selected { transition: none; transform: none; } }
+
+/* Login card: thin red light around the frame. */
+.auth-wrap { position: relative; }
+
+/* Order done: the check mark pops in with one ring. */
+.topup-status.is-done .topup-icon { position: relative; animation: mu-pop .5s cubic-bezier(.3,1.6,.5,1) both; }
+.topup-status.is-done .topup-icon::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ok) 60%, transparent); animation: mu-ring 1.2s ease-out .3s both; }
+@keyframes mu-pop { from { transform: scale(.3); opacity: 0; } }
+@keyframes mu-ring { to { box-shadow: 0 0 0 18px transparent; } }
+@media (prefers-reduced-motion: reduce) { .topup-status.is-done .topup-icon, .topup-status.is-done .topup-icon::after { animation: none; } }
+
+/* Header when signed in: the name and "ออก" were dark on the dark bar. */
+.topbar .account-name { color: #fff; }
+.topbar .account-out { color: #b5bac1; }
+.topbar .account-out:hover { color: #fff; }
+
+/* Admin tabs and filter chips on the dark page (were light-on-white / dark-on-dark). */
+.page .tabs { border-bottom-color: #ffffff1f; }
+.page .tab { color: #b5bac1; }
+.page .tab:hover { color: #fff; }
+.page .tab.is-selected { color: #fff; }
+.page .chip { background: #2b2d31; border-color: #ffffff1f; color: #d9dbdf; }
+.page .chip:hover:not(.is-selected) { border-color: #ffffff40; color: #fff; }
+.page .chip.is-selected { background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
+
+/* Empty "my orders": room between the line and the button. */
+.empty-card { display: grid; justify-items: start; gap: .75rem; }
+.empty-card p { margin: 0; }
+
+/* Admin settings: section titles sat on the card's top edge, half on the dark
+   page (unreadable). Float the legend so it becomes the card's own heading. */
+.admin-form fieldset.card > legend { float: left; width: 100%; padding: 0 0 .25rem; margin-bottom: .25rem;
+  font-family: var(--font-display); font-size: 1.15rem; color: var(--color-ink); border-bottom: 1px solid var(--color-line); }
+.admin-form fieldset.card > legend + * { clear: both; }
