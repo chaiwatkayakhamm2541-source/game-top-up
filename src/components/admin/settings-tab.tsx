@@ -1,14 +1,14 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useLang } from "@/lib/i18n";
-import { adminGetSettings, adminSaveSettings } from "@/lib/shop/store";
+import { adminGetSettings, adminSaveSettings, adminTestDiscord } from "@/lib/shop/store";
 import { SlipOkCard } from "./slipok-card";
 import { SupplierRateCard } from "./supplier-rate-card";
 import type { BadgeSettings } from "@/lib/shop/pack-sales";
-import type { CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
+import type { AlertSettings, CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
 
-type Form = ShopSettings & PaymentSettings & CostSettings & BadgeSettings;
-type TextKey = Exclude<keyof Form, "showSold" | "autoBadges">;
+type Form = ShopSettings & PaymentSettings & CostSettings & BadgeSettings & AlertSettings & { discordFromEnv: boolean };
+type TextKey = Exclude<keyof Form, "showSold" | "autoBadges" | "discordFromEnv">;
 
 export function SettingsTab() {
   const { tx } = useLang();
@@ -52,6 +52,13 @@ export function SettingsTab() {
       if (result.ok) {
         setMessage(tx("บันทึกแล้ว", "Saved"));
         await router.invalidate();
+      } else if (result.error === "discord") {
+        setMessage(
+          tx(
+            "ลิงก์ Discord ไม่ถูกต้อง ต้องเป็น https://discord.com/api/webhooks/...",
+            "Discord link must look like https://discord.com/api/webhooks/...",
+          ),
+        );
       } else if (result.error === "promptpay") {
         setMessage(tx("PromptPay ต้องเป็นเบอร์ 10 หลัก หรือเลข 13 หลัก", "PromptPay must be a 10-digit phone or 13-digit ID"));
       } else {
@@ -74,6 +81,23 @@ export function SettingsTab() {
         {field("taglineEn", tx("คำโปรยหน้าแรก (อังกฤษ)", "Tagline (English)"))}
         {field("contactUrl", tx("ลิงก์ติดต่อร้าน (LINE / Facebook)", "Contact link"), "https://...")}
         {field("noticeTh", tx("ประกาศบนสุดของเว็บ", "Banner notice"), tx("เว้นว่างถ้าไม่ต้องการ", "Leave empty for none"), true)}
+      </fieldset>
+      <fieldset className="card">
+        <legend>{tx("แจ้งเตือนแอดมินเมื่อมีออเดอร์", "Order alerts for admins")}</legend>
+        <p className="muted">
+          {tx(
+            "ส่งข้อความเข้าห้อง Discord ทันทีเมื่อ เงินเข้า / ลูกค้าแนบสลิป / ลูกค้าส่งลิงก์ Razer จะได้เติมทันใน 15 นาที วิธีเอาลิงก์: ห้อง Discord → แก้ไขช่อง (รูปเฟือง) → การเชื่อมต่อ (Integrations) → Webhooks → สร้าง Webhook → คัดลอก URL",
+            "Posts to a Discord channel as soon as money arrives, a slip is attached or a Razer link is sent. Get the link: channel settings → Integrations → Webhooks → New Webhook → Copy URL.",
+          )}
+        </p>
+        {field(
+          "discordWebhook",
+          tx("ลิงก์ Webhook ของห้อง Discord", "Discord channel webhook URL"),
+          form.discordFromEnv && !form.discordWebhook
+            ? tx("ตอนนี้ใช้ DISCORD_WEBHOOK_URL จาก Vercel อยู่", "Using DISCORD_WEBHOOK_URL from Vercel")
+            : tx("เว้นว่าง = ไม่แจ้งเตือน (กดบันทึกก่อน แล้วค่อยกดทดสอบ)", "Empty = no alerts (save first, then test)"),
+        )}
+        <DiscordTest />
       </fieldset>
       <fieldset className="card">
         <legend>{tx("บัญชีรับเงิน PromptPay", "PromptPay account")}</legend>
@@ -145,5 +169,35 @@ export function SettingsTab() {
         {message ? <span role="status">{message}</span> : null}
       </div>
     </form>
+  );
+}
+
+/** "ส่งทดสอบ": a sample alert to the saved Discord channel. */
+function DiscordTest() {
+  const { tx } = useLang();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState("");
+  async function send() {
+    setBusy(true);
+    setResult("");
+    const r = await adminTestDiscord().catch(() => null);
+    setBusy(false);
+    if (!r) return setResult(tx("✗ ส่งไม่สำเร็จ ลองอีกครั้ง", "✗ Couldn't send. Try again."));
+    if (r.ok) return setResult(tx("✓ ส่งแล้ว ดูในห้อง Discord", "✓ Sent. Check the Discord channel."));
+    if (r.error === "off")
+      return setResult(tx("✗ ยังไม่มีลิงก์ Webhook ใส่ลิงก์แล้วกดบันทึกก่อน", "✗ No webhook yet. Paste it and save first."));
+    setResult(tx(`✗ Discord ไม่รับ: ${r.error} (ลิงก์อาจถูกลบ ลองสร้าง Webhook ใหม่)`, `✗ Discord refused: ${r.error}`));
+  }
+  return (
+    <div>
+      <button type="button" className="btn btn-outline btn-sm" onClick={() => void send()} disabled={busy}>
+        {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งแจ้งเตือนทดสอบ", "Send a test alert")}
+      </button>
+      {result ? (
+        <small role="status" className="hint" style={{ display: "block" }}>
+          {result}
+        </small>
+      ) : null}
+    </div>
   );
 }

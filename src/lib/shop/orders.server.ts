@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { notifyOrder } from "./admin-notify.server";
 import QRCode from "qrcode";
 import { getSql, type Sql } from "@/lib/db";
 import { checkFieldValues } from "./game-fields";
@@ -238,7 +239,9 @@ export async function setOrderLink(userId: string, id: string, link: string) {
     where id = ${id} and user_id = ${userId} and status in ('pending', 'slip_ok') and razer_link is null
     returning id
   `;
-  return rows.length ? { ok: true as const } : { ok: false as const, error: "closed" as const };
+  if (!rows.length) return { ok: false as const, error: "closed" as const };
+  await notifyOrder(id, "link");
+  return { ok: true as const };
 }
 
 /** New QR on the same order after the old one expired. */
@@ -272,11 +275,13 @@ async function markPaid(sql: Sql, row: Row) {
     transRef: row.pay_ref,
     amount: num(row.pay_amount),
   };
-  await sql`
+  const updated = await sql<{ id: string }>`
     update orders set status = 'slip_ok', paid_at = now(), slip_amount = ${row.pay_amount},
       slip_check = ${JSON.stringify(check)}::jsonb, updated_at = now()
     where id = ${row.id} and status = 'pending'
+    returning id
   `;
+  if (updated.length) await notifyOrder(row.id, "paid");
 }
 
 /** Ask PlernPay whether the money arrived (at most every 10 s per order). */
@@ -398,11 +403,13 @@ export async function setCartLinks(userId: string, id: string, links: string[][]
     label: `${l.gameName} · ${l.packageLabel} ×${l.qty}`,
     value: l.fields ? l.fields.map((f) => f.value).join(" · ") : l.links.join("\n"),
   }));
-  await sql`
+  const saved = await sql<{ id: string }>`
     update orders set items = ${JSON.stringify(items)}::jsonb, account_info = ${JSON.stringify(summary)}::jsonb,
       razer_link = ${all.join("\n")}, updated_at = now()
     where id = ${id} and user_id = ${userId} and razer_link is null
+    returning id
   `;
+  if (saved.length) await notifyOrder(id, "link");
   return { ok: true as const };
 }
 
@@ -482,11 +489,13 @@ export async function attachSlip(userId: string, id: string, imageHash: string, 
   if (result.ok || result.error === "amount" || result.error === "manual") {
     const sql = await getSql();
     const kept = await sql<{ id: string }>`select id from orders where id = ${id} and user_id = ${userId} and slip_hash = ${imageHash}`;
-    if (kept.length)
+    if (kept.length) {
       await sql`
         insert into order_slips (order_id, image) values (${id}, ${image})
         on conflict (order_id) do update set image = excluded.image, created_at = now()
       `;
+      await notifyOrder(id, "slip");
+    }
   }
   return result;
 }

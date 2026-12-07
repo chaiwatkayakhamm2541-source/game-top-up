@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { LoginLink } from "@/components/login-link";
 import { useEffect, useState } from "react";
 import { AdminsTab } from "@/components/admin/admins-tab";
 import { CatalogTab } from "@/components/admin/catalog-tab";
@@ -29,9 +30,9 @@ function AdminPage() {
       <h1 className="section-title">{tx("หลังร้าน", "Admin")}</h1>
       <SignInGate
         fallback={
-          <Link to="/login" className="btn btn-primary">
+          <LoginLink className="btn btn-primary">
             {tx("เข้าสู่ระบบ", "Sign in")}
-          </Link>
+          </LoginLink>
         }
       >
         <AdminBody />

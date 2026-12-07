@@ -1,8 +1,10 @@
 import { BUSY_TEXT } from "@/lib/rate-limit";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { LoginLink } from "@/components/login-link";
+import { readDraft, writeDraft } from "@/lib/form-draft";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AutoPayStep } from "@/components/auto-pay";
-import { PayBox, StepHead, StepNav } from "@/components/razer-link-order";
+import { PackSummary, PayBox, StepHead, StepNav } from "@/components/razer-link-order";
 import { useAutoOrder } from "@/lib/shop/use-auto-order";
 import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -20,10 +22,12 @@ export function UidOrder({
   game,
   packageId,
   packageGrid,
+  resumeStep,
 }: {
   game: Game;
   packageId: string;
   packageGrid: ReactNode;
+  resumeStep?: number;
 }) {
   const { tx } = useLang();
   const navigate = useNavigate();
@@ -36,6 +40,21 @@ export function UidOrder({
   const [slipUrl, setSlipUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Keep what the customer typed if they leave to sign in and come back.
+  const draftName = `uid:${game.id}`;
+  const restored = useRef(false);
+  useEffect(() => {
+    const draft = readDraft<{ values: string[]; confirmed: boolean }>(draftName);
+    if (draft && Array.isArray(draft.values) && draft.values.length === fields.length) {
+      setValues(draft.values.map((v) => String(v ?? "")));
+      setConfirmed(Boolean(draft.confirmed));
+    }
+    restored.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftName]);
+  useEffect(() => {
+    if (restored.current) writeDraft(draftName, { values, confirmed });
+  }, [draftName, values, confirmed]);
   const valuesOk = checkFieldValues(fields, values) !== null;
   const accountOk = valuesOk && confirmed;
   const auto = useAutoOrder(game.id, selected?.id ?? null, values, Boolean(user) && accountOk);
@@ -60,6 +79,18 @@ export function UidOrder({
     setStep(Math.max(1, Math.min(n, maxStep)));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  // Back from /login (?step=N): reopen that step once the earlier ones are done again.
+  const resume = useRef(resumeStep ?? 0);
+  useEffect(() => {
+    if (resume.current && maxStep >= resume.current) {
+      setStep(resume.current);
+      resume.current = 0;
+    }
+  }, [maxStep]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => (resume.current = 0), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
   // Picking a pack finishes step 1: move on to the UID.
   const lastPack = useRef(packageId);
   useEffect(() => {
@@ -139,7 +170,11 @@ export function UidOrder({
             sub={tx("แตะแพ็กที่ต้องการ แล้วไปหน้ากรอก UID อัตโนมัติ", "Tap a pack to go on to your UID")}
           />
           {game.packages.length ? packageGrid : <p className="flow-empty">{tx("เกมนี้ยังไม่มีแพ็ก", "No packs yet")}</p>}
-          <StepNav next={selected ? () => go(2) : undefined} nextLabel={tx("ถัดไป: กรอก UID", "Next: your UID")} />
+          <StepNav
+            next={selected ? () => go(2) : undefined}
+            nextLabel={tx("ถัดไป: กรอก UID", "Next: your UID")}
+            summary={selected ? <PackSummary label={selected.label} price={selected.price} /> : undefined}
+          />
         </section>
       ) : null}
 
@@ -208,9 +243,9 @@ export function UidOrder({
             <div className="flow-empty">
               <p>{tx("เข้าสู่ระบบก่อนโอน เพื่อให้ออเดอร์ผูกกับบัญชีคุณ", "Sign in before paying so the order is linked to you.")}</p>
               {isPending ? null : (
-                <Link to="/login" className="btn btn-primary">
+                <LoginLink next={`/game/${game.id}?pack=${encodeURIComponent(packageId)}&step=3`} className="btn btn-primary">
                   {tx("เข้าสู่ระบบ", "Sign in")}
-                </Link>
+                </LoginLink>
               )}
             </div>
           ) : selected && (auto.on || auto.loading) ? (

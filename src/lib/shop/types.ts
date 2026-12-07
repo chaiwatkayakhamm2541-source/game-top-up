@@ -157,6 +157,12 @@ export type PaymentSettings = {
   promptPayName: string;
 };
 
+/** Admin only: where new-order alerts go. */
+export type AlertSettings = {
+  /** Discord channel webhook URL; empty = DISCORD_WEBHOOK_URL in Vercel, or no alerts. */
+  discordWebhook: string;
+};
+
 /** Admin-only: how package costs are computed (like the sheet's rate cells). */
 export type CostSettings = {
   /** Baht per 1 USD you actually pay. 0 = unknown. */

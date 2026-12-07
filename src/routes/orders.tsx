@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { LoginLink } from "@/components/login-link";
 import { useEffect, useState } from "react";
 import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
@@ -16,9 +17,9 @@ function OrdersPage() {
       <h1 className="section-title">{tx("ออเดอร์ของฉัน", "My orders")}</h1>
       <SignInGate
         fallback={
-          <Link to="/login" className="btn btn-primary">
+          <LoginLink className="btn btn-primary">
             {tx("เข้าสู่ระบบ", "Sign in")}
-          </Link>
+          </LoginLink>
         }
       >
         <OrderList />
