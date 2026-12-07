@@ -1,0 +1,74 @@
+/**
+ * Admin alerts in a Discord channel (owner 2026-12-07: admins must know about a
+ * paid order right away to top up within 15 minutes). Pure helpers; the sender
+ * is admin-notify.server.ts.
+ */
+
+/** A Discord channel webhook URL (Server settings → Integrations → Webhooks → Copy URL). */
+export function isDiscordWebhook(url: string): boolean {
+  try {
+    const u = new URL(url.trim());
+    return (
+      u.protocol === "https:" &&
+      /^(?:ptb\.|canary\.)?discord(?:app)?\.com$/i.test(u.hostname) &&
+      /^\/api\/webhooks\/\d+\/[\w-]+\/?$/.test(u.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export type AlertEvent = "paid" | "slip" | "link" | "test";
+
+export type AlertOrder = {
+  id: string;
+  lines: string[];
+  price: number;
+  /** Payment state in words, e.g. "PlernPay ยืนยันเงินเข้าแล้ว". */
+  payment: string;
+  /** Link games: whether the Razer link(s) are in. */
+  needsLink: boolean;
+  hasLink: boolean;
+};
+
+const TITLE: Record<AlertEvent, string> = {
+  paid: "💰 เงินเข้าแล้ว",
+  slip: "🧾 ลูกค้าแนบสลิป รอตรวจ",
+  link: "🔗 ลูกค้าส่งลิงก์ Razer แล้ว",
+  test: "🔔 ทดสอบแจ้งเตือน",
+};
+
+const COLOR: Record<AlertEvent, number> = { paid: 0x22c55e, slip: 0xf59e0b, link: 0x3b82f6, test: 0xdc2638 };
+
+const baht = (n: number) => `฿${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/** Discord webhook body. No customer email, costs or the Razer link itself: the channel only says what to do. */
+export function orderAlert(event: AlertEvent, order: AlertOrder, siteOrigin: string) {
+  const next =
+    order.needsLink && !order.hasLink
+      ? "รอลูกค้าส่งลิงก์ Razer ก่อนเติม"
+      : event === "slip"
+        ? "เช็กเงินเข้าบัญชีธนาคาร แล้วเติมให้ลูกค้า"
+        : "เติมให้ลูกค้า แล้วกด \"เติมแล้ว\" ใน /admin";
+  const adminUrl = siteOrigin ? `${siteOrigin}/admin` : "";
+  return {
+    username: "RTS SHOP",
+    allowed_mentions: { parse: [] as string[] },
+    embeds: [
+      {
+        title: cut(`${TITLE[event]} · ${order.id}`, 250),
+        url: adminUrl || undefined,
+        color: COLOR[event],
+        fields: [
+          { name: "รายการ", value: cut(order.lines.join("\n") || "-", 1000) },
+          { name: "ยอด", value: baht(order.price), inline: true },
+          { name: "การจ่ายเงิน", value: cut(order.payment || "-", 200), inline: true },
+          { name: "ต้องทำ", value: next },
+        ],
+        footer: adminUrl ? { text: "เปิด /admin → ออเดอร์" } : undefined,
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}

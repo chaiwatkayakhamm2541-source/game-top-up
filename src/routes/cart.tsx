@@ -1,6 +1,8 @@
 import { BUSY_TEXT } from "@/lib/rate-limit";
+import { LoginLink } from "@/components/login-link";
+import { readDraft, writeDraft } from "@/lib/form-draft";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QtyStepper } from "@/components/cart-button";
 import { Baht, GameBadge, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
@@ -28,6 +30,19 @@ function CartPage() {
   const navigate = useNavigate();
   const [values, setValues] = useState<Record<string, string[]>>({});
   const [confirmed, setConfirmed] = useState(false);
+  // Keep the UID boxes if the customer leaves to sign in and comes back.
+  const restored = useRef(false);
+  useEffect(() => {
+    const draft = readDraft<{ values: Record<string, string[]>; confirmed: boolean }>("cart");
+    if (draft && draft.values && typeof draft.values === "object") {
+      setValues(draft.values);
+      setConfirmed(Boolean(draft.confirmed));
+    }
+    restored.current = true;
+  }, []);
+  useEffect(() => {
+    if (restored.current) writeDraft("cart", { values, confirmed });
+  }, [values, confirmed]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -222,9 +237,9 @@ function CartPage() {
             </label>
             <SignInGate
               fallback={
-                <Link to="/login" className="btn btn-primary btn-lg">
+                <LoginLink className="btn btn-primary btn-lg">
                   {tx("เข้าสู่ระบบเพื่อจ่ายเงิน", "Sign in to pay")}
-                </Link>
+                </LoginLink>
               }
             >
               <button

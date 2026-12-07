@@ -1,5 +1,6 @@
 import { BUSY_TEXT } from "@/lib/rate-limit";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { LoginLink } from "@/components/login-link";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -21,10 +22,12 @@ export function RazerLinkOrder({
   game,
   packageId,
   packageGrid,
+  resumeStep,
 }: {
   game: Game;
   packageId: string;
   packageGrid: ReactNode;
+  resumeStep?: number;
 }) {
   const { tx } = useLang();
   const navigate = useNavigate();
@@ -62,6 +65,18 @@ export function RazerLinkOrder({
     setStep(Math.max(1, Math.min(n, maxStep)));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  // Back from /login (?step=N): reopen that step once the earlier ones are done again.
+  const resume = useRef(resumeStep ?? 0);
+  useEffect(() => {
+    if (resume.current && maxStep >= resume.current) {
+      setStep(resume.current);
+      resume.current = 0;
+    }
+  }, [maxStep]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => (resume.current = 0), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
   // Picking a pack finishes step 1: move on to paying.
   const lastPack = useRef(packageId);
   useEffect(() => {
@@ -184,6 +199,7 @@ export function RazerLinkOrder({
           <StepNav
             next={selected ? () => go(2) : undefined}
             nextLabel={tx("ถัดไป: โอนเงิน", "Next: pay")}
+            summary={selected ? <PackSummary label={selected.label} price={selected.price} /> : undefined}
           />
         </section>
       ) : null}
@@ -207,9 +223,9 @@ export function RazerLinkOrder({
                 )}
               </p>
               {isPending ? null : (
-                <Link to="/login" className="btn btn-primary">
+                <LoginLink next={`/game/${game.id}?pack=${encodeURIComponent(packageId)}&step=2`} className="btn btn-primary">
                   {tx("เข้าสู่ระบบ", "Sign in")}
-                </Link>
+                </LoginLink>
               )}
             </div>
           ) : !selected ? (
@@ -365,16 +381,20 @@ export function StepNav({
   next,
   nextLabel,
   waiting,
+  summary,
 }: {
   back?: () => void;
   backLabel?: string;
   next?: () => void;
   nextLabel?: string;
   waiting?: string;
+  /** Chosen pack + price. When set, the bar sticks to the bottom of the screen on phones. */
+  summary?: ReactNode;
 }) {
   const { tx } = useLang();
   return (
-    <div className="step-nav">
+    <div className={summary ? "step-nav is-sticky" : "step-nav"}>
+      {summary ? <span className="step-summary">{summary}</span> : null}
       {back ? (
         <button type="button" className={backLabel ? "btn btn-primary" : "btn"} onClick={back}>
           ← {backLabel ?? tx("ย้อนกลับ", "Back")}
@@ -391,6 +411,14 @@ export function StepNav({
         </span>
       ) : null}
     </div>
+  );
+}
+
+export function PackSummary({ label, price }: { label: string; price: number }) {
+  return (
+    <>
+      <b>{label}</b> <Baht value={price} />
+    </>
   );
 }
 

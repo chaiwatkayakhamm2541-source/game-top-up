@@ -4,6 +4,7 @@ import { blurFade } from "@/components/magic/blur-fade";
 import { ShineBorder } from "@/components/magic/shine-border";
 import { RazerLinkOrder } from "@/components/razer-link-order";
 import { UidOrder } from "@/components/uid-order";
+import { NotFoundPage } from "@/components/not-found";
 import { Baht, GameBadge, ShopShell } from "@/components/shop-shell";
 import { QtyStepper } from "@/components/cart-button";
 import { cart, useCart } from "@/lib/shop/cart";
@@ -13,14 +14,20 @@ import { AUTO_BADGE_TEXT, soldText } from "@/lib/shop/pack-sales";
 import { useShop } from "@/lib/shop/use-shop";
 
 export const Route = createFileRoute("/game/$gameId")({
-  validateSearch: (search: Record<string, unknown>): { pack?: string } =>
-    typeof search.pack === "string" && search.pack ? { pack: search.pack.slice(0, 40) } : {},
+  // pack = chosen pack; step = wizard step to reopen (set when coming back from /login).
+  validateSearch: (search: Record<string, unknown>): { pack?: string; step?: number } => {
+    const out: { pack?: string; step?: number } = {};
+    if (typeof search.pack === "string" && search.pack) out.pack = search.pack.slice(0, 40);
+    const step = Number(search.step);
+    if (Number.isInteger(step) && step >= 2 && step <= 4) out.step = step;
+    return out;
+  },
   component: GamePage,
 });
 
 function GamePage() {
   const { gameId } = Route.useParams();
-  const { pack: initialPack } = Route.useSearch();
+  const { pack: initialPack, step: resumeStep } = Route.useSearch();
   const { findGame } = useShop();
   const game = findGame(gameId);
   const { tx } = useLang();
@@ -28,14 +35,7 @@ function GamePage() {
   const { items: cartItems } = useCart();
   usePageTitle(game?.name ?? "ไม่พบเกม", game?.name ?? "Game not found");
 
-  if (!game) {
-    return (
-      <ShopShell>
-        <p className="card">{tx("ไม่พบเกมนี้", "This game was not found.")}</p>
-        <Link to="/">{tx("กลับหน้าแรก", "Back to home")}</Link>
-      </ShopShell>
-    );
-  }
+  if (!game) return <NotFoundPage what="game" />;
 
   const groups = groupPacks(game.packages);
   const inCart = (packId: string) =>
@@ -128,7 +128,7 @@ function GamePage() {
       <ShopShell>
         {head}
         {cartBar}
-        <RazerLinkOrder game={game} packageId={packageId} packageGrid={packageGrid} />
+        <RazerLinkOrder game={game} packageId={packageId} packageGrid={packageGrid} resumeStep={resumeStep} />
       </ShopShell>
     );
   }
@@ -137,7 +137,7 @@ function GamePage() {
     <ShopShell>
       {head}
       {cartBar}
-      <UidOrder game={game} packageId={packageId} packageGrid={packageGrid} />
+      <UidOrder game={game} packageId={packageId} packageGrid={packageGrid} resumeStep={resumeStep} />
     </ShopShell>
   );
 }

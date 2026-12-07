@@ -8,6 +8,7 @@ import {
   type GameField,
   type Package,
   type PaymentSettings,
+  type AlertSettings,
   type ShopData,
   type ShopSettings,
 } from "./types";
@@ -72,7 +73,7 @@ export async function getPackSales(): Promise<Map<string, number>> {
   return new Map(rows.map((row) => [row.id, Number(row.sold) || 0]));
 }
 
-export async function saveSettings(values: Partial<ShopSettings & PaymentSettings & CostSettings & BadgeSettings>) {
+export async function saveSettings(values: Partial<ShopSettings & PaymentSettings & CostSettings & BadgeSettings & AlertSettings>) {
   const sql = await getSql();
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined) continue;

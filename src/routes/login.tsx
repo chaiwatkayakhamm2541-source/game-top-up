@@ -7,8 +7,11 @@ import { useShop } from "@/lib/shop/use-shop";
 import { GROK_PROVIDERS, authClient, authEnabled, signIn } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang, usePageTitle } from "@/lib/i18n";
+import { safeNext } from "@/lib/login-next";
 
 export const Route = createFileRoute("/login")({
+  validateSearch: (search: Record<string, unknown>): { next?: string } =>
+    typeof search.next === "string" && safeNext(search.next) !== "/" ? { next: safeNext(search.next) } : {},
   component: LoginPage,
   head: () => ({
     meta: [{ title: "เข้าสู่ระบบ" }],
@@ -34,6 +37,8 @@ function LoginPage() {
   const { settings, googleSignIn, passwordReset } = useShop();
   usePageTitle(`เข้าสู่ระบบ · ${settings.nameTh}`, `Sign in · ${settings.nameEn}`);
   const navigate = useNavigate();
+  // Page to return to after signing in (e.g. the pay step the customer left).
+  const next = safeNext(Route.useSearch().next);
   const { user, isPending: sessionPending } = useCurrentUserState();
   const [mode, setMode] = useState<Mode>("in");
   const [name, setName] = useState("");
@@ -59,8 +64,8 @@ function LoginPage() {
 
   // Already signed in (e.g. came back to /login): go to the shop.
   useEffect(() => {
-    if (!sessionPending && user && !user.isDevFallback) void navigate({ to: "/" });
-  }, [sessionPending, user, navigate]);
+    if (!sessionPending && user && !user.isDevFallback) void navigate({ href: next, replace: true });
+  }, [sessionPending, user, navigate, next]);
 
   // Always show the Google button (owner's ask). If the server has no Google
   // keys (e.g. a Vercel preview without them), clicking explains why instead.
@@ -88,8 +93,8 @@ function LoginPage() {
       } as Record<string, string>
     )[error] ?? "";
 
-  function switchMode(next: Mode) {
-    setMode(next);
+  function switchMode(to: Mode) {
+    setMode(to);
     setError("");
     setDetail("");
     setSent(false);
@@ -115,13 +120,13 @@ function LoginPage() {
       }
       const result =
         mode === "up"
-          ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password, callbackURL: "/" })
-          : await authClient.signIn.email({ email: email.trim(), password, rememberMe: true, callbackURL: "/" });
+          ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password, callbackURL: next })
+          : await authClient.signIn.email({ email: email.trim(), password, rememberMe: true, callbackURL: next });
       if (result.error) {
         setError(errorCode(result.error.message ?? "", result.error.status));
         return;
       }
-      await navigate({ to: "/" });
+      await navigate({ href: next, replace: true });
     } finally {
       setPending(false);
     }
@@ -238,7 +243,7 @@ function LoginPage() {
                   return;
                 }
                 setGooglePending(true);
-                void signIn(google!.providerId, { callbackURL: "/", errorCallbackURL: "/login" })
+                void signIn(google!.providerId, { callbackURL: next, errorCallbackURL: next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}` })
                   .catch((caught: unknown) => {
                     const message = caught instanceof Error ? caught.message : String(caught);
                     setDetail(message);

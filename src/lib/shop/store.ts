@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { parseFieldsText } from "./game-fields";
 import { DEFAULT_SETTINGS, type ShopSettings } from "./types";
+import { siteOrigin } from "@/lib/site-origin";
 
 const str = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -27,17 +28,6 @@ async function admin(userId: string) {
 }
 
 /** Public: settings + visible catalog. Used by the root loader. */
-/** Public address of the shop, for the link-share image (og:image needs a full URL). */
-function siteOrigin(): string {
-  const raw = process.env.BETTER_AUTH_URL?.trim() || process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || "";
-  if (!raw) return "";
-  try {
-    return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).origin;
-  } catch {
-    return "";
-  }
-}
-
 export const getShopData = createServerFn({ method: "GET" }).handler(async () => {
   const { getShopData: load } = await import("./store.server");
   const data = await load();
@@ -51,13 +41,23 @@ export const adminGetSettings = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await admin(context.userId);
     const { getShopSettings, getPaymentSettings, getCostSettings, getBadgeSettings } = await import("./store.server");
-    const [settings, payment, cost, badges] = await Promise.all([
+    const { getSql } = await import("@/lib/db");
+    const sql = await getSql();
+    const [settings, payment, cost, badges, hook] = await Promise.all([
       getShopSettings(),
       getPaymentSettings(),
       getCostSettings(),
       getBadgeSettings(),
+      sql<{ value: string }>`select value from shop_settings where key = 'discordWebhook'`,
     ]);
-    return { ...settings, ...payment, ...cost, ...badges };
+    return {
+      ...settings,
+      ...payment,
+      ...cost,
+      ...badges,
+      discordWebhook: hook[0]?.value ?? "",
+      discordFromEnv: Boolean(process.env.DISCORD_WEBHOOK_URL?.trim()),
+    };
   });
 
 export const adminSaveSettings = createServerFn({ method: "POST" })
@@ -73,6 +73,7 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
       autoBadges?: boolean;
       badgeMinSold?: number;
       soldShowMin?: number;
+      discordWebhook?: string;
     } = {};
     for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof ShopSettings)[]) {
       if (key in row) out[key] = str(row[key], key === "noticeTh" ? 500 : 200);
@@ -86,6 +87,7 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     const count = (value: unknown) => Math.min(100000, Math.max(1, Math.floor(Number(value)) || 1));
     if ("badgeMinSold" in row) out.badgeMinSold = count(row.badgeMinSold);
     if ("soldShowMin" in row) out.soldShowMin = count(row.soldShowMin);
+    if ("discordWebhook" in row) out.discordWebhook = str(row.discordWebhook, 300);
     return out;
   })
   .handler(async ({ data, context }) => {
@@ -95,6 +97,10 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     }
     if (data.contactUrl && !/^https:\/\//i.test(data.contactUrl)) {
       return { ok: false as const, error: "url" as const };
+    }
+    if (data.discordWebhook) {
+      const { isDiscordWebhook } = await import("./discord");
+      if (!isDiscordWebhook(data.discordWebhook)) return { ok: false as const, error: "discord" as const };
     }
     const { saveSettings } = await import("./store.server");
     await saveSettings(data);
@@ -302,4 +308,27 @@ export const adminTestPlernPay = createServerFn({ method: "POST" })
     await admin(context.userId);
     const { testPlernPay } = await import("./plernpay.server");
     return testPlernPay();
+  });
+
+/** "ทดสอบแจ้งเตือน": posts a sample alert to the Discord channel. */
+export const adminTestDiscord = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await admin(context.userId);
+    const { discordWebhook, postDiscord } = await import("./admin-notify.server");
+    const url = await discordWebhook();
+    if (!url) return { ok: false as const, error: "off" };
+    try {
+      await postDiscord(url, "test", {
+        id: "ORD-W-TEST-00000",
+        lines: ["ตัวอย่าง · 648 โทเคน ×1"],
+        price: 100,
+        payment: "ทดสอบ",
+        needsLink: false,
+        hasLink: false,
+      });
+      return { ok: true as const };
+    } catch (error) {
+      return { ok: false as const, error: String((error as Error)?.message ?? error).slice(0, 200) };
+    }
   });

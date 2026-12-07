@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { LanguageProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/lib/auth/provider";
 import { LegalFooter } from "@/components/legal-footer";
+import { NotFoundPage } from "@/components/not-found";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { getShopData } from "@/lib/shop/store";
 import { ShopDataProvider } from "@/lib/shop/use-shop";
@@ -45,6 +46,7 @@ export const Route = createRootRoute({
     ],
   }),
   component: RootComponent,
+  notFoundComponent: () => <NotFoundPage />,
 });
 
 function RootComponent() {

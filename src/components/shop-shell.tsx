@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { LoginLink } from "@/components/login-link";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { UserButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -70,9 +71,9 @@ function ShopHeader() {
           {user ? (
             <UserButton />
           ) : isPending ? null : (
-            <Link to="/login" className="btn btn-outline btn-sm">
+            <LoginLink className="btn btn-outline btn-sm">
               {tx("เข้าสู่ระบบ", "Sign in")}
-            </Link>
+            </LoginLink>
           )}
         </div>
       </div>

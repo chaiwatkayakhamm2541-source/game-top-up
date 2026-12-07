@@ -1,4 +1,5 @@
 import { BUSY_TEXT } from "@/lib/rate-limit";
+import { LoginLink } from "@/components/login-link";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Baht, ShopShell } from "@/components/shop-shell";
@@ -35,9 +36,9 @@ function SignInPrompt() {
   return (
     <div className="card">
       <p>{tx("เข้าสู่ระบบเพื่อดูออเดอร์", "Sign in to see this order.")}</p>
-      <Link to="/login" className="btn btn-primary">
+      <LoginLink className="btn btn-primary">
         {tx("เข้าสู่ระบบ", "Sign in")}
-      </Link>
+      </LoginLink>
     </div>
   );
 }

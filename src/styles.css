@@ -1049,3 +1049,19 @@ html { background: #05060b url("/stars.svg") repeat; background-size: 640px; }
 .pack-tag.pack-tag-pick { background: linear-gradient(160deg, #ffe08a, var(--color-gold) 60%, #c98a22); color: #2b1a00; box-shadow: 0 2px 6px -2px #c98a22aa; }
 .package-item { grid-template-rows: 1fr auto; align-content: stretch; }
 .package-item .package { height: 100%; }
+
+/* Chosen pack + "next" bar: sticks to the bottom on phones so it's never a long scroll away. */
+.step-summary { display: flex; align-items: baseline; gap: .4rem; min-width: 0; font-size: .95rem; color: var(--color-ink); }
+.step-summary b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-nav.is-sticky .step-next { margin-left: auto; }
+@media (max-width: 640px) {
+  .step-nav.is-sticky { position: sticky; bottom: 0; z-index: 20; margin: 1.25rem -1.25rem -1.25rem; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
+    background: var(--color-surface); border-top: 1px solid var(--color-line); border-radius: 0 0 1rem 1rem; box-shadow: 0 -8px 20px #0000002e; flex-wrap: nowrap; }
+  .step-nav.is-sticky .step-next .btn { white-space: nowrap; }
+}
+
+/* 404 page */
+.not-found { max-width: 34rem; margin: 2rem auto; text-align: center; }
+.not-found-code { margin: 0; font-family: "Space Grotesk", sans-serif; font-size: 4.5rem; font-weight: 700; line-height: 1; color: var(--color-brand, #e11d48); }
+.not-found h1 { margin: .5rem 0; font-size: 1.4rem; font-weight: 800; color: var(--color-ink); }
+.not-found-actions { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; margin-top: 1.25rem; }
