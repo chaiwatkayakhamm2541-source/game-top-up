@@ -15,8 +15,21 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
-      { name: "description", content: loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh },
-      { name: "theme-color", content: "#1a1c20" },
+      { name: "description", content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", "") },
+      { name: "theme-color", content: "#05060b" },
+      // Link-share card (LINE, Facebook, Discord): public/og.png, 1200x630.
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
+      { property: "og:title", content: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
+      {
+        property: "og:description",
+        content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", ""),
+      },
+      { property: "og:image", content: `${loaderData?.siteOrigin ?? ""}/og.png` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: `${loaderData?.siteOrigin ?? ""}/og.png` },
     ],
     links: [
       { rel: "icon", type: "image/webp", href: "/logo.webp" },
@@ -27,7 +40,7 @@ export const Route = createRootRoute({
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap",
       },
     ],
   }),

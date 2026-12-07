@@ -250,6 +250,11 @@ function TopupStatus({ view }: { view: OrderView }) {
       <section className="card topup-status is-done" role="status">
         <span className="topup-icon" aria-hidden="true">
           ✓
+          <span className="mu-confetti">
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ "--i": i } as CSSProperties} />
+            ))}
+          </span>
         </span>
         <h2>{tx("เติมสำเร็จ", "Top-up complete")}</h2>
         <p>

@@ -5,6 +5,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import { amIAdmin } from "@/lib/shop/orders";
+import { RCoin } from "@/components/space/globe";
 
 export function ShopShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
@@ -34,7 +35,7 @@ function ShopHeader() {
         <Link to="/" className="brand">
           <img src="/logo.webp" alt="" className="brand-logo" width={44} height={44} />
           <span className="brand-text">
-            <span className="brand-name">{lang === "en" ? settings.nameEn : settings.nameTh}</span>
+            <BrandName name={lang === "en" ? settings.nameEn : settings.nameTh} />
             <span className="brand-sub">{tx("ร้านเติมเกมส์ RTSGAMETOPUP", "RTSGAMETOPUP game top-ups")}</span>
           </span>
         </Link>
@@ -57,6 +58,10 @@ function ShopHeader() {
               {tx("ติดต่อแอดมิน", "Contact us")}
             </a>
           ) : null}
+          <span className="wallet" title={tx("R coin ของฉัน (ระบบเติมเหรียญกำลังจะมา)", "My R coin (top-ups coming soon)")}>
+            <RCoin size={30} />
+            <b>0.00</b>
+          </span>
           <button className="lang-btn" type="button" onClick={() => setLang(lang === "th" ? "en" : "th")}>
             {lang === "th" ? "EN" : "TH"}
           </button>
@@ -67,12 +72,20 @@ function ShopHeader() {
               {tx("เข้าสู่ระบบ", "Sign in")}
             </Link>
           )}
-          <Link to="/" hash="games" className="btn btn-primary btn-sm">
-            {tx("เติมเลย", "Top up")}
-          </Link>
         </div>
       </div>
     </header>
+  );
+}
+
+/** Shop name with the first word white and the rest gold ("RTS" + "GAME-TOP UP"). */
+function BrandName({ name }: { name: string }) {
+  const cut = name.indexOf(" ");
+  if (cut < 0) return <span className="brand-name">{name}</span>;
+  return (
+    <span className="brand-name">
+      {name.slice(0, cut)} <em>{name.slice(cut + 1)}</em>
+    </span>
   );
 }
 

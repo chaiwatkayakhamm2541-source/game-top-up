@@ -45,7 +45,12 @@ and other agents (Codex, Cursor) follow the same rules.
 | Server functions | `src/lib/shop/store.ts`, `src/lib/shop/orders.ts` |
 | Client access to settings + catalog | `useShop()` from `src/lib/shop/use-shop.tsx` (root route loader) |
 | Colors | `@theme` block at the top of `src/styles.css` |
-| Page background: plain dark gray `#313338` everywhere (text on the page is light, white cards keep dark text); **login page only** adds 4 slanted game-cover bands | `src/components/page-backdrop.tsx` (used in `login.tsx`) + `.backdrop*` in the last block of `src/styles.css` |
+| Space + RTS theme (owner 2026-12-07): black space with a static star tile (`public/stars.svg`), slanted header tabs, gold wordmark (first word of the shop name white, rest gold) | last block of `src/styles.css` ("Space + RTS command center theme") |
+| Home hero: night globe (`cobe`, MIT, the library behind Magic UI Globe; loads in the browser only, 30 fps cap, pauses off screen, still frame for reduced motion) + meteors + mission panel | `src/components/space/globe.tsx`, `src/routes/index.tsx` |
+| R coin balance top right (`public/r-coin.svg` + gold "0.00"). Display only: the wallet (top up / pay with coins) is not built yet | `src/components/shop-shell.tsx` |
+| Home game picker: all games in one grid first (owner 2026-12-07), filter chips ทั้งหมด / แยกหมวด (grouped) / one category (FPS, MOBA, STRATEGY, RPG, CASUAL; unknown ones after, empty = OTHER) and RTS unit cards with hotkeys Q W E R… (keys open games you can buy) | DB `games.category` (migration 0013), edited in /admin → เกมและราคา; `GameGrid` in `src/routes/index.tsx` |
+| Link-share image (og:image, 1200x630) | `public/og.png`, meta in `src/routes/__root.tsx` (full URL from `BETTER_AUTH_URL` or Vercel's production domain) |
+| Page background (older note): plain dark gray `#313338` everywhere (text on the page is light, white cards keep dark text); **login page only** adds 4 slanted game-cover bands | `src/components/page-backdrop.tsx` (used in `login.tsx`) + `.backdrop*` in the last block of `src/styles.css` |
 | Logo / favicon, hero mascot | `public/logo.webp`, `public/mascot.webp` (dark gray/red/white theme; `--color-ink` = dark gray) |
 | Package card tags ("ขายดี") | DB `packages.tag`, edited in /admin → เกมและราคา |
 | Home page game picker (portrait covers, black fade, bold white name (no frame); games with no packs = "เร็วๆ นี้") | `src/routes/index.tsx` `GameGrid`, `.cover-*` in `src/styles.css`; covers in `games.image` |
