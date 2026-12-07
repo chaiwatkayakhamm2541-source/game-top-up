@@ -51,6 +51,7 @@ function HomePage() {
       <PromoStrip />
 
       <div className="page-inner">
+        <TrackBar />
         <GameGrid games={games} />
         <HowTo />
       </div>
@@ -250,23 +251,48 @@ function minPrice(game: Game): number | null {
   return Math.min(...game.packages.map((p) => p.price));
 }
 
-function HowTo() {
+/** Order lookup near the top of the home page (owner 2026-12-07: "ติดตามคำสั่งซื้อไว้ด้านบน"). */
+function TrackBar() {
   const { tx } = useLang();
-  const { settings } = useShop();
   const navigate = useNavigate();
   const [orderNo, setOrderNo] = useState("");
-  const steps = [
-    [tx("เลือกเกมและแพ็ก", "Pick a game and pack"), tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack")],
-    [tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in")],
-    [tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it")],
-    [tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\"")],
-  ];
 
   function track(event: FormEvent) {
     event.preventDefault();
     const id = orderNo.trim().toUpperCase();
     if (id) void navigate({ to: "/order/$orderId", params: { orderId: id } });
   }
+
+  return (
+    <form className="track-bar cut" onSubmit={track} aria-labelledby="track-title">
+      <h2 id="track-title">{tx("ติดตามคำสั่งซื้อ", "Track an order")}</h2>
+      <div className="track-row">
+        <input
+          aria-label={tx("เลขคำสั่งซื้อ", "Order number")}
+          placeholder={tx("เลขคำสั่งซื้อ เช่น ORD-W-2612-00001", "e.g. ORD-W-2612-00001")}
+          value={orderNo}
+          onChange={(e) => setOrderNo(e.target.value)}
+        />
+        <button className="btn btn-primary" type="submit">
+          {tx("ค้นหา", "Find")}
+        </button>
+      </div>
+      <Link to="/orders" className="small-link">
+        {tx("ดูคำสั่งซื้อทั้งหมดของฉัน", "See all my orders")} →
+      </Link>
+    </form>
+  );
+}
+
+function HowTo() {
+  const { tx } = useLang();
+  const { settings } = useShop();
+  const steps = [
+    [tx("เลือกเกมและแพ็ก", "Pick a game and pack"), tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack")],
+    [tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in")],
+    [tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it")],
+    [tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\"")],
+  ];
 
   return (
     <section id="how" aria-labelledby="how-title" className="section how-grid">
@@ -287,23 +313,6 @@ function HowTo() {
         </ol>
       </div>
       <aside className="side-stack">
-        <form className="card track-card" onSubmit={track}>
-          <h3>{tx("ติดตามคำสั่งซื้อ", "Track an order")}</h3>
-          <div className="track-row">
-            <input
-              aria-label={tx("เลขคำสั่งซื้อ", "Order number")}
-              placeholder={tx("เลขคำสั่งซื้อ เช่น ORD-W-2612-00001", "e.g. ORD-W-2612-00001")}
-              value={orderNo}
-              onChange={(e) => setOrderNo(e.target.value)}
-            />
-            <button className="btn btn-primary" type="submit">
-              {tx("ค้นหา", "Find")}
-            </button>
-          </div>
-          <Link to="/orders" className="muted small-link">
-            {tx("ดูคำสั่งซื้อทั้งหมดของฉัน", "See all my orders")}
-          </Link>
-        </form>
         {settings.contactUrl ? (
           <a className="help-card" href={settings.contactUrl} target="_blank" rel="noopener noreferrer">
             <strong>{tx("ติดปัญหา? คุยกับแอดมิน", "Need help? Talk to us")}</strong>

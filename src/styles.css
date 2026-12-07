@@ -913,3 +913,11 @@ html { background: #05060b url("/stars.svg") repeat; background-size: 640px; }
   .cat-filter button { flex: none; }
   .unit-all .unit-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Order lookup bar above the games (owner 2026-12-07) */
+.track-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.2rem; margin: 2rem 0 .5rem; padding: 1rem 1.4rem;
+  background: linear-gradient(160deg, #151a24, #0b0d13); border: 1px solid #ffffff1a; border-left: 3px solid var(--color-gold); }
+.page-wide .track-bar h2 { margin: 0; font: 700 1.1rem var(--font-display); color: #fff; }
+.track-bar .track-row { flex: 1; min-width: min(100%, 280px); }
+.track-bar .track-row input { background: #fff; color: var(--color-text); }
+.track-bar .small-link { color: #cfd2d7; font-size: .9rem; }
