@@ -645,8 +645,9 @@ body { background: transparent; }
 /* ── Magic UI pieces (src/components/magic/, MIT) + home polish, 2026-12-07 ──
    Few, slow effects in the shop's own red/white; all stop under reduced motion. */
 /* Blur Fade: items sharpen into place once on load, staggered by --mu-delay. */
-.mu-blur-fade { animation: mu-blur-fade .5s ease-out var(--mu-delay, 0s) both; }
-@keyframes mu-blur-fade { from { opacity: 0; filter: blur(6px); transform: translateY(8px); } }
+.mu-blur-fade { animation: mu-blur-fade .3s ease-out var(--mu-delay, 0s) both; }
+/* No filter: blur() here: blurring big blocks made phones feel slow on load. */
+@keyframes mu-blur-fade { from { opacity: 0; transform: translateY(6px); } }
 /* Marquee: the red promo strip scrolls; hover pauses it. */
 .mu-marquee { --mu-gap: 2.5rem; display: flex; gap: var(--mu-gap); overflow: hidden;
   mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
@@ -693,7 +694,7 @@ a.cover-card.is-live { box-shadow: 0 10px 30px -12px #dc263899; }
 
 /* ── Whole site (owner 2026-12-07: "ลองทำทั้งเว็บ") ── */
 /* Every inner page eases in like the home page. */
-.page:not(.page-wide) > * { animation: mu-blur-fade .45s ease-out both; }
+.page:not(.page-wide) > * { animation: mu-blur-fade .3s ease-out both; }
 .page:not(.page-wide) > :nth-child(2) { animation-delay: .06s; }
 .page:not(.page-wide) > :nth-child(n+3) { animation-delay: .12s; }
 

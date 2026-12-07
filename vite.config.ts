@@ -182,8 +182,20 @@ export default defineConfig(({ command, isPreview }) => ({
               functions: {
                 maxDuration: 60,
                 memory: 1024,
+                // Run next to the Neon database (Singapore) and Thai customers.
+                // Vercel's default (Washington, US) made every page wait on
+                // several US<->Singapore round trips.
+                regions: ["sin1"],
               },
             },
+            // Game covers, guides and header art change rarely: let browsers keep
+            // them a week instead of asking Vercel again on every page.
+            routeRules: Object.fromEntries(
+              ["/games/**", "/guides/**", "/logo.webp", "/mascot.webp", "/stars.svg", "/og.png"].map((path) => [
+                path,
+                { headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" } },
+              ]),
+            ),
             externals: {
               external: ["tesseract.js", "@tesseract.js-data/eng", "@tesseract.js-data/tha"],
             },
