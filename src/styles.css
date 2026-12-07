@@ -1157,8 +1157,6 @@ body { background:
 .topnav a { color: #c4ccef; background: #ffffff0a; border-color: #ffffff1a; }
 .topnav a:hover { color: #fff; background: #ffffff16; }
 .topnav a[data-status="active"] { background: var(--holo-grad); color: #fff; box-shadow: 0 0 18px -4px var(--holo-glow); }
-.topbar .btn-outline { background: #ffffff08; border-color: #9db4ff66; color: #fff; }
-.topbar .btn-outline:hover { background: #ffffff16; }
 .lang-btn { background: transparent; border-color: #ffffff26; color: #c4ccef; }
 @media (width < 760px) { .brand-logo-full { height: 44px; margin: -4px 0; } }
 @media (width < 480px) { .brand-logo-full { height: 38px; } }
@@ -1174,8 +1172,6 @@ body { background:
 .brief::before { border-left-color: transparent; border-image: linear-gradient(#3fd2ff, #b25cff) 1; }
 .brief-kick { color: #7fe3ff; }
 .brief-obj li::before { border-color: #7fe3ff; background: #7fe3ff33; }
-.btn-space { border-radius: 999px; border-color: #ffffff33; background: #ffffff0d; }
-.btn-space.go { background: var(--holo-grad); border-color: #ffffff55; box-shadow: 0 10px 30px -8px var(--holo-glow), inset 0 0 0 1px #ffffff40; }
 
 /* Promo strip + section heads */
 .promo-strip { background: linear-gradient(90deg, #3fd2ff2e, #6f6bff66, #b25cff2e); border-block: 1px solid var(--holo-line); color: #fff; }
@@ -1185,15 +1181,12 @@ body { background:
 
 /* Track bar + how-to */
 .track-bar { border-radius: 16px; border-left-width: 1px; }
-.track-bar .btn-primary { border-radius: 999px; }
 .how-card { border-radius: 16px; border-top: 1px solid #ffffff24; }
 .how-art { background: radial-gradient(120% 90% at 50% 0%, #6f6bff40, #0c1030 70%); border: 1px solid #ffffff1a; border-radius: 12px; }
 .how-badge { background: var(--holo-grad); border-radius: 999px; clip-path: none; }
 .footer { background: #0a0f2cb3; border-top: 1px solid var(--holo-line); backdrop-filter: blur(10px); }
 
 /* Buttons everywhere */
-.btn-primary { background: var(--holo-grad); border-color: transparent; color: #fff; box-shadow: 0 8px 22px -10px var(--holo-glow); }
-.btn-primary:hover:not(:disabled) { background: var(--holo-grad); filter: brightness(1.1); }
 
 /* Customer pages: cards become dark glass. The colour tokens are flipped inside
    the card so inputs, packs and text follow without touching each component. */
