@@ -25,6 +25,9 @@ function getTransport(): nodemailer.Transporter {
   if (transport) return transport;
   const port = Number(env("SMTP_PORT") ?? 465);
   transport = nodemailer.createTransport({
+    // Introduce ourselves with the sender's domain (e.g. gmail.com), not the
+    // Vercel machine's random host name, which spam filters count against us.
+    name: senderDomain(),
     host: env("SMTP_HOST") ?? "smtp.gmail.com",
     port,
     secure: port === 465,
@@ -32,6 +35,28 @@ function getTransport(): nodemailer.Transporter {
     auth: { user: env("SMTP_USER"), pass: env("SMTP_PASS")?.replace(/\s+/g, "") },
   });
   return transport;
+}
+
+function senderDomain(): string {
+  return env("SMTP_USER")?.split("@")[1]?.toLowerCase() || "gmail.com";
+}
+
+/**
+ * Wraps a mail body in a complete HTML page (doctype, Thai lang, charset).
+ * Half-pages without <html>/<head> are a small spam signal in Gmail.
+ */
+function htmlPage(title: string, body: string): string {
+  return `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title></head><body style="margin:0;padding:0;background:#111317">${body}</body></html>`;
+}
+
+/** Same From / Reply-To / headers on every mail, so replies reach the shop. */
+function envelope(shop: string) {
+  const address = env("SMTP_USER") as string;
+  return {
+    from: { name: shop, address },
+    replyTo: { name: shop, address },
+    headers: { "Auto-Submitted": "auto-generated" },
+  };
 }
 
 async function shopName(): Promise<string> {
@@ -67,13 +92,8 @@ export async function sendPasswordResetEmail(to: string, name: string | null, ur
 <p style="text-align:center;margin:24px 0"><a href="${escapeHtml(url)}" style="background:#dc2638;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold">ตั้งรหัสผ่านใหม่</a></p>
 <p style="color:#babdc4;font-size:13px">ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้</p>
 </div>`;
-  await getTransport().sendMail({
-    from: { name: shop, address: env("SMTP_USER") as string },
-    to,
-    subject: `ตั้งรหัสผ่านใหม่ · ${shop}`,
-    text,
-    html,
-  });
+  const subject = `ตั้งรหัสผ่านใหม่ · ${shop}`;
+  await getTransport().sendMail({ ...envelope(shop), to, subject, text, html: htmlPage(subject, html) });
 }
 
 export type ReceiptLine = { label: string; detail: { label: string; value: string; link?: boolean }[]; price: number };
@@ -152,7 +172,7 @@ ${
 <p style="margin:0;padding:0 24px 24px;text-align:center;color:#7d828b;font-size:12px">${e(shop)}</p>
 </div></div>`;
   const text = [
-    e(shop),
+    shop,
     "",
     hello,
     "คำสั่งซื้อของคุณสำเร็จแล้ว สินค้าได้ถูกจัดส่งเรียบร้อย กรุณาตรวจสอบในบัญชีเกมของคุณ",
@@ -170,11 +190,6 @@ ${
     `รวมทั้งสิ้น: ${baht(input.total)}`,
     ...(input.orderUrl ? ["", `ดูรายละเอียด: ${input.orderUrl}`] : []),
   ].join("\n");
-  await getTransport().sendMail({
-    from: { name: shop, address: env("SMTP_USER") as string },
-    to: input.to,
-    subject: `คำสั่งซื้อ #${input.orderId} - สำเร็จ`,
-    text,
-    html,
-  });
+  const subject = `คำสั่งซื้อ #${input.orderId} - สำเร็จ`;
+  await getTransport().sendMail({ ...envelope(shop), to: input.to, subject, text, html: htmlPage(subject, html) });
 }
