@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { ShopShell } from "@/components/shop-shell";
 import { LoginLink } from "@/components/login-link";
+import { InstallAppCard } from "@/components/pwa-install";
 import { NumberTicker } from "@/components/magic/number-ticker";
 import { RCoin } from "@/components/space/globe";
 import { SignOutButton } from "@/lib/auth/gates";
@@ -63,6 +64,7 @@ function ProfilePage() {
             </LoginLink>
           </section>
         )}
+        <InstallAppCard />
         <ProfileMenu signedIn={!!user} admin={admin} />
       </div>
     </ShopShell>
