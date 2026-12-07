@@ -132,6 +132,19 @@ owner's chosen order. No player ID is asked. The order page counts down 15 minut
 (`TOPUP_MINUTES`) and polls until the admin marks `done`, then shows "เติมสำเร็จ".
 Game cover art: `games.image` (files in `public/games/`).
 
+Bot / abuse protection (owner 2026-12-07: **no CAPTCHA / "are you human" checks**):
+- Better Auth `rateLimit` (production only) in `src/lib/auth/server.ts`, stored in
+  the DB table `"rateLimit"` (migration 0016), per visitor IP from Vercel's
+  headers: sign-in 15 / 5 min, sign-up 5 / 15 min, forgot password 3 / 15 min,
+  reset 10 / 10 min, Google 10 / min, everything else 120 / min; `/get-session`
+  is not counted. Blocked = HTTP 429, /login says "ลองหลายครั้งเกินไป".
+- Per signed-in user (`src/lib/rate-limit.ts`, table `rate_limits`): new orders
+  15 / 10 min (single, auto QR and cart together), slips 12, new QR 6, links 30.
+  Blocked = `{ ok: false, error: "busy" }` and `BUSY_TEXT` on screen. If the
+  check itself fails it lets the customer through.
+- Order page polling (`getOrder`), the cron route and admin tools are not limited.
+- Vercel Firewall (dashboard, project game-top-up) holds the edge rules.
+
 ## Checks before you call work done
 
 ```bash
