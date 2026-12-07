@@ -151,3 +151,32 @@ export function slipCheckLabel(check: SlipCheck): { th: string; en: string; tone
       return { th: "ตรวจอัตโนมัติไม่ได้ ดูสลิปแล้วเช็กแอปธนาคารเอง", en: "Not checked automatically: check by hand", tone: "warn" };
   }
 }
+
+export type SlipOkEnvProblem = "branch-missing" | "branch-format" | "key-missing";
+
+/**
+ * Read the SlipOK env vars the way people actually paste them: with quotes, a
+ * "NAME=" prefix, spaces, or the whole SlipOK API URL instead of the Branch ID.
+ */
+export function readSlipOkEnv(
+  branchRaw: string | undefined,
+  keyRaw: string | undefined,
+): { ok: true; branch: string; key: string } | { ok: false; problems: SlipOkEnvProblem[] } {
+  const clean = (v: string | undefined, name: string) =>
+    (v ?? "")
+      .trim()
+      .replace(new RegExp(`^(export\\s+)?${name}\\s*=\\s*`, "i"), "")
+      .replace(/^["'`]+|["'`]+$/g, "")
+      .trim();
+  let branch = clean(branchRaw, "SLIPOK_BRANCH_ID");
+  const key = clean(keyRaw, "SLIPOK_API_KEY").replace(/\s+/g, "");
+  // A pasted URL like https://api.slipok.com/api/line/apikey/12345 → 12345
+  const fromUrl = branch.match(/apikey\/([\w-]+)/i);
+  if (fromUrl) branch = fromUrl[1];
+  branch = branch.replace(/\s+/g, "");
+  const problems: SlipOkEnvProblem[] = [];
+  if (!branch) problems.push("branch-missing");
+  else if (!/^[\w-]+$/.test(branch)) problems.push("branch-format");
+  if (!key) problems.push("key-missing");
+  return problems.length ? { ok: false, problems } : { ok: true, branch, key };
+}

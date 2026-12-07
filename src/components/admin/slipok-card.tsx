@@ -44,7 +44,7 @@ export function SlipOkCard() {
   else if (!status.configured)
     line = {
       text: tx(
-        "ยังไม่ได้เปิด: ใส่ SLIPOK_BRANCH_ID และ SLIPOK_API_KEY ใน Vercel → Settings → Environment Variables แล้ว Redeploy (ระหว่างนี้ระบบอ่านยอดจากรูป และคุณเช็กแอปธนาคารเอง)",
+        `ยังไม่ได้เปิด: ${slipOkProblemText(status.problem)} ใน Vercel → Settings → Environment Variables (ติ๊ก Production) แล้ว Redeploy (ระหว่างนี้ระบบอ่านยอดจากรูป และคุณเช็กแอปธนาคารเอง)`,
         "Off: add SLIPOK_BRANCH_ID and SLIPOK_API_KEY in Vercel → Settings → Environment Variables, then Redeploy.",
       ),
       tone: "warn",
@@ -190,4 +190,14 @@ function EmailTestCard() {
       {result ? <small role="status">{result}</small> : null}
     </div>
   );
+}
+
+/** Which SlipOK env var is missing or wrong, in Thai, for the status line. */
+function slipOkProblemText(problems: string[]) {
+  const parts: string[] = [];
+  if (problems.includes("branch-missing")) parts.push("ไม่พบ SLIPOK_BRANCH_ID");
+  if (problems.includes("branch-format"))
+    parts.push("SLIPOK_BRANCH_ID รูปแบบไม่ถูก (ใส่แค่เลข Branch ID เช่น 12345 ไม่ต้องมีชื่อหรือลิงก์)");
+  if (problems.includes("key-missing")) parts.push("ไม่พบ SLIPOK_API_KEY");
+  return parts.length ? parts.join(", ") + " แก้" : "ใส่ SLIPOK_BRANCH_ID และ SLIPOK_API_KEY";
 }
