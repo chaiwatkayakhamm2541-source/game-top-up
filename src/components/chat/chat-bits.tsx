@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { chatTime, IMAGE_SIDE, linkParts, MAX_BODY, MAX_IMAGE, type ChatMessage, type ChatSender } from "@/lib/chat/chat";
 import { useLang } from "@/lib/i18n";
@@ -21,11 +22,15 @@ export async function shrinkChatImage(file: File): Promise<string> {
 }
 
 /** Message text with https links clickable; everything else stays plain (escaped) text. */
-function Body({ text }: { text: string }) {
+function Body({ text, orderLinks }: { text: string; orderLinks?: boolean }) {
   return (
     <>
-      {linkParts(text).map((part, i) =>
-        part.href ? (
+      {linkParts(text, orderLinks).map((part, i) =>
+        part.order ? (
+          <Link key={i} className="chat-order" to="/order/$orderId" params={{ orderId: part.order }} target="_blank">
+            {part.text}
+          </Link>
+        ) : part.href ? (
           <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow">
             {part.text}
           </a>
@@ -121,7 +126,7 @@ export function MessageList({
                 ) : null}
                 {m.body ? (
                   <p>
-                    <Body text={m.body} />
+                    <Body text={m.body} orderLinks={mine === "admin"} />
                   </p>
                 ) : null}
                 <time dateTime={m.createdAt}>

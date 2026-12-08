@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { OPEN_CHAT_EVENT } from "@/lib/shop/chat-widget";
+import { openChat } from "@/lib/shop/chat-widget";
 
 /**
  * Every "ติดต่อแอดมิน" in the shop opens our in-page live chat (owner 2026-12-08).
@@ -10,16 +10,19 @@ import { OPEN_CHAT_EVENT } from "@/lib/shop/chat-widget";
 export function ContactAdmin({
   className,
   href,
+  message,
   children,
 }: {
   className?: string;
   href?: string;
+  /** Put this in the chat box when the chat opens (e.g. the order number). */
+  message?: string;
   children: ReactNode;
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   if (!path.startsWith("/admin")) {
     return (
-      <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(OPEN_CHAT_EVENT))}>
+      <button type="button" className={className} onClick={() => openChat(message)}>
         {children}
       </button>
     );

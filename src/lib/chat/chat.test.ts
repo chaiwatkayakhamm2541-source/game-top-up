@@ -55,3 +55,13 @@ test("pushPayload", () => {
   assert.equal(p.url, "/admin/chat?t=7");
   assert.equal(p.body, "📷 รูปภาพ");
 });
+
+test("linkParts turns order numbers into parts only when asked", () => {
+  assert.deepEqual(linkParts("เช็ก ord-w-2612-00012 ให้หน่อย", true), [
+    { text: "เช็ก " },
+    { text: "ord-w-2612-00012", order: "ORD-W-2612-00012" },
+    { text: " ให้หน่อย" },
+  ]);
+  assert.deepEqual(linkParts("ORD-W-2612-00012", false), [{ text: "ORD-W-2612-00012" }]);
+  assert.deepEqual(linkParts("ORD-X-2612-00012 ORD-W-12-1", true), [{ text: "ORD-X-2612-00012 ORD-W-12-1" }]);
+});

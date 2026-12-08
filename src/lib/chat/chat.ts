@@ -99,15 +99,27 @@ export function previewOf(body: string, hasImage: boolean): string {
   return hasImage ? "📷 รูปภาพ" : "";
 }
 
-/** Bare https links in a message, split so the UI can render them as links (text stays escaped). */
-export function linkParts(text: string): { text: string; href?: string }[] {
-  const parts: { text: string; href?: string }[] = [];
-  const re = /https:\/\/[^\s<>"']+/g;
+/** Order numbers like ORD-W-2612-00012 (any channel letter). */
+export const ORDER_NO = /\bORD-[WLD]-\d{4}-\d{5}\b/i;
+
+/**
+ * Bare https links in a message, split so the UI can render them as links (text
+ * stays escaped). With `orders`, order numbers become their own parts too (admins
+ * click them to open the order).
+ */
+export function linkParts(text: string, orders = false): { text: string; href?: string; order?: string }[] {
+  const parts: { text: string; href?: string; order?: string }[] = [];
+  const re = orders ? /https:\/\/[^\s<>"']+|\bORD-[WLD]-\d{4}-\d{5}\b/gi : /https:\/\/[^\s<>"']+/g;
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) parts.push({ text: text.slice(last, m.index) });
+    if (!m[0].toLowerCase().startsWith("https://")) {
+      parts.push({ text: m[0], order: m[0].toUpperCase() });
+      last = m.index + m[0].length;
+      continue;
+    }
     // Leave trailing punctuation out of the link.
     const href = m[0].replace(/[.,!?)\]]+$/, "");
-    if (m.index > last) parts.push({ text: text.slice(last, m.index) });
     parts.push({ text: href, href });
     last = m.index + href.length;
     re.lastIndex = last;

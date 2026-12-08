@@ -2097,3 +2097,6 @@ body { background: none; }
 }
 .chatapp-bar b, .chatapp-bar .btn { white-space: nowrap; }
 @media (width < 420px) { .chatapp-bar { gap: .45rem; padding-inline: .6rem; } .chatapp-bar b { font-size: .92rem; } }
+.chat-bubble a.chat-order { display: inline-block; padding: 0 .3rem; border-radius: 5px; background: #ffc94a22; color: #ffd98a !important; text-decoration: none; font-family: var(--font-tech); font-weight: 700; }
+.chat-bubble a.chat-order:hover { background: #ffc94a44; }
+.order-ask { grid-column: 1 / -1; display: flex; justify-content: center; margin: .25rem 0 .75rem; }

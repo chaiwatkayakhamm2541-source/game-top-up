@@ -77,9 +77,15 @@ export function ContactWidget() {
   }, [open, signedIn, poll]);
 
   // Every other "ติดต่อแอดมิน" button (ContactAdmin) opens this chat.
+  // A button may hand over text to start with (e.g. "สอบถามออเดอร์ ORD-…").
   useEffect(() => {
-    window.addEventListener(OPEN_CHAT_EVENT, openChat);
-    return () => window.removeEventListener(OPEN_CHAT_EVENT, openChat);
+    const onOpen = (e: Event) => {
+      const text = (e as CustomEvent<{ text?: string }>).detail?.text?.trim();
+      openChat();
+      if (text) setDraft((d) => (d.includes(text) ? d : d.trim() ? `${d.trim()} ${text}` : `${text} `));
+    };
+    window.addEventListener(OPEN_CHAT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
   }, [openChat]);
 
   // Esc closes the window.
