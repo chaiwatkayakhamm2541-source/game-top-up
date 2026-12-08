@@ -3,10 +3,10 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { allowAction } from "@/lib/rate-limit";
 import { razerLinkOf } from "./razer-link";
 
-/** Outside open hours (shop-hours.ts) new payments are refused. */
-async function closed(graceMinutes = 0) {
-  const { shopOpenForPayment } = await import("./store.server");
-  return !(await shopOpenForPayment(graceMinutes));
+/** Maintenance mode or outside open hours (shop-hours.ts): new payments are refused. */
+async function blocked(userId: string, graceMinutes = 0) {
+  const { paymentBlock } = await import("./store.server");
+  return paymentBlock(userId, graceMinutes);
 }
 /** Slip flows pay before the order exists: accept the order this long after closing. */
 const SLIP_GRACE_MINUTES = 30;
@@ -23,7 +23,10 @@ export const getPayQr = createServerFn({ method: "GET" })
     return { gameId: str(row.gameId, 64), packageId: str(row.packageId, 64) };
   })
   .handler(async ({ data }) => {
-    if (await closed()) return null;
+    const { getShopSettings } = await import("./store.server");
+    const { hoursState } = await import("./shop-hours");
+    const settings = await getShopSettings();
+    if (settings.maintenance === "on" || !hoursState(settings, Date.now()).open) return null;
     const { packageQr } = await import("./orders.server");
     return packageQr(data.gameId, data.packageId);
   });
@@ -40,7 +43,8 @@ export const createOrder = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data, context }) => {
-    if (await closed(SLIP_GRACE_MINUTES)) return { ok: false as const, error: "closed" as const };
+    const why = await blocked(context.userId, SLIP_GRACE_MINUTES);
+    if (why) return { ok: false as const, error: why };
     if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
     const { createOrder: create } = await import("./orders.server");
     return create(context.userId, data);
@@ -67,7 +71,8 @@ export const startAutoOrder = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(orderInput)
   .handler(async ({ data, context }) => {
-    if (await closed()) return { ok: false as const, error: "closed" as const };
+    const why = await blocked(context.userId);
+    if (why) return { ok: false as const, error: why };
     if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
     const { startAutoOrder: start } = await import("./orders.server");
     return start(context.userId, data);
@@ -105,7 +110,8 @@ export const checkoutCart = createServerFn({ method: "POST" })
     return { lines, fields };
   })
   .handler(async ({ data, context }) => {
-    if (await closed()) return { ok: false as const, error: "closed" as const };
+    const why = await blocked(context.userId);
+    if (why) return { ok: false as const, error: why };
     if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
     const { createCartOrder } = await import("./orders.server");
     return createCartOrder(context.userId, data);
@@ -131,7 +137,8 @@ export const renewPayment = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))
   .handler(async ({ data, context }) => {
-    if (await closed()) return { ok: false as const, error: "closed" as const };
+    const why = await blocked(context.userId);
+    if (why) return { ok: false as const, error: why };
     if (!(await allowAction("renew", context.userId))) return { ok: false as const, error: "busy" as const };
     const { renewPayment: renew } = await import("./orders.server");
     return renew(context.userId, data.id);

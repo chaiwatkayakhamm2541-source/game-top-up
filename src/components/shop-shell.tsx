@@ -12,16 +12,23 @@ import { CartButton } from "@/components/cart-button";
 import { MobileTabBar } from "@/components/mobile-tabbar";
 import { NumberTicker } from "@/components/magic/number-ticker";
 import { ShopHoursBadge } from "@/components/shop-hours";
+import { MaintenanceGate } from "@/components/maintenance";
 
 export function ShopShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
-    <div className="shell">
-      <ShopNotice />
-      <ShopHeader />
-      <main className={wide ? "page page-wide" : "page"}>{children}</main>
-      <ShopHoursBadge />
-      <MobileTabBar />
-    </div>
+    <MaintenanceGate
+      shell={(content) => (
+        <div className="shell">
+          <ShopNotice />
+          <ShopHeader />
+          <main className={wide ? "page page-wide" : "page"}>{content}</main>
+          <ShopHoursBadge />
+          <MobileTabBar />
+        </div>
+      )}
+    >
+      {children}
+    </MaintenanceGate>
   );
 }
 
