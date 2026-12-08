@@ -20,8 +20,9 @@ export const createWalletTopup = createServerFn({ method: "POST" })
   .validator((data: unknown) => ({ amount: parseTopupAmount(obj(data).amount) }))
   .handler(async ({ data, context }) => {
     if (data.amount == null) return { ok: false as const, error: "amount" as const };
-    const { shopOpenForPayment } = await import("./store.server");
-    if (!(await shopOpenForPayment())) return { ok: false as const, error: "closed" as const };
+    const { paymentBlock } = await import("./store.server");
+    const why = await paymentBlock(context.userId);
+    if (why) return { ok: false as const, error: why };
     if (!(await allowAction("wallet", context.userId))) return { ok: false as const, error: "busy" as const };
     const { createWalletTopup: create } = await import("./wallet.server");
     return create(context.userId, data.amount);

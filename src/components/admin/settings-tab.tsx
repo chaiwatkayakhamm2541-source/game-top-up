@@ -8,7 +8,7 @@ import type { BadgeSettings } from "@/lib/shop/pack-sales";
 import type { AlertSettings, CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
 
 type Form = ShopSettings & PaymentSettings & CostSettings & BadgeSettings & AlertSettings & { discordFromEnv: boolean };
-type TextKey = Exclude<keyof Form, "showSold" | "autoBadges" | "discordFromEnv" | "hoursOn">;
+type TextKey = Exclude<keyof Form, "showSold" | "autoBadges" | "discordFromEnv" | "hoursOn" | "maintenance">;
 
 export function SettingsTab() {
   const { tx } = useLang();
@@ -75,6 +75,25 @@ export function SettingsTab() {
 
   return (
     <form className="admin-form" onSubmit={onSubmit}>
+      <fieldset className={form.maintenance === "on" ? "card maint-admin-card is-on" : "card maint-admin-card"}>
+        <legend>{tx("ปิดปรับปรุงร้าน", "Maintenance mode")}</legend>
+        <p className="muted">
+          {tx(
+            "เปิดแล้วลูกค้าจะเห็นแค่หน้า \"กำลังปรับปรุง\" ทุกหน้า สั่งซื้อ/จ่ายเงิน/เติม R coin ไม่ได้ (ล็อกฝั่งเซิร์ฟเวอร์ด้วย) แอดมินยังเข้าสู่ระบบ ใช้เว็บ และเข้าหลังร้านได้ตามปกติ กดบันทึกแล้วมีผลทันที",
+            "When on, customers only see the maintenance page and can't order, pay or top up (blocked on the server too). Admins can still sign in, use the shop and reach Admin. Takes effect when you save.",
+          )}
+        </p>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={form.maintenance === "on"}
+            onChange={(e) => setForm({ ...form, maintenance: e.target.checked ? "on" : "off" })}
+          />
+          <b>{tx("เปิดโหมดปิดปรับปรุง (ลูกค้าใช้งานไม่ได้)", "Maintenance mode on (customers locked out)")}</b>
+        </label>
+        {field("maintenanceTh", tx("ข้อความบนหน้ากำลังปรับปรุง (ไทย)", "Maintenance message (Thai)"), undefined, true)}
+        {field("maintenanceEn", tx("ข้อความบนหน้ากำลังปรับปรุง (อังกฤษ)", "Maintenance message (English)"), undefined, true)}
+      </fieldset>
       <fieldset className="card">
         <legend>{tx("ข้อมูลร้าน", "Shop details")}</legend>
         {field("nameTh", tx("ชื่อร้าน (ไทย)", "Shop name (Thai)"))}

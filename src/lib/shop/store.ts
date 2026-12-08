@@ -77,9 +77,10 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
       discordWebhook?: string;
     } = {};
     for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof ShopSettings)[]) {
-      if (key in row) out[key] = str(row[key], key === "noticeTh" || key.startsWith("promo") ? 500 : 200);
+      if (key in row) out[key] = str(row[key], key === "noticeTh" || key.startsWith("promo") || key.startsWith("maintenance") ? 500 : 200);
     }
     if ("hoursOn" in row) out.hoursOn = row.hoursOn === "on" ? "on" : "off";
+    if ("maintenance" in row) out.maintenance = row.maintenance === "on" ? "on" : "off";
     if ("openTime" in row) out.openTime = normalizeTime(row.openTime);
     if ("closeTime" in row) out.closeTime = normalizeTime(row.closeTime);
     if ("promptPayId" in row) out.promptPayId = str(row.promptPayId, 20).replace(/[^\d]/g, "");

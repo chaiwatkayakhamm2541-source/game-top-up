@@ -156,6 +156,10 @@ export type ShopSettings = {
   hoursOn: string;
   openTime: string;
   closeTime: string;
+  /** Maintenance mode (owner 2026-12-08): "on" = customers only see the "กำลังปรับปรุง" page; admins still get in. */
+  maintenance: string;
+  maintenanceTh: string;
+  maintenanceEn: string;
 };
 
 /** Admin-only settings. */
@@ -199,4 +203,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   hoursOn: "on",
   openTime: "23:00",
   closeTime: "02:00",
+  maintenance: "off",
+  maintenanceTh: "ร้านกำลังปรับปรุงระบบ จะกลับมาให้บริการเร็วๆ นี้",
+  maintenanceEn: "We're making some improvements and will be back soon.",
 };

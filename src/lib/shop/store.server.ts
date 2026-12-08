@@ -33,13 +33,18 @@ export async function getShopSettings(): Promise<ShopSettings> {
 }
 
 /**
- * Can customers pay now? `graceMinutes` lets a payment through that long after
- * closing (slip flows: the QR was shown while open, the order is made after paying).
+ * Why a customer can't start a payment now, or null when they can.
+ * Maintenance blocks everyone except admins; open hours apply to everyone.
  */
-export async function shopOpenForPayment(graceMinutes = 0): Promise<boolean> {
+export async function paymentBlock(userId: string, graceMinutes = 0): Promise<"maintenance" | "closed" | null> {
   const settings = await getShopSettings();
+  if (settings.maintenance === "on") {
+    const { isAdminUser } = await import("./orders.server");
+    if (!(await isAdminUser(userId))) return "maintenance";
+  }
   const now = Date.now();
-  return hoursState(settings, now).open || (graceMinutes > 0 && hoursState(settings, now - graceMinutes * 60000).open);
+  const open = hoursState(settings, now).open || (graceMinutes > 0 && hoursState(settings, now - graceMinutes * 60000).open);
+  return open ? null : "closed";
 }
 
 /** Web setting wins; the .env value is only a fallback. */
