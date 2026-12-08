@@ -1862,18 +1862,3 @@ body { background: none; }
 .ls-meteor::before { content: ""; position: absolute; top: 50%; width: 110px; height: 1px; transform: translateY(-50%); background: linear-gradient(90deg, #dff1ff, transparent); }
 @keyframes ls-meteor { 0% { transform: rotate(215deg) translateX(0); opacity: 0; } 5% { opacity: 1; } 25% { transform: rotate(215deg) translateX(-900px); opacity: 0; } 100% { transform: rotate(215deg) translateX(-900px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .login-space i { animation: none; } .ls-meteor { display: none; } }
-
-/* Login card neon tubes (owner 2026-12-08: "หลอดไฟนีออนไฮเทค ... เล็กๆ ยาวนิดนึง"):
-   three short tubes on the card edges, ice blue + one red, glow is a static
-   box-shadow; only opacity pulses. Still for reduced motion. */
-.auth-neon { position: absolute; z-index: 11; display: block; border-radius: 2px; pointer-events: none;
-  --neon: #9fd8ff; background: linear-gradient(90deg, transparent, var(--neon) 18%, #fff 50%, var(--neon) 82%, transparent);
-  box-shadow: 0 0 8px 2px var(--neon), 0 0 26px 6px color-mix(in srgb, var(--neon) 60%, transparent);
-  animation: auth-neon 4.5s ease-in-out infinite; will-change: opacity; }
-.auth-neon-top { top: 0; left: 64px; width: 170px; height: 3px; }
-.auth-neon-bottom { bottom: 0; right: 64px; width: 170px; height: 3px; animation-delay: 1.6s; }
-.auth-neon-side { right: 0; top: 72px; width: 3px; height: 120px; --neon: #ff3b4e;
-  background: linear-gradient(180deg, transparent, var(--neon) 18%, #fff 50%, var(--neon) 82%, transparent); animation-delay: 3s; }
-@keyframes auth-neon { 0%, 100% { opacity: .65; } 45% { opacity: 1; } 50% { opacity: .55; } 54% { opacity: 1; } }
-@media (max-width: 760px) { .auth-neon-top, .auth-neon-bottom { width: 96px; left: auto; } .auth-neon-top { left: 48px; } .auth-neon-bottom { right: 48px; } .auth-neon-side { height: 80px; } }
-@media (prefers-reduced-motion: reduce) { .auth-neon { animation: none; opacity: .9; } }

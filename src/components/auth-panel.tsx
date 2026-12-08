@@ -10,10 +10,6 @@ export function AuthPanel({ children }: { children: ReactNode }) {
   return (
     <div className="auth-wrap mu-blur-fade">
       <ShineBorder width={1} duration={16} color={["#ffffff", "#9fd8ff", "#ffffff55"]} />
-      {/* Neon tubes on the card edges (owner 2026-12-08). Styles: `.auth-neon` in styles.css. */}
-      <i className="auth-neon auth-neon-top" aria-hidden="true" />
-      <i className="auth-neon auth-neon-side" aria-hidden="true" />
-      <i className="auth-neon auth-neon-bottom" aria-hidden="true" />
       <aside className="auth-side" aria-hidden="true">
         <img src="/brand/logo-v1-640.webp" alt="" className="auth-mascot auth-logo" width={640} height={357} />
         <p className="auth-side-name">{lang === "en" ? settings.nameEn : settings.nameTh}</p>
