@@ -1689,11 +1689,19 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
   background: #0b0e15f7; border: 1px solid #ffffff26; box-shadow: 0 20px 44px -16px #000; display: grid; gap: .45rem; }
 .contact-pop p { margin: 0; font-size: .85rem; color: #b5c2d3; }
 .contact-dock.is-open .contact-mascot { display: none; }
+/* Zaapi connected (owner 2026-12-08): solid button + green dot; Zaapi's own frame/bubble
+   stays hidden until our button opens the chat (html.zcw-open), so there is one chat button. */
+.contact-btn.is-live { border-style: solid; border-color: #9fd8ff66; }
+.contact-btn.is-live:hover { border-color: #9fd8ff; }
+.contact-live { width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 3px #3ddc8433; }
+#zcw-iframe { visibility: hidden !important; pointer-events: none !important; }
+html.zcw-open #zcw-iframe { visibility: visible !important; pointer-events: auto !important; }
 @media (width < 760px) {
   .contact-dock { right: .5rem; bottom: calc(84px + env(safe-area-inset-bottom)); }
   .contact-mascot { width: 64px; margin: 0 .2rem -12px 0; }
   .contact-btn { padding: .6rem; }
   .contact-btn span, .contact-btn small { display: none; }
+  .contact-live { position: absolute; top: 2px; right: 2px; }
   body:has(.step-nav.is-sticky) .contact-dock { bottom: calc(148px + env(safe-area-inset-bottom)); }
   body:has(.step-nav.is-sticky) .contact-mascot { display: none; }
 }

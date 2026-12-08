@@ -1,45 +1,103 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { useLang } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
+import { chatOpenFromResize, ZAAPI_FRAME_ID, ZAAPI_ORIGIN, type ChatConfig } from "@/lib/shop/chat-widget";
+
+/** Add Zaapi's script exactly like its install snippet (script tag with `zcw-id`). Once per page. */
+function loadZaapi(chat: ChatConfig) {
+  if (document.querySelector("script[zcw-id]")) return;
+  const g = document.createElement("script");
+  g.src = chat.scriptUrl;
+  g.setAttribute("zcw-id", chat.widgetId);
+  g.async = true;
+  const s = document.getElementsByTagName("script")[0];
+  if (s?.parentNode) s.parentNode.insertBefore(g, s);
+  else document.head.appendChild(g);
+}
+
+function sendToZaapi(message: { type: string; payload?: unknown }) {
+  const frame = document.getElementById(ZAAPI_FRAME_ID) as HTMLIFrameElement | null;
+  if (!frame?.contentWindow) return false;
+  frame.contentWindow.postMessage(message, ZAAPI_ORIGIN);
+  return true;
+}
 
 /**
  * "ติดต่อแอดมิน" bottom right with the mascot on top (owner 2026-12-08).
- * Off until Zaapi is connected (ZAAPI_WIDGET_ID + ZAAPI_SCRIPT_URL in Vercel):
- * until then it says "เร็วๆ นี้" and points to the Facebook page. Once set,
- * Zaapi's script is loaded after the page is idle and its chat opens instead.
+ * With Zaapi connected (chat-widget.ts) this is the ONE chat button: Zaapi's own
+ * frame (and its bubble) stays hidden (`html.zcw-open` in styles.css) until the
+ * button opens the chat, and hides again when the chat window closes, so there
+ * are never two chat buttons. Without Zaapi it says "เร็วๆ นี้" and points to
+ * Facebook. Not shown in /admin or on the maintenance screen (the frame stays
+ * hidden there too, because nothing adds `zcw-open`).
  */
 export function ContactWidget() {
   const { tx } = useLang();
   const { chat, settings } = useShop();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const ready = useRef(false);
+  const pending = useRef(false);
+  const sawOpen = useRef(false);
+  const hidden = path.startsWith("/admin");
 
+  // Load Zaapi when the browser is idle, so the first paint isn't slowed.
   useEffect(() => {
-    if (!chat || loaded) return;
-    const load = () => {
-      if (document.querySelector("script[data-zaapi]")) return setLoaded(true);
-      const w = window as typeof window & { zaapiSettings?: { widgetId: string } };
-      w.zaapiSettings = { widgetId: chat.widgetId };
-      const script = document.createElement("script");
-      script.src = chat.scriptUrl;
-      script.async = true;
-      script.dataset.zaapi = "1";
-      script.dataset.widgetId = chat.widgetId;
-      document.body.appendChild(script);
-      setLoaded(true);
+    if (!chat || hidden) return;
+    const w = window as typeof window & {
+      requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
     };
-    // Don't slow the first paint: wait until the browser is idle.
-    const idle = (window as typeof window & { requestIdleCallback?: (cb: () => void) => number })
-      .requestIdleCallback;
-    if (idle) idle(load);
-    else window.setTimeout(load, 2500);
-  }, [chat, loaded]);
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => loadZaapi(chat), { timeout: 4000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(() => loadZaapi(chat), 2500);
+    return () => window.clearTimeout(id);
+  }, [chat, hidden]);
 
-  if (path.startsWith("/admin")) return null;
-  // Zaapi draws its own chat bubble here once connected.
-  if (chat) return null;
+  // Messages from Zaapi's frame: "loaded" (send a waiting open) and resizes (open / closed).
+  useEffect(() => {
+    if (!chat) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== ZAAPI_ORIGIN) return;
+      const type = (e.data as { type?: unknown } | null)?.type;
+      if (type === "zcw:loaded" || !ready.current) {
+        ready.current = true;
+        if (pending.current && sendToZaapi({ type: "zcw:open-chat" })) pending.current = false;
+      }
+      const isOpen = chatOpenFromResize(e.data);
+      if (isOpen === true) sawOpen.current = true;
+      // Back to the bubble after the window was open = the customer closed the chat.
+      if (isOpen === false && sawOpen.current) {
+        sawOpen.current = false;
+        setChatOpen(false);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [chat]);
+
+  // Show Zaapi's frame only while the customer has the chat open.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("zcw-open", chatOpen && !hidden);
+    return () => root.classList.remove("zcw-open");
+  }, [chatOpen, hidden]);
+
+  const openChat = useCallback(() => {
+    if (!chat) return;
+    loadZaapi(chat);
+    sawOpen.current = false;
+    setChatOpen(true);
+    if (!(ready.current && sendToZaapi({ type: "zcw:open-chat" }))) pending.current = true;
+  }, [chat]);
+
+  if (hidden) return null;
+  // While the Zaapi window is open it covers this corner; our button comes back when it closes.
+  if (chat && chatOpen) return null;
   const fb = settings.facebookUrl || settings.contactUrl;
 
   return (
@@ -53,7 +111,7 @@ export function ContactWidget() {
         loading="lazy"
         decoding="async"
       />
-      {open ? (
+      {open && !chat ? (
         <div className="contact-pop" role="dialog" aria-label={tx("ติดต่อแอดมิน", "Contact us")}>
           <b>{tx("แชทสดกับแอดมิน", "Live chat")}</b>
           <p>
@@ -78,9 +136,10 @@ export function ContactWidget() {
       ) : null}
       <button
         type="button"
-        className="contact-btn"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
+        className={chat ? "contact-btn is-live" : "contact-btn"}
+        onClick={chat ? openChat : () => setOpen(!open)}
+        aria-expanded={chat ? undefined : open}
+        aria-label={chat ? tx("แชทกับแอดมิน", "Chat with us") : undefined}
       >
         <svg
           viewBox="0 0 24 24"
@@ -94,8 +153,8 @@ export function ContactWidget() {
           <path d="M4 5h16v11H9l-5 4z" />
           <path d="M8 9.5h8M8 12.5h5" />
         </svg>
-        <span>{tx("ติดต่อแอดมิน", "Contact us")}</span>
-        <small>{tx("เร็วๆ นี้", "Soon")}</small>
+        <span>{chat ? tx("แชทกับแอดมิน", "Chat with us") : tx("ติดต่อแอดมิน", "Contact us")}</span>
+        {chat ? <i className="contact-live" aria-hidden="true" /> : <small>{tx("เร็วๆ นี้", "Soon")}</small>}
       </button>
     </div>
   );
