@@ -1837,3 +1837,8 @@ body { background: none; }
 @media (width < 1180px) { .topnav-ico { display: none; } .topnav a { padding-inline: .7rem; font-size: .92rem; } }
 .order-search { z-index: 20; }
 .profile-2fa > .muted { margin: 0 0 .9rem; }
+
+/* Owner 2026-12-08: the "+" next to the R coin balance is just a gold plus, no round background */
+.wallet-plus,
+.topbar .wallet-plus { width: auto; height: auto; margin-left: .2rem; background: none; border-radius: 0; color: var(--color-gold); font-size: 1.35rem; font-weight: 800; line-height: 1; box-shadow: none; }
+@media (max-width: 760px) { .wallet-plus, .topbar .wallet-plus { font-size: 1.15rem; margin-left: .1rem; } }
