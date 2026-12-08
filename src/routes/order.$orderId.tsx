@@ -1,4 +1,5 @@
 import { BUSY_TEXT } from "@/lib/rate-limit";
+import { ContactAdmin } from "@/components/contact-admin";
 import { LoginLink } from "@/components/login-link";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -369,16 +370,9 @@ function TopupStatus({ view }: { view: OrderView }) {
         </span>
         <h2>{tx("ออเดอร์ถูกปฏิเสธ", "Order rejected")}</h2>
         <p>{order.adminNote ?? tx("ติดต่อแอดมินเพื่อสอบถาม", "Please contact us.")}</p>
-        {settings.contactUrl ? (
-          <a
-            className="btn btn-primary"
-            href={settings.contactUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {tx("ติดต่อแอดมิน", "Contact us")}
-          </a>
-        ) : null}
+        <ContactAdmin className="btn btn-primary" href={settings.contactUrl}>
+          {tx("ติดต่อแอดมิน", "Contact us")}
+        </ContactAdmin>
       </section>
     );
   }
@@ -418,15 +412,10 @@ function TopupStatus({ view }: { view: OrderView }) {
         <li className={slipChecked ? "is-current" : ""}>{tx("แอดมินเติม", "Topping up")}</li>
         <li>{tx("เติมสำเร็จ", "Done")}</li>
       </ol>
-      {left === 0 && settings.contactUrl ? (
-        <a
-          className="btn btn-outline"
-          href={settings.contactUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+      {left === 0 ? (
+        <ContactAdmin className="btn btn-outline" href={settings.contactUrl}>
           {tx("ทักแอดมิน", "Message us")}
-        </a>
+        </ContactAdmin>
       ) : null}
     </section>
   );

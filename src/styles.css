@@ -1694,6 +1694,10 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .contact-btn.is-live { border-style: solid; border-color: #9fd8ff66; }
 .contact-btn.is-live:hover { border-color: #9fd8ff; }
 .contact-live { width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 3px #3ddc8433; }
+/* ContactAdmin renders a button when the chat is on: look like the link it replaces. */
+button.help-card { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.footer button.footer-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.footer button.footer-link:hover { text-decoration: underline; }
 #zcw-iframe { visibility: hidden !important; pointer-events: none !important; }
 html.zcw-open #zcw-iframe { visibility: visible !important; pointer-events: auto !important; }
 @media (width < 760px) {
