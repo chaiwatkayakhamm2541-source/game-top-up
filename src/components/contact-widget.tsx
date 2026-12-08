@@ -1,167 +1,241 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
+import { LoginLink } from "@/components/login-link";
+import { ShineBorder } from "@/components/magic/shine-border";
+import { Composer, MessageList, mergeMessages, usePoll } from "@/components/chat/chat-bits";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { POLL, type ChatMessage } from "@/lib/chat/chat";
+import { chatPoll, chatSend } from "@/lib/chat/chat-fns";
 import { useLang } from "@/lib/i18n";
+import { OPEN_CHAT_EVENT } from "@/lib/shop/chat-widget";
 import { useShop } from "@/lib/shop/use-shop";
-import { chatOpenFromResize, OPEN_CHAT_EVENT, ZAAPI_FRAME_ID, ZAAPI_ORIGIN, type ChatConfig } from "@/lib/shop/chat-widget";
+import { useShopHours } from "@/lib/shop/use-shop-hours";
 
-/** Add Zaapi's script exactly like its install snippet (script tag with `zcw-id`). Once per page. */
-function loadZaapi(chat: ChatConfig) {
-  if (document.querySelector("script[zcw-id]")) return;
-  const g = document.createElement("script");
-  g.src = chat.scriptUrl;
-  g.setAttribute("zcw-id", chat.widgetId);
-  g.async = true;
-  const s = document.getElementsByTagName("script")[0];
-  if (s?.parentNode) s.parentNode.insertBefore(g, s);
-  else document.head.appendChild(g);
-}
-
-function sendToZaapi(message: { type: string; payload?: unknown }) {
-  const frame = document.getElementById(ZAAPI_FRAME_ID) as HTMLIFrameElement | null;
-  if (!frame?.contentWindow) return false;
-  frame.contentWindow.postMessage(message, ZAAPI_ORIGIN);
-  return true;
-}
+/** Ready-made first lines a customer can tap (they fill the box, the customer still presses send). */
+const STARTERS: [string, string][] = [
+  ["สอบถามออเดอร์ของฉัน", "About my order"],
+  ["เติมแล้วยังไม่เข้า", "My top-up hasn't arrived"],
+  ["อยากเติมเกมที่ยังไม่มีในเว็บ", "A game that isn't listed"],
+];
 
 /**
- * "ติดต่อแอดมิน" bottom right with the mascot on top (owner 2026-12-08).
- * With Zaapi connected (chat-widget.ts) this is the ONE chat button: Zaapi's own
- * frame (and its bubble) stays hidden (`html.zcw-open` in styles.css) until the
- * button opens the chat, and hides again when the chat window closes, so there
- * are never two chat buttons. Without Zaapi it says "เร็วๆ นี้" and points to
- * Facebook. Not shown in /admin or on the maintenance screen (the frame stays
- * hidden there too, because nothing adds `zcw-open`).
+ * "แชทกับแอดมิน" bottom right with the mascot (owner 2026-12-08): our own live
+ * chat, replacing Zaapi. Opens a chat window in the page. Customers sign in to
+ * chat (admins then see who it is, their UID and orders). Admins answer in
+ * /admin → แชท or the admin chat app (/admin/chat) with phone alerts.
+ * Hidden in /admin and on the maintenance screen (ShopShell isn't shown there).
  */
 export function ContactWidget() {
   const { tx } = useLang();
-  const { chat, settings } = useShop();
+  const { settings } = useShop();
+  const { user, isPending } = useCurrentUserState();
+  const hours = useShopHours(60000);
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const [open, setOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
-  const ready = useRef(false);
-  const pending = useRef(false);
-  const sawOpen = useRef(false);
   const hidden = path.startsWith("/admin");
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [hasThread, setHasThread] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<{ body: string; image: string | null }[]>([]);
+  const lastId = useRef(0);
+  const signedIn = Boolean(user && !user.isDevFallback);
 
-  // Load Zaapi when the browser is idle, so the first paint isn't slowed.
   useEffect(() => {
-    if (!chat || hidden) return;
-    const w = window as typeof window & {
-      requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(() => loadZaapi(chat), { timeout: 4000 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const id = window.setTimeout(() => loadZaapi(chat), 2500);
-    return () => window.clearTimeout(id);
-  }, [chat, hidden]);
+    lastId.current = messages[messages.length - 1]?.id ?? 0;
+  }, [messages]);
 
-  // Messages from Zaapi's frame: "loaded" (send a waiting open) and resizes (open / closed).
-  useEffect(() => {
-    if (!chat) return;
-    const onMessage = (e: MessageEvent) => {
-      if (e.origin !== ZAAPI_ORIGIN) return;
-      const type = (e.data as { type?: unknown } | null)?.type;
-      if (type === "zcw:loaded" || !ready.current) {
-        ready.current = true;
-        if (pending.current && sendToZaapi({ type: "zcw:open-chat" })) pending.current = false;
-      }
-      const isOpen = chatOpenFromResize(e.data);
-      if (isOpen === true) sawOpen.current = true;
-      // Back to the bubble after the window was open = the customer closed the chat.
-      if (isOpen === false && sawOpen.current) {
-        sawOpen.current = false;
-        setChatOpen(false);
-      }
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [chat]);
+  const poll = useCallback(
+    async (isOpen: boolean) => {
+      if (!signedIn) return;
+      const r = await chatPoll({ data: { after: lastId.current, open: isOpen } });
+      setHasThread(r.hasThread);
+      setUnread(r.unread);
+      if (lastId.current === 0) setHasOlder(r.messages.length >= 60);
+      setMessages((list) => mergeMessages(list, r.messages));
+      setLoaded(true);
+    },
+    [signedIn],
+  );
 
-  // Show Zaapi's frame only while the customer has the chat open.
+  // First look (unread dot) once signed in; then fast while open, slow while a conversation exists.
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle("zcw-open", chatOpen && !hidden);
-    return () => root.classList.remove("zcw-open");
-  }, [chatOpen, hidden]);
+    if (!signedIn || hidden) return;
+    void poll(false).catch(() => {});
+  }, [signedIn, hidden, poll]);
+  usePoll(() => poll(open), open ? POLL.open : POLL.idle, signedIn && !hidden && (open || hasThread));
 
   const openChat = useCallback(() => {
-    if (!chat) return;
-    loadZaapi(chat);
-    sawOpen.current = false;
-    setChatOpen(true);
-    if (!(ready.current && sendToZaapi({ type: "zcw:open-chat" }))) pending.current = true;
-  }, [chat]);
-
-  // Other "ติดต่อแอดมิน" buttons (ContactAdmin) open the same chat.
+    setOpen(true);
+    setUnread(0);
+  }, []);
   useEffect(() => {
-    if (!chat) return;
+    if (open && signedIn) void poll(true).catch(() => {});
+  }, [open, signedIn, poll]);
+
+  // Every other "ติดต่อแอดมิน" button (ContactAdmin) opens this chat.
+  useEffect(() => {
     window.addEventListener(OPEN_CHAT_EVENT, openChat);
     return () => window.removeEventListener(OPEN_CHAT_EVENT, openChat);
-  }, [chat, openChat]);
+  }, [openChat]);
+
+  // Esc closes the window.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const older = async () => {
+    const first = messages[0]?.id;
+    if (!first) return;
+    const r = await chatPoll({ data: { before: first, open: true } });
+    setHasOlder(r.messages.length >= 60);
+    setMessages((list) => mergeMessages(list, r.messages));
+  };
+
+  const send = async (body: string, image: string | null) => {
+    setNotice("");
+    setPending((p) => [...p, { body, image }]);
+    try {
+      const r = await chatSend({ data: { body, image } });
+      if (!r.ok) {
+        setNotice(
+          r.error === "busy"
+            ? tx("ส่งถี่เกินไป รอสักครู่แล้วส่งใหม่", "Too many messages. Wait a moment.")
+            : r.error === "maintenance"
+              ? tx("ร้านปิดปรับปรุงอยู่", "The shop is under maintenance")
+              : r.error === "image"
+                ? tx("รูปใหญ่เกินไป", "Picture is too big")
+                : "",
+        );
+        return false;
+      }
+      setHasThread(true);
+      setMessages((list) => mergeMessages(list, [r.message]));
+      return true;
+    } finally {
+      setPending((p) => p.slice(1));
+    }
+  };
 
   if (hidden) return null;
-  // While the Zaapi window is open it covers this corner; our button comes back when it closes.
-  if (chat && chatOpen) return null;
   const fb = settings.facebookUrl || settings.contactUrl;
+  const online = !hours.enforced || hours.open;
+  const mascot = <img src="/brand/mascot-thumbs-v2-260.webp" alt="" width={28} height={28} />;
+
+  const intro = (
+    <div className="chat-row is-them is-tail">
+      <span className="chat-ava">{mascot}</span>
+      <div className="chat-bubble">
+        <p>
+          {tx(
+            "สวัสดีครับ 👋 แอดมิน RTS SPACE TOPUP ยินดีให้บริการ พิมพ์คำถามหรือเลขออเดอร์ทิ้งไว้ได้เลยครับ",
+            "Hi 👋 This is RTS SPACE TOPUP. Type your question or order number and we'll reply here.",
+          )}
+        </p>
+      </div>
+    </div>
+  );
 
   return (
     <div className={open ? "contact-dock is-open" : "contact-dock"}>
-      <img
-        className="contact-mascot"
-        src="/brand/mascot-thumbs-v2-260.webp"
-        alt=""
-        width={260}
-        height={254}
-        loading="lazy"
-        decoding="async"
-      />
-      {open && !chat ? (
-        <div className="contact-pop" role="dialog" aria-label={tx("ติดต่อแอดมิน", "Contact us")}>
-          <b>{tx("แชทสดกับแอดมิน", "Live chat")}</b>
-          <p>
-            {tx(
-              "ระบบแชทกำลังเชื่อมต่อ เปิดใช้เร็วๆ นี้",
-              "Live chat is being connected. Coming soon.",
-            )}
-          </p>
-          {fb ? (
-            <a
-              className="btn btn-primary btn-sm"
-              href={fb}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {settings.facebookUrl
-                ? tx("ทักเพจ Facebook แทน", "Message our Facebook page")
-                : tx("ติดต่อทางลิงก์ร้าน", "Contact the shop")}
-            </a>
-          ) : null}
-        </div>
-      ) : null}
+      {open ? (
+        <section className="chat-panel" role="dialog" aria-label={tx("แชทกับแอดมิน", "Chat with us")}>
+          <ShineBorder width={1} duration={12} color={["#9fd8ff", "#ffffff", "#dc2638"]} />
+          <header className="chat-head">
+            <span className="chat-head-ava">
+              <img src="/brand/mascot-thumbs-v2-260.webp" alt="" width={40} height={40} />
+              <i className={online ? "is-on" : ""} aria-hidden="true" />
+            </span>
+            <div>
+              <b>{tx("แอดมิน RTS SPACE", "RTS SPACE admin")}</b>
+              <small>
+                {online
+                  ? tx("ออนไลน์ · ปกติตอบภายในไม่กี่นาที", "Online · usually replies in minutes")
+                  : tx("ร้านปิดอยู่ ทิ้งข้อความไว้ แอดมินจะตอบเมื่อเปิด", "Closed now. Leave a message, we'll reply when we open")}
+              </small>
+            </div>
+            <button type="button" className="chat-close" onClick={() => setOpen(false)} aria-label={tx("ปิดแชท", "Close chat")}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </header>
+          {signedIn ? (
+            <>
+              <MessageList messages={messages} mine="customer" otherAvatar={mascot} intro={intro} hasOlder={hasOlder} onOlder={() => void older()} pending={pending} />
+              {notice ? <p className="chat-notice" role="status">{notice}</p> : null}
+              <Composer
+                onSend={send}
+                draft={draft}
+                setDraft={setDraft}
+                disabled={!loaded}
+                placeholder={tx("พิมพ์ข้อความ…", "Type a message…")}
+                extra={
+                  loaded && messages.length === 0 && !draft ? (
+                    <div className="chat-starters">
+                      {STARTERS.map(([th, en]) => (
+                        <button key={th} type="button" onClick={() => setDraft(tx(th, en))}>
+                          {tx(th, en)}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null
+                }
+              />
+            </>
+          ) : (
+            <div className="chat-guest">
+              <div className="chat-msgs">{intro}</div>
+              <div className="chat-guest-cta">
+                <p>{tx("เข้าสู่ระบบก่อนเพื่อแชท แอดมินจะเห็นออเดอร์ของคุณและตอบได้เร็วขึ้น", "Sign in to chat, so we can see your orders and help faster.")}</p>
+                {isPending ? null : (
+                  <LoginLink className="btn btn-primary">{tx("เข้าสู่ระบบเพื่อแชท", "Sign in to chat")}</LoginLink>
+                )}
+                {fb ? (
+                  <a className="chat-fb" href={fb} target="_blank" rel="noopener noreferrer">
+                    {tx("หรือทักเพจ Facebook", "or message our Facebook page")}
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </section>
+      ) : (
+        <img
+          className="contact-mascot"
+          src="/brand/mascot-thumbs-v2-260.webp"
+          alt=""
+          width={260}
+          height={254}
+          loading="lazy"
+          decoding="async"
+        />
+      )}
       <button
         type="button"
-        className={chat ? "contact-btn is-live" : "contact-btn"}
-        onClick={chat ? openChat : () => setOpen(!open)}
-        aria-expanded={chat ? undefined : open}
-        aria-label={chat ? tx("แชทกับแอดมิน", "Chat with us") : undefined}
+        className={`contact-btn is-live ${open ? "is-active" : ""}`}
+        onClick={() => (open ? setOpen(false) : openChat())}
+        aria-expanded={open}
+        aria-label={tx("แชทกับแอดมิน", "Chat with us")}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 5h16v11H9l-5 4z" />
           <path d="M8 9.5h8M8 12.5h5" />
         </svg>
-        <span>{chat ? tx("แชทกับแอดมิน", "Chat with us") : tx("ติดต่อแอดมิน", "Contact us")}</span>
-        {chat ? <i className="contact-live" aria-hidden="true" /> : <small>{tx("เร็วๆ นี้", "Soon")}</small>}
+        <span>{open ? tx("ปิดแชท", "Close chat") : tx("แชทกับแอดมิน", "Chat with us")}</span>
+        {unread > 0 && !open ? (
+          <b className="contact-unread" aria-label={tx(`${unread} ข้อความใหม่`, `${unread} new`)}>
+            {unread > 9 ? "9+" : unread}
+          </b>
+        ) : (
+          <i className={online ? "contact-live" : "contact-live is-off"} aria-hidden="true" />
+        )}
       </button>
     </div>
   );

@@ -21,6 +21,10 @@ export const RATE_RULES = {
   link: { max: 30, windowSeconds: 600 },
   /** R coin top-up requests and their slips. */
   wallet: { max: 10, windowSeconds: 600 },
+  /** Live chat messages from customers (admins are not limited). */
+  chat: { max: 30, windowSeconds: 300 },
+  /** Chat pictures from customers. */
+  chatImage: { max: 8, windowSeconds: 600 },
 } as const satisfies Record<string, RateRule>;
 
 export type RateAction = keyof typeof RATE_RULES;

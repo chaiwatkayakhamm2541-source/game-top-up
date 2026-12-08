@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 
 /** Things that get the Magic UI "Ripple" on tap / click. The home game picker is left alone (owner). */
-const RIPPLE = ".btn, .tabbar-item, .wallet-preset, .package, .qty-add, .auth-tabs button, .topnav a, .profile-link, .lang-btn, .wallet";
+const RIPPLE = ".btn, .tabbar-item, .wallet-preset, .package, .qty-add, .auth-tabs button, .topnav a, .profile-link, .lang-btn, .wallet, .chat-send, .chat-starters button, .inbox-item, .contact-btn, .quick-item";
 /** Things that get the Magic UI "Magic Card" spotlight that follows the pointer (mouse only). */
-const SPOT = ".how-panel, .package, .wallet-preset, .profile-card, .profile-link";
+const SPOT = ".how-panel, .package, .wallet-preset, .profile-card, .profile-link, .chatapp-card";
 
 /**
  * Page-wide Magic UI touches (MIT, see LICENSE.md), ported to a few DOM
