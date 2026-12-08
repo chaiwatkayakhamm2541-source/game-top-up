@@ -38,6 +38,8 @@ export function ContactWidget() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  // Zaapi didn't open in time (blocked, slow or switched off in Zaapi): show our button again + a fallback.
+  const [failed, setFailed] = useState(false);
   const ready = useRef(false);
   const pending = useRef(false);
   const sawOpen = useRef(false);
@@ -69,7 +71,10 @@ export function ContactWidget() {
         if (pending.current && sendToZaapi({ type: "zcw:open-chat" })) pending.current = false;
       }
       const isOpen = chatOpenFromResize(e.data);
-      if (isOpen === true) sawOpen.current = true;
+      if (isOpen === true) {
+        sawOpen.current = true;
+        setFailed(false);
+      }
       // Back to the bubble after the window was open = the customer closed the chat.
       if (isOpen === false && sawOpen.current) {
         sawOpen.current = false;
@@ -91,9 +96,24 @@ export function ContactWidget() {
     if (!chat) return;
     loadZaapi(chat);
     sawOpen.current = false;
+    setFailed(false);
+    setOpen(false);
     setChatOpen(true);
     if (!(ready.current && sendToZaapi({ type: "zcw:open-chat" }))) pending.current = true;
   }, [chat]);
+
+  // Never leave the corner empty: if the chat window hasn't opened 8 s after the tap, bring our button back.
+  useEffect(() => {
+    if (!chatOpen) return;
+    const id = window.setTimeout(() => {
+      if (sawOpen.current) return;
+      pending.current = false;
+      setChatOpen(false);
+      setFailed(true);
+      setOpen(true);
+    }, 8000);
+    return () => window.clearTimeout(id);
+  }, [chatOpen]);
 
   // Other "ติดต่อแอดมิน" buttons (ContactAdmin) open the same chat.
   useEffect(() => {
@@ -118,14 +138,16 @@ export function ContactWidget() {
         loading="lazy"
         decoding="async"
       />
-      {open && !chat ? (
+      {open && (!chat || failed) ? (
         <div className="contact-pop" role="dialog" aria-label={tx("ติดต่อแอดมิน", "Contact us")}>
           <b>{tx("แชทสดกับแอดมิน", "Live chat")}</b>
           <p>
-            {tx(
-              "ระบบแชทกำลังเชื่อมต่อ เปิดใช้เร็วๆ นี้",
-              "Live chat is being connected. Coming soon.",
-            )}
+            {chat
+              ? tx(
+                  "เปิดหน้าต่างแชทไม่สำเร็จ ลองกดปุ่มแชทอีกครั้ง หรือรีเฟรชหน้าเว็บ",
+                  "The chat didn't open. Tap the chat button again or reload the page.",
+                )
+              : tx("ระบบแชทกำลังเชื่อมต่อ เปิดใช้เร็วๆ นี้", "Live chat is being connected. Coming soon.")}
           </p>
           {fb ? (
             <a
