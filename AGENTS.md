@@ -131,6 +131,8 @@ admin checks the bank, ticks the bank checkbox and marks `done` (or `rejected`).
 The server refuses `done` without that confirmation and records who confirmed.
 The OCR only reads the image; a matching slip is not proof of payment.
 
+ROV (owner 2026-12-08, migration 0021): shown again with 7 coupon packs `rov-2`…`rov-8` (no 12-coupon pack: `rov-1` stays hidden), one UID box (12-18 digits), cover `public/games/rov-v2.webp`. Starting sell prices = SuperSix cost + about 5% (owner can change in /admin); costs only in the DB `packages.cost`, never in git.
+
 UID games (no `topup_url`; Animo, Blood Strike, Roblox, Mobile Legends, Sword of
 Justice, PUBG Mobile, ROV, Free Fire, Heartopia): `src/components/uid-order.tsx`
 runs 1 choose pack → 2 fill the game's boxes + tick "ข้อมูลถูกต้อง" → 3 PromptPay
