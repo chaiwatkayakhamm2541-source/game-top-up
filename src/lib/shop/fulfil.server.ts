@@ -74,8 +74,9 @@ async function loadOrder(sql: Sql, id: string) {
       o.account_info, o.items, o.unit_cost, o.slip_check, o.bank_checked_at, o.bank_checked_by, o.fulfil_state,
       g.topup_url
     from orders o left join games g on g.id = o.game_id
-    where o.id = ${id}
+    where o.id = ${id} and o.is_test = false
   `;
+  // Admin test orders (is_test) are never bought from the supplier: they look missing here.
   return rows[0] ?? null;
 }
 

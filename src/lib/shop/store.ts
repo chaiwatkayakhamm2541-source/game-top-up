@@ -34,7 +34,8 @@ export const getShopData = createServerFn({ method: "GET" }).handler(async () =>
   const data = await load();
   const googleSignIn = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
   const { mailConfigured } = await import("../auth/mailer.server");
-  return { ...data, googleSignIn, passwordReset: mailConfigured(), siteOrigin: siteOrigin() };
+  const { zaapiChat } = await import("./chat-widget");
+  return { ...data, googleSignIn, passwordReset: mailConfigured(), siteOrigin: siteOrigin(), chat: zaapiChat(process.env) };
 });
 
 export const adminGetSettings = createServerFn({ method: "GET" })
@@ -102,6 +103,9 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     }
     if (data.openTime === "" || data.closeTime === "" || (data.openTime && data.openTime === data.closeTime)) {
       return { ok: false as const, error: "hours" as const };
+    }
+    if (data.facebookUrl && !/^https:\/\//i.test(data.facebookUrl)) {
+      return { ok: false as const, error: "url" as const };
     }
     if (data.contactUrl && !/^https:\/\//i.test(data.contactUrl)) {
       return { ok: false as const, error: "url" as const };

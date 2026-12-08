@@ -65,6 +65,8 @@ export type Order = {
   orderRoom: string | null;
   fulfilledBy: string | null;
   bonusCredit: boolean;
+  /** Admin test order (paying skipped): never sent to the supplier, never counted in sales. */
+  isTest: boolean;
   /** Supplier auto top-up (fulfil.ts): null = not tried. Admin only. */
   fulfilState: "sending" | "processing" | "done" | "failed" | null;
   createdBy: string | null;
@@ -152,6 +154,8 @@ export type ShopSettings = {
   taglineTh: string;
   taglineEn: string;
   contactUrl: string;
+  /** Facebook page, shown as the "f" icon in the header (owner 2026-12-08). */
+  facebookUrl: string;
   noticeTh: string;
   /** Red strip under the home hero (static text, owner 2026-12-07). */
   promoTh: string;
@@ -193,6 +197,8 @@ export type ShopData = {
   googleSignIn?: boolean;
   /** True when the server can send "forgot password" emails (SMTP_USER + SMTP_PASS). */
   passwordReset?: boolean;
+  /** Zaapi chat widget, set by ZAAPI_WIDGET_ID (+ ZAAPI_SCRIPT_URL) in Vercel; null = not connected yet. */
+  chat?: { widgetId: string; scriptUrl: string } | null;
 };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
@@ -201,6 +207,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   taglineTh: "เติมเกมราคาถูก ได้ของไว ปลอดภัย",
   taglineEn: "Cheap, fast and safe game top-ups",
   contactUrl: "",
+  facebookUrl: "",
   noticeTh: "",
   promoTh: "ราคาถูกกว่า 8 - 10% • ไม่ต้องให้รหัสเกมส์ • ใช้เพียง UID และ Razer link • แอดมินเติมให้ภายใน 15 นาที",
   promoEn: "8–10% cheaper • No game password • Just your UID or Razer link • Topped up within 15 minutes",

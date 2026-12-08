@@ -30,7 +30,7 @@
  * a verified id via `@/lib/auth/middleware`.
  */
 import { betterAuth } from "better-auth";
-import { bearer, genericOAuth } from "better-auth/plugins";
+import { bearer, genericOAuth, twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { createHash, randomBytes } from "node:crypto";
@@ -329,8 +329,16 @@ export const auth = betterAuth({
     },
   },
 
+  // Pick the shop's name for the authenticator app entry ("RTS SPACE TOPUP").
+  appName: "RTS SPACE TOPUP",
+
   plugins: [
     gateIdentitySessions(),
+
+    // Two-step sign-in (owner 2026-12-08): an authenticator app code after the
+    // email + password. Turned on per account in /profile (needs the password).
+    // Google sign-ins are protected by Google's own 2-step check.
+    twoFactor({ issuer: "RTS SPACE TOPUP" }),
 
     // One genericOAuth provider per upstream (when auth is on), all federating
     // to the broker with the SAME client and differing only by the `idp` hint.

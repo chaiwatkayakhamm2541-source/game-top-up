@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ROCKET_PATH } from "@/components/space/icons";
 import { useState, type FormEvent } from "react";
 import { blurFade } from "@/components/magic/blur-fade";
 import { Meteors, SpaceGlobe } from "@/components/space/globe";
@@ -309,5 +310,5 @@ const HOW_ICONS = {
   target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0-13v4m0 10v4M3 12h4m10 0h4",
   qr: "M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zm5 0h3v3h-3zm-5 5h3v3H8zm5 0h3v3h-3zM3 12h18",
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1m2 3.7a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
-  rocket: "M12 2c3 2.5 4.5 6 4.5 10v4h-9v-4C7.5 8 9 4.5 12 2Zm0 8.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM7.5 13 5 16v3l2.5-1.5m9-4.5 2.5 3v3l-2.5-1.5m-6 1.5c0 1.5.7 2.5 1.5 2.5s1.5-1 1.5-2.5",
+  rocket: ROCKET_PATH,
 } as const;

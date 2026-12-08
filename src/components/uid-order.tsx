@@ -43,6 +43,8 @@ export function UidOrder({
   const [slipUrl, setSlipUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Admin skipped paying (no PlernPay): the order is sent as a test order.
+  const [testSkip, setTestSkip] = useState(false);
   // Keep what the customer typed if they leave to sign in and come back.
   const draftName = `uid:${game.id}`;
   const restored = useRef(false);
@@ -121,16 +123,16 @@ export function UidOrder({
     setError("");
     if (!selected) return setError(tx("เลือกแพ็กก่อน", "Pick a pack first"));
     if (!accountOk) return setError(tx("กรอก UID และติ๊กยืนยันในขั้นที่ 2", "Fill in your UID and tick the confirmation in step 2"));
-    if (!slip) return setError(tx("แนบสลิปโอนเงินก่อน", "Attach your transfer slip first"));
+    if (!slip && !testSkip) return setError(tx("กด \"โอนเงินแล้ว\" แล้วแนบสลิปก่อน", "Tap \"I've paid\" and attach the slip first"));
     setBusy(true);
     try {
-      const payload = await slipPayload(slip).catch(() => null);
-      if (!payload) {
+      const payload = slip ? await slipPayload(slip).catch(() => null) : null;
+      if (!payload && !testSkip) {
         setError(tx("อ่านไฟล์สลิปไม่ได้ ลองรูปอื่น", "Couldn't read the slip image. Try another one."));
         return;
       }
       const result = await createOrder({
-        data: { gameId: game.id, packageId: selected.id, fields: values, razerLink: "" },
+        data: { gameId: game.id, packageId: selected.id, fields: values, razerLink: "", test: testSkip && !slip },
       });
       if (!result.ok) {
         if (result.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
@@ -139,7 +141,7 @@ export function UidOrder({
         return;
       }
       // The order exists now; a slip problem is shown and fixed on the order page.
-      await submitSlip({ data: { id: result.id, ...payload } }).catch(() => null);
+      if (payload) await submitSlip({ data: { id: result.id, ...payload } }).catch(() => null);
       await navigate({ to: "/order/$orderId", params: { orderId: result.id } });
     } catch {
       setError(tx("ส่งออเดอร์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the order. Try again."));
@@ -267,7 +269,15 @@ export function UidOrder({
           ) : selected && (auto.on || auto.loading) ? (
             <AutoPayStep auto={auto} />
           ) : selected ? (
-            <PayBox gameId={game.id} pack={selected} slip={slip} slipUrl={slipUrl} onSlip={setSlip} />
+            <PayBox
+              gameId={game.id}
+              pack={selected}
+              slip={slip}
+              slipUrl={slipUrl}
+              onSlip={setSlip}
+              onSkip={() => setTestSkip(true)}
+              skipped={testSkip && !slip}
+            />
           ) : null}
           <div className="flow-summary">
             <dl>
@@ -287,7 +297,7 @@ export function UidOrder({
               </div>
             </dl>
             {user && !auto.on ? (
-              <button className="btn btn-primary btn-lg" type="submit" disabled={busy || !slip}>
+              <button className="btn btn-primary btn-lg" type="submit" disabled={busy || (!slip && !testSkip)}>
                 {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งออเดอร์ให้แอดมินเติม", "Send order")}
               </button>
             ) : null}

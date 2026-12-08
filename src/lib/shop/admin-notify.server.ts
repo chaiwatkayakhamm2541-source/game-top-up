@@ -32,6 +32,7 @@ type Row = {
   slip_check: { provider?: string; result?: string } | null;
   items: { gameName: string; packageLabel: string; qty: number; linkFlow?: boolean }[] | null;
   razer_link: string | null;
+  is_test?: boolean;
   topup_url: string | null;
 };
 
@@ -46,7 +47,7 @@ export async function notifyOrder(id: string, event: Exclude<AlertEvent, "test" 
     const sql = await getSql();
     const rows = await sql<Row>`
       select o.id, o.game_name, o.game_id, o.package_label, o.quantity, o.price, o.status, o.paid_at,
-        o.slip_check, o.items, o.razer_link, g.topup_url
+        o.slip_check, o.items, o.razer_link, o.is_test, g.topup_url
       from orders o left join games g on g.id = o.game_id
       where o.id = ${id}
     `;
@@ -57,8 +58,9 @@ export async function notifyOrder(id: string, event: Exclude<AlertEvent, "test" 
       ? items.map((l) => `${l.gameName} · ${l.packageLabel} ×${l.qty}`)
       : [`${row.game_name ?? row.game_id} · ${row.package_label} ×${row.quantity ?? 1}`];
     const needsLink = items ? items.some((l) => l.linkFlow) : Boolean(row.topup_url);
-    const payment =
-      row.slip_check?.provider === "plernpay"
+    const payment = row.is_test
+      ? "🧪 ออเดอร์ทดสอบ: แอดมินข้ามการจ่ายเงิน (ไม่มีเงินเข้า ห้ามเติมจริง)"
+      : row.slip_check?.provider === "plernpay"
         ? "PlernPay ยืนยันเงินเข้าแล้ว"
         : row.slip_check?.result === "verified"
           ? "SlipOK ตรวจสลิปผ่าน"

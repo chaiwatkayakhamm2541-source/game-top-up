@@ -40,14 +40,41 @@ export const createOrder = createServerFn({ method: "POST" })
       packageId: str(row.packageId, 64),
       fields: Array.isArray(row.fields) ? row.fields.slice(0, 5).map((v) => str(v, 64)) : [],
       razerLink: razerLinkOf(row.razerLink),
+      /** Admin test order: paying skipped (checked server-side). */
+      test: row.test === true,
     };
   })
   .handler(async ({ data, context }) => {
-    const why = await blocked(context.userId, SLIP_GRACE_MINUTES);
-    if (why) return { ok: false as const, error: why };
-    if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
-    const { createOrder: create } = await import("./orders.server");
-    return create(context.userId, data);
+    const { test, ...input } = data;
+    if (!test) {
+      const why = await blocked(context.userId, SLIP_GRACE_MINUTES);
+      if (why) return { ok: false as const, error: why };
+      if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
+    }
+    const { createOrder: create, isAdminUser } = await import("./orders.server");
+    if (test && !(await isAdminUser(context.userId))) return { ok: false as const, error: "forbidden" as const };
+    return create(context.userId, input, test);
+  });
+
+/** Admin on the pay step: skip paying; the order becomes a test order. */
+export const adminSkipPayment = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))
+  .handler(async ({ data, context }) => {
+    const { adminSkipPayment: skip } = await import("./orders.server");
+    return skip(context.userId, data.id);
+  });
+
+/** /admin → ออเดอร์: send a paid test order for one pack. */
+export const adminCreateTestOrder = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const row = (data ?? {}) as Record<string, unknown>;
+    return { gameId: str(row.gameId, 64), packageId: str(row.packageId, 64) };
+  })
+  .handler(async ({ data, context }) => {
+    const { adminCreateTestOrder: create } = await import("./orders.server");
+    return create(context.userId, data.gameId, data.packageId);
   });
 
 /** Is automatic payment (PlernPay) on? Public: no secrets, just yes/no. */

@@ -4,11 +4,31 @@ import { Baht } from "@/components/shop-shell";
 import { useLang } from "@/lib/i18n";
 import { CHANNELS } from "@/lib/shop/order-number";
 import { slipCheckLabel, type SlipCheck } from "@/lib/shop/slipok";
-import { adminExportCsv, adminSlipImage, adminListOrders, adminSetBonus, adminSetStatus } from "@/lib/shop/orders";
-import { ORDER_STATUSES, STATUS_TEXT, type Channel, type Order, type OrderStatus } from "@/lib/shop/types";
+import {
+  adminCreateTestOrder,
+  adminExportCsv,
+  adminSlipImage,
+  adminListOrders,
+  adminSetBonus,
+  adminSetStatus,
+} from "@/lib/shop/orders";
+import { useShop } from "@/lib/shop/use-shop";
+import {
+  ORDER_STATUSES,
+  STATUS_TEXT,
+  type Channel,
+  type Order,
+  type OrderStatus,
+} from "@/lib/shop/types";
 import { ManualOrderForm } from "./manual-order";
 import { ATTEMPT_TEXT, FULFIL_TEXT } from "@/lib/shop/fulfil";
-import { adminFulfilLog, adminMarkAttemptFailed, adminRefreshFulfil, adminSendToSupplier, adminSupplierStatus } from "@/lib/shop/fulfil-fns";
+import {
+  adminFulfilLog,
+  adminMarkAttemptFailed,
+  adminRefreshFulfil,
+  adminSendToSupplier,
+  adminSupplierStatus,
+} from "@/lib/shop/fulfil-fns";
 import type { FulfilAttempt } from "@/lib/shop/fulfil.server";
 
 const money = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -20,6 +40,7 @@ export function AdminOrders() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [denied, setDenied] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [showTest, setShowTest] = useState(false);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   // Automatic top-up through SuperSix: buttons only when it's connected and switched on.
   const [autoOn, setAutoOn] = useState(false);
@@ -46,8 +67,12 @@ export function AdminOrders() {
 
   async function setStatus(order: Order, status: OrderStatus) {
     const note =
-      status === "rejected" ? (window.prompt(tx("เหตุผล (ลูกค้าจะเห็น)", "Reason (customer sees this)")) ?? "") : "";
-    await adminSetStatus({ data: { id: order.id, status, note, bankChecked: checked[order.id] === true } });
+      status === "rejected"
+        ? (window.prompt(tx("เหตุผล (ลูกค้าจะเห็น)", "Reason (customer sees this)")) ?? "")
+        : "";
+    await adminSetStatus({
+      data: { id: order.id, status, note, bankChecked: checked[order.id] === true },
+    });
     load();
   }
 
@@ -61,18 +86,40 @@ export function AdminOrders() {
     URL.revokeObjectURL(url);
   }
 
-  if (denied) return <p className="card">{tx("บัญชีนี้ไม่ใช่แอดมิน", "This account isn't an admin.")}</p>;
+  if (denied)
+    return <p className="card">{tx("บัญชีนี้ไม่ใช่แอดมิน", "This account isn't an admin.")}</p>;
 
   return (
     <>
       <div className="admin-toolbar">
-        <button className="btn btn-primary btn-sm" type="button" onClick={() => setShowForm(!showForm)}>
-          {showForm ? tx("ปิดฟอร์ม", "Close form") : tx("+ บันทึกออเดอร์ LINE / Discord", "+ Record LINE / Discord order")}
+        <button
+          className="btn btn-primary btn-sm"
+          type="button"
+          onClick={() => setShowForm(!showForm)}
+        >
+          {showForm
+            ? tx("ปิดฟอร์ม", "Close form")
+            : tx("+ บันทึกออเดอร์ LINE / Discord", "+ Record LINE / Discord order")}
+        </button>
+        <button
+          className="btn btn-sm btn-test"
+          type="button"
+          onClick={() => setShowTest(!showTest)}
+        >
+          🧪 {showTest ? tx("ปิด", "Close") : tx("ส่งออเดอร์ทดสอบ", "Send a test order")}
         </button>
         <button className="btn btn-sm" type="button" onClick={() => void exportCsv()}>
           {tx("ส่งออก CSV (วางในชีตได้)", "Export CSV for the sheet")}
         </button>
       </div>
+      {showTest ? (
+        <TestOrderForm
+          onCreated={() => {
+            setFilter("all");
+            load();
+          }}
+        />
+      ) : null}
       {showForm ? (
         <ManualOrderForm
           onCreated={() => {
@@ -90,7 +137,9 @@ export function AdminOrders() {
             className={`chip ${filter === status ? "is-selected" : ""}`}
             onClick={() => setFilter(status)}
           >
-            {status === "all" ? tx("ทุกสถานะ", "All statuses") : tx(STATUS_TEXT[status].th, STATUS_TEXT[status].en)}
+            {status === "all"
+              ? tx("ทุกสถานะ", "All statuses")
+              : tx(STATUS_TEXT[status].th, STATUS_TEXT[status].en)}
           </button>
         ))}
       </div>
@@ -102,7 +151,9 @@ export function AdminOrders() {
             className={`chip ${channel === id ? "is-selected" : ""}`}
             onClick={() => setChannel(id)}
           >
-            {id === "all" ? tx("ทุกช่องทาง", "All channels") : `${id} · ${CHANNELS.find((c) => c.id === id)?.th}`}
+            {id === "all"
+              ? tx("ทุกช่องทาง", "All channels")
+              : `${id} · ${CHANNELS.find((c) => c.id === id)?.th}`}
           </button>
         ))}
       </div>
@@ -132,13 +183,20 @@ export function AdminOrders() {
                     <Link to="/order/$orderId" params={{ orderId: order.id }}>
                       <code>{order.id}</code>
                     </Link>
+                    {order.isTest ? (
+                      <span className="test-badge">🧪 {tx("ทดสอบ", "Test")}</span>
+                    ) : null}
                     <br />
-                    <small className="muted">{new Date(order.createdAt).toLocaleString("th-TH")}</small>
+                    <small className="muted">
+                      {new Date(order.createdAt).toLocaleString("th-TH")}
+                    </small>
                   </td>
                   <td>
                     {order.customerName ?? order.accountName ?? "-"}
                     <br />
-                    <small className="muted">{order.accountEmail ?? order.customerContact ?? ""}</small>
+                    <small className="muted">
+                      {order.accountEmail ?? order.customerContact ?? ""}
+                    </small>
                     {order.orderRoom ? (
                       <>
                         <br />
@@ -158,7 +216,10 @@ export function AdminOrders() {
                     {order.items ? (
                       // Cart order: every line, with its UID boxes or one Razer link per pack.
                       order.items.map((line, i) => (
-                        <div key={`${line.gameId}-${line.packageId}-${i}`} className="cart-admin-line">
+                        <div
+                          key={`${line.gameId}-${line.packageId}-${i}`}
+                          className="cart-admin-line"
+                        >
                           <small className="muted">
                             {line.gameName} · {line.packageLabel} ×{line.qty}
                           </small>
@@ -169,7 +230,9 @@ export function AdminOrders() {
                           ) : line.links.length ? (
                             line.links.map((link) => <RazerLinkCell key={link} link={link} />)
                           ) : (
-                            <div className="muted">{tx("รอลูกค้าส่งลิงค์", "Waiting for the link")}</div>
+                            <div className="muted">
+                              {tx("รอลูกค้าส่งลิงค์", "Waiting for the link")}
+                            </div>
                           )}
                         </div>
                       ))
@@ -191,7 +254,14 @@ export function AdminOrders() {
                   <td>
                     <Baht value={order.price} />
                     <br />
-                    <small className={order.slipAmount != null && order.slipAmount !== (order.payAmount ?? order.price) ? "error" : "muted"}>
+                    <small
+                      className={
+                        order.slipAmount != null &&
+                        order.slipAmount !== (order.payAmount ?? order.price)
+                          ? "error"
+                          : "muted"
+                      }
+                    >
                       {order.channel !== "W"
                         ? tx("บันทึกโดยแอดมิน", "entered by admin")
                         : order.slipAmount != null
@@ -226,20 +296,33 @@ export function AdminOrders() {
                         type="checkbox"
                         checked={order.bonusCredit}
                         onChange={(e) =>
-                          void adminSetBonus({ data: { id: order.id, bonusCredit: e.target.checked } }).then(load)
+                          void adminSetBonus({
+                            data: { id: order.id, bonusCredit: e.target.checked },
+                          }).then(load)
                         }
                       />
                       +1 {tx("เครดิต", "credit")}
                     </label>
                   </td>
                   <td className="actions">
-                    {order.status !== "done" ? (
+                    {order.status !== "done" && order.isTest ? (
+                      // Test orders have no money to check: an admin may skip straight to done.
+                      <button
+                        className="btn btn-primary btn-sm"
+                        type="button"
+                        onClick={() => void setStatus(order, "done")}
+                      >
+                        ⏭ {tx("ข้ามไปเติมแล้ว (ทดสอบ)", "Skip to done (test)")}
+                      </button>
+                    ) : order.status !== "done" ? (
                       <>
                         <label className="bank-check">
                           <input
                             type="checkbox"
                             checked={checked[order.id] === true}
-                            onChange={(e) => setChecked((prev) => ({ ...prev, [order.id]: e.target.checked }))}
+                            onChange={(e) =>
+                              setChecked((prev) => ({ ...prev, [order.id]: e.target.checked }))
+                            }
                           />
                           {tx("เช็กแล้ว เงินเข้าบัญชีจริง", "Money is in the bank")}
                         </label>
@@ -258,10 +341,19 @@ export function AdminOrders() {
                       </small>
                     )}
                     {autoOn || order.fulfilState ? (
-                      <FulfilCell order={order} canSend={autoOn} bankChecked={checked[order.id] === true} onChanged={load} />
+                      <FulfilCell
+                        order={order}
+                        canSend={autoOn}
+                        bankChecked={checked[order.id] === true}
+                        onChanged={load}
+                      />
                     ) : null}
                     {order.status !== "rejected" && order.status !== "done" ? (
-                      <button className="btn btn-sm" type="button" onClick={() => void setStatus(order, "rejected")}>
+                      <button
+                        className="btn btn-sm"
+                        type="button"
+                        onClick={() => void setStatus(order, "rejected")}
+                      >
                         {tx("ปฏิเสธ", "Reject")}
                       </button>
                     ) : null}
@@ -274,7 +366,7 @@ export function AdminOrders() {
       )}
       <p className="hint">
         {tx(
-          "SlipOK ตรวจสลิปกับธนาคารให้ (ยอด, บัญชีผู้รับ, สลิปซ้ำ) แต่ยังต้องเปิดแอปธนาคารเช็กว่าเงินเข้าจริงแล้วติ๊กช่องก่อน ถึงจะกด \"เติมแล้ว\" ได้ ถ้าขึ้น \"SlipOK ตรวจไม่ได้\" ระบบแค่อ่านยอดจากรูป ซึ่งปลอมได้",
+          'SlipOK ตรวจสลิปกับธนาคารให้ (ยอด, บัญชีผู้รับ, สลิปซ้ำ) แต่ยังต้องเปิดแอปธนาคารเช็กว่าเงินเข้าจริงแล้วติ๊กช่องก่อน ถึงจะกด "เติมแล้ว" ได้ ถ้าขึ้น "SlipOK ตรวจไม่ได้" ระบบแค่อ่านยอดจากรูป ซึ่งปลอมได้',
           "SlipOK checks slips with the bank (amount, receiver, reuse), but you still check your bank app and tick the box before marking done. When it says SlipOK was unavailable, the amount was only read from the image, which can be faked.",
         )}
       </p>
@@ -317,7 +409,9 @@ function SlipCheckBadge({ check }: { check: SlipCheck }) {
       : "",
     check.transferredAt ? `${tx("เวลาโอน", "Sent")}: ${check.transferredAt}` : "",
     check.transRef ? `Ref: ${check.transRef}` : "",
-    check.result !== "verified" && check.message ? `${check.code ?? ""} ${check.message}`.trim() : "",
+    check.result !== "verified" && check.message
+      ? `${check.code ?? ""} ${check.message}`.trim()
+      : "",
   ].filter(Boolean);
   return (
     <div className={`slip-check slip-check-${label.tone}`}>
@@ -350,11 +444,20 @@ function SlipImageButton({ orderId }: { orderId: string }) {
           <img src={src} alt={tx("สลิปของลูกค้า", "Customer's slip")} />
         </a>
       ) : (
-        <button type="button" className="btn btn-outline btn-sm" onClick={() => void open()} disabled={state === "loading"}>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={() => void open()}
+          disabled={state === "loading"}
+        >
           {state === "loading" ? tx("กำลังโหลด…", "Loading…") : tx("ดูสลิป", "View slip")}
         </button>
       )}
-      {state === "none" ? <small className="muted">{tx("ไม่มีรูปสลิป (ออเดอร์เก่า)", "No image (older order)")}</small> : null}
+      {state === "none" ? (
+        <small className="muted">
+          {tx("ไม่มีรูปสลิป (ออเดอร์เก่า)", "No image (older order)")}
+        </small>
+      ) : null}
     </div>
   );
 }
@@ -422,17 +525,23 @@ function FulfilCell({
   return (
     <div className="fulfil-cell">
       {state ? (
-        <small className={`fulfil-state fulfil-${state}`}>{tx(FULFIL_TEXT[state].th, FULFIL_TEXT[state].en)}</small>
+        <small className={`fulfil-state fulfil-${state}`}>
+          {tx(FULFIL_TEXT[state].th, FULFIL_TEXT[state].en)}
+        </small>
       ) : null}
       {canSend && open && (state == null || state === "failed") ? (
         <button
           className="btn btn-outline btn-sm"
           type="button"
           disabled={busy || !bankChecked}
-          title={bankChecked ? "" : tx("ติ๊ก \"เงินเข้าบัญชีจริง\" ก่อน", "Tick money-in-bank first")}
+          title={bankChecked ? "" : tx('ติ๊ก "เงินเข้าบัญชีจริง" ก่อน', "Tick money-in-bank first")}
           onClick={() => void send()}
         >
-          {busy ? tx("กำลังส่ง…", "Sending…") : state === "failed" ? tx("ส่ง SuperSix ใหม่", "Send again") : tx("ส่ง SuperSix", "Send to SuperSix")}
+          {busy
+            ? tx("กำลังส่ง…", "Sending…")
+            : state === "failed"
+              ? tx("ส่ง SuperSix ใหม่", "Send again")
+              : tx("ส่ง SuperSix", "Send to SuperSix")}
         </button>
       ) : null}
       {open && (state === "processing" || state === "sending" || state === "failed") ? (
@@ -452,8 +561,10 @@ function FulfilCell({
                 <li key={a.id}>
                   <b>{tx(ATTEMPT_TEXT[a.status].th, ATTEMPT_TEXT[a.status].en)}</b>{" "}
                   <small className="muted">
-                    {tx("แพ็ก", "pack")} {a.line + 1}.{a.unit + 1} · {tx("ครั้งที่", "try")} {a.attempt} · {a.productCode}
-                    {a.supplierRef ? ` · #${a.supplierRef}` : ""} · {new Date(a.updatedAt).toLocaleString("th-TH")}
+                    {tx("แพ็ก", "pack")} {a.line + 1}.{a.unit + 1} · {tx("ครั้งที่", "try")}{" "}
+                    {a.attempt} · {a.productCode}
+                    {a.supplierRef ? ` · #${a.supplierRef}` : ""} ·{" "}
+                    {new Date(a.updatedAt).toLocaleString("th-TH")}
                   </small>
                   {a.message ? <small className="muted"> · {a.message}</small> : null}
                   {a.status === "unknown" ? (
@@ -483,3 +594,87 @@ const SEND_ERROR: Record<string, string> = {
   credit: "เครดิต SuperSix ไม่พอ",
   busy: "กำลังส่งอยู่แล้ว",
 };
+
+/** Send a paid test order for one pack: tries the Discord alert, order page and receipt email (owner 2026-12-08). */
+function TestOrderForm({ onCreated }: { onCreated: () => void }) {
+  const { tx } = useLang();
+  const { games } = useShop();
+  const buyable = games.filter((g) => g.packages.length > 0);
+  const [gameId, setGameId] = useState(buyable[0]?.id ?? "");
+  const game = buyable.find((g) => g.id === gameId);
+  const [packageId, setPackageId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; id?: string } | null>(null);
+  const pack = game?.packages.find((p) => p.id === packageId) ?? game?.packages[0];
+
+  async function send() {
+    if (!game || !pack) return;
+    setBusy(true);
+    const r = await adminCreateTestOrder({ data: { gameId: game.id, packageId: pack.id } }).catch(
+      () => null,
+    );
+    setBusy(false);
+    setResult(r?.ok ? { ok: true, id: r.id } : { ok: false });
+    if (r?.ok) onCreated();
+  }
+
+  return (
+    <div className="card test-order">
+      <p className="muted">
+        {tx(
+          "สร้างออเดอร์ทดสอบที่ถือว่าจ่ายแล้ว (ไม่มีเงินเข้า) เพื่อลองแจ้งเตือน Discord หน้าออเดอร์ และอีเมลใบเสร็จ ออเดอร์ทดสอบไม่ส่ง SuperSix และไม่นับยอดขาย / CSV / ขายแล้ว",
+          "Makes a paid test order (no money) to try the Discord alert, order page and receipt email. Test orders never go to SuperSix and don't count in sales, CSV or sold counts.",
+        )}
+      </p>
+      <div className="test-order-row">
+        <select
+          value={gameId}
+          onChange={(e) => {
+            setGameId(e.target.value);
+            setPackageId("");
+          }}
+          aria-label={tx("เกม", "Game")}
+        >
+          {buyable.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={pack?.id ?? ""}
+          onChange={(e) => setPackageId(e.target.value)}
+          aria-label={tx("แพ็ก", "Pack")}
+        >
+          {game?.packages.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label} · ฿{money(p.price)}
+            </option>
+          ))}
+        </select>
+        <button
+          className="btn btn-primary btn-sm"
+          type="button"
+          disabled={busy || !pack}
+          onClick={() => void send()}
+        >
+          {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งออเดอร์ทดสอบ", "Send test order")}
+        </button>
+      </div>
+      {result?.ok && result.id ? (
+        <p className="profile-ok">
+          ✓ {tx("สร้างแล้ว", "Created")}{" "}
+          <Link to="/order/$orderId" params={{ orderId: result.id }}>
+            <code>{result.id}</code>
+          </Link>{" "}
+          {tx(
+            '(กดเปิดหน้าออเดอร์ หรือกด "ข้ามไปเติมแล้ว" ในตารางเพื่อลองอีเมลใบเสร็จ)',
+            '(open it, or press "Skip to done" below to try the receipt email)',
+          )}
+        </p>
+      ) : result ? (
+        <p className="error">{tx("สร้างไม่สำเร็จ", "Couldn't create it")}</p>
+      ) : null}
+    </div>
+  );
+}

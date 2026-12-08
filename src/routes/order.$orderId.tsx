@@ -6,7 +6,7 @@ import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { AutoPay } from "@/components/auto-pay";
-import { MissionTimer } from "@/components/magic/mission-timer";
+import { RocketCountdown } from "@/components/magic/rocket-countdown";
 import { getOrder, setCartLinks, setOrderLink, submitSlip } from "@/lib/shop/orders";
 import { razerLinkOf } from "@/lib/shop/razer-link";
 import { slipPayload } from "@/lib/shop/slip-upload";
@@ -391,7 +391,7 @@ function TopupStatus({ view }: { view: OrderView }) {
   const slipChecked = order.status === "slip_ok";
   return (
     <section className="card topup-status is-waiting" role="status" aria-live="polite">
-      <MissionTimer left={left} total={total} label={tx("นาที", "min")} />
+      <RocketCountdown left={left} total={total} label={tx("แอดมินกำลังเติม", "Topping up")} tone="red" />
       <h2>
         {left > 0
           ? tx("แอดมินกำลังเติมให้", "We're topping you up")
