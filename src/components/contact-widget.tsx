@@ -48,6 +48,10 @@ export function ContactWidget() {
   // Load Zaapi when the browser is idle, so the first paint isn't slowed.
   useEffect(() => {
     if (!chat || hidden) return;
+    if (new URLSearchParams(window.location.search).get("zcwopen") === "1") {
+      loadZaapi(chat);
+      return;
+    }
     const w = window as typeof window & {
       requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
@@ -72,8 +76,10 @@ export function ContactWidget() {
       }
       const isOpen = chatOpenFromResize(e.data);
       if (isOpen === true) {
+        // Also when Zaapi opens itself (link with ?zcwopen=1): show its window.
         sawOpen.current = true;
         setFailed(false);
+        setChatOpen(true);
       }
       // Back to the bubble after the window was open = the customer closed the chat.
       if (isOpen === false && sawOpen.current) {
