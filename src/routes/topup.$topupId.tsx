@@ -139,6 +139,12 @@ function TopupBody() {
           </div>
         ) : view.paid || view.slipSent ? (
           <div className="topup-status is-waiting wallet-wait">
+            <RocketCountdown
+              left={Math.max(0, Math.round((new Date(view.createdAt).getTime() + 15 * 60_000 - now) / 1000))}
+              total={15 * 60}
+              label={view.paid ? tx("แอดมินกำลังเติม", "Adding coins") : tx("แอดมินกำลังตรวจ", "Checking")}
+              tone={view.paid ? "red" : "ice"}
+            />
             <h2>{view.paid ? tx("เงินเข้าแล้ว รอแอดมินเติมเหรียญ", "Payment received, adding your coins") : tx("ได้รับสลิปแล้ว รอแอดมินตรวจ", "Slip received, we're checking")}</h2>
             <p className="muted">
               {tx(
