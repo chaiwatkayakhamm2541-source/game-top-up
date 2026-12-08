@@ -46,6 +46,7 @@ type Row = {
   quantity: number;
   unit_price: string | null;
   unit_cost: string | null;
+  cost_rate?: string | null;
   customer_name: string | null;
   customer_contact: string | null;
   order_room: string | null;
@@ -82,6 +83,7 @@ function toOrder(row: Row): Order {
     price,
     unitCost,
     cost: unitCost == null ? null : Math.round(unitCost * quantity * 100) / 100,
+    costRate: num(row.cost_rate ?? null),
     profit: unitCost == null ? null : Math.round((price - unitCost * quantity) * 100) / 100,
     status: row.status,
     slipAmount: num(row.slip_amount),
@@ -112,6 +114,7 @@ function hideCosts(order: Order): Order {
   return Object.assign(order, {
     unitCost: null,
     cost: null,
+    costRate: null,
     profit: null,
     fulfilState: null,
     items: order.items?.map((line) => ({ ...line, unitCost: null })) ?? null,
@@ -149,12 +152,16 @@ async function nextOrderId(sql: Sql, channel: Channel) {
   return formatOrderNumber(channel, period, Number(rows[0]?.last_no));
 }
 
-/** Cost of one package now: fixed cost, else USD face value x rate + fee. */
+/**
+ * Cost of one package now: fixed cost, else USD face value x rate + fee.
+ * `rate` is the baht-per-USD rate used (null for a fixed cost), kept on the
+ * order as `cost_rate` for the sales summary.
+ */
 async function unitCostOf(pack: { cost: number | null; usdValue: number | null }) {
-  if (pack.cost != null) return pack.cost;
+  if (pack.cost != null) return { unitCost: pack.cost, rate: null };
   const { usdRate, feePerPack } = await getCostSettings();
-  if (pack.usdValue == null || !usdRate) return null;
-  return Math.round((pack.usdValue * usdRate + (feePerPack || 0)) * 100) / 100;
+  if (pack.usdValue == null || !usdRate) return { unitCost: null, rate: null };
+  return { unitCost: Math.round((pack.usdValue * usdRate + (feePerPack || 0)) * 100) / 100, rate: usdRate };
 }
 
 export async function payQr(price: number) {
@@ -205,17 +212,17 @@ async function insertWebOrder(userId: string, input: OrderInput, order: Prepared
   const { found, playerId, serverId, accountInfo } = order;
   const sql = await getSql();
   const id = await nextOrderId(sql, "W");
-  const unitCost = await unitCostOf(found.pack);
+  const { unitCost, rate } = await unitCostOf(found.pack);
   const accounts = await sql<{ name: string }>`select name from "user" where id = ${userId}`;
   await sql`
     insert into orders (id, channel, user_id, customer_name, game_id, game_name, package_id, package_label,
                         player_id, server_id, account_info, razer_link, quantity, unit_price, price, unit_cost,
-                        pay_ref, pay_amount, pay_qr, pay_expires_at)
+                        cost_rate, pay_ref, pay_amount, pay_qr, pay_expires_at)
     values (${id}, 'W', ${userId}, ${accounts[0]?.name ?? null}, ${found.game.id}, ${found.game.name},
             ${found.pack.id}, ${found.pack.label}, ${playerId}, ${serverId},
             ${accountInfo ? JSON.stringify(accountInfo) : null}::jsonb,
             ${found.game.linkFlow ? input.razerLink || null : null},
-            1, ${found.pack.price}, ${found.pack.price}, ${unitCost},
+            1, ${found.pack.price}, ${found.pack.price}, ${unitCost}, ${rate},
             ${pay?.ref ?? null}, ${pay?.amount ?? null}, ${pay?.qr ?? null}, ${pay?.expiresAt ?? null})
   `;
   return id;
@@ -387,6 +394,7 @@ export async function createCartOrder(userId: string, input: CartInput) {
   const lines: CartLine[] = [];
   let total = 0;
   let cost: number | null = 0;
+  let costRate: number | null = null;
   for (const want of input.lines) {
     const found = await findActivePackage(want.gameId, want.packageId);
     if (!found) return { ok: false as const, error: "package" as const, gameId: want.gameId };
@@ -396,7 +404,8 @@ export async function createCartOrder(userId: string, input: CartInput) {
       if (!values) return { ok: false as const, error: "player" as const, gameId: found.game.id };
       fields = found.game.fields.map((f, i) => ({ label: f.label, value: values[i] }));
     }
-    const unitCost = await unitCostOf(found.pack);
+    const { unitCost, rate } = await unitCostOf(found.pack);
+    costRate ??= rate;
     const same = lines.find((l) => l.gameId === found.game.id && l.packageId === found.pack.id);
     if (same) same.qty += want.qty;
     else
@@ -440,13 +449,13 @@ export async function createCartOrder(userId: string, input: CartInput) {
   await sql`
     insert into orders (id, channel, user_id, customer_name, game_id, game_name, package_id, package_label,
                         player_id, server_id, account_info, items, quantity, unit_price, price, unit_cost,
-                        pay_ref, pay_amount, pay_qr, pay_expires_at)
+                        cost_rate, pay_ref, pay_amount, pay_qr, pay_expires_at)
     values (${id}, 'W', ${userId}, ${accounts[0]?.name ?? null}, ${games.length === 1 ? first.gameId : "cart"},
             ${games.join(", ").slice(0, 200)}, ${lines.length === 1 ? first.packageId : "cart"},
             ${lines.map((l) => `${l.packageLabel} ×${l.qty}`).join(", ").slice(0, 200)},
             ${lines.find((l) => l.fields)?.fields?.[0]?.value ?? "-"}, null,
             ${JSON.stringify(summary)}::jsonb, ${JSON.stringify(lines)}::jsonb,
-            1, ${total}, ${total}, ${cost == null ? null : Math.round(cost * 100) / 100},
+            1, ${total}, ${total}, ${cost == null ? null : Math.round(cost * 100) / 100}, ${costRate},
             ${pay?.ref ?? null}, ${pay?.amount ?? null}, ${pay?.qr ?? null}, ${pay?.expiresAt ?? null})
   `;
   return { ok: true as const, id };
@@ -511,17 +520,17 @@ export async function adminCreateOrder(userId: string, input: ManualOrderInput) 
   if (!found) return { ok: false as const, error: "package" as const };
   if (input.done && !input.bankChecked) return { ok: false as const, error: "bank" as const };
   const unitPrice = input.unitPrice ?? found.pack.price;
-  const unitCost = await unitCostOf(found.pack);
+  const { unitCost, rate } = await unitCostOf(found.pack);
   const sql = await getSql();
   const id = await nextOrderId(sql, input.channel);
   await sql`
     insert into orders (id, channel, user_id, customer_name, customer_contact, order_room, game_id, game_name,
                         package_id, package_label, player_id, server_id, quantity, unit_price, price, unit_cost,
-                        status, admin_note, bonus_credit, created_by, fulfilled_by, bank_checked_by, bank_checked_at)
+                        cost_rate, status, admin_note, bonus_credit, created_by, fulfilled_by, bank_checked_by, bank_checked_at)
     values (${id}, ${input.channel}, null, ${input.customerName || null}, ${input.customerContact || null},
             ${input.orderRoom || null}, ${found.game.id}, ${found.game.name}, ${found.pack.id}, ${found.pack.label},
             ${input.playerId || "-"}, ${input.serverId || null}, ${input.quantity}, ${unitPrice},
-            ${Math.round(unitPrice * input.quantity * 100) / 100}, ${unitCost},
+            ${Math.round(unitPrice * input.quantity * 100) / 100}, ${unitCost}, ${rate},
             ${input.done ? "done" : "pending"}, ${input.note || null}, ${input.bonusCredit}, ${email},
             ${input.done ? email : null}, ${input.done ? email : null}, ${input.done ? new Date().toISOString() : null})
   `;
@@ -801,12 +810,26 @@ export async function adminSetBonus(userId: string, id: string, bonusCredit: boo
 
 // ---- sales summary (mirrors the sheet's "สรุปยอดขาย" tab) -------------------
 
-type Totals = { orders: number; sales: number; cost: number; profit: number; missingCost: number };
+type Totals = {
+  orders: number;
+  sales: number;
+  cost: number;
+  profit: number;
+  missingCost: number;
+  /** Cost rate (baht per USD) of the orders priced from it: lowest, highest, average. Null when none. */
+  rateMin: number | null;
+  rateMax: number | null;
+  rateAvg: number | null;
+};
+
+/** One row per cost rate used (owner 2026-12-08: "เรทต้นทุนแต่ละครั้ง"). */
+type RateRow = { rate: number; from: string; to: string; totals: Totals };
 
 export type SalesSummary = {
   ranges: { key: string; th: string; totals: Totals }[];
   channels: { channel: Channel; totals: Totals }[];
   months: { period: string; totals: Totals }[];
+  rates: RateRow[];
   topPackages: { label: string; gameName: string; count: number; sales: number; profit: number }[];
 };
 
@@ -817,7 +840,11 @@ export async function adminSalesSummary(userId: string): Promise<SalesSummary> {
   const rows = await sql<Row>`select * from orders where status = 'done' and is_test = false order by created_at`;
   const orders = rows.map(toOrder);
   const add = (list: typeof orders): Totals => {
-    const totals = { orders: 0, sales: 0, cost: 0, profit: 0, missingCost: 0 };
+    const totals: Totals = {
+      orders: 0, sales: 0, cost: 0, profit: 0, missingCost: 0, rateMin: null, rateMax: null, rateAvg: null,
+    };
+    let rateSum = 0;
+    let rated = 0;
     for (const o of list) {
       totals.orders += 1;
       totals.sales += o.price;
@@ -826,7 +853,14 @@ export async function adminSalesSummary(userId: string): Promise<SalesSummary> {
         totals.cost += o.cost;
         totals.profit += o.profit ?? 0;
       }
+      if (o.costRate != null) {
+        rated += 1;
+        rateSum += o.costRate;
+        totals.rateMin = Math.min(totals.rateMin ?? o.costRate, o.costRate);
+        totals.rateMax = Math.max(totals.rateMax ?? o.costRate, o.costRate);
+      }
     }
+    if (rated) totals.rateAvg = Math.round((rateSum / rated) * 10000) / 10000;
     return totals;
   };
   const day = (d: Date) => periodOf(d) + String(new Date(d.getTime() + 7 * 3600e3).getUTCDate()).padStart(2, "0");
@@ -845,6 +879,14 @@ export async function adminSalesSummary(userId: string): Promise<SalesSummary> {
     const p = periodOf(at(o));
     months.set(p, [...(months.get(p) ?? []), o]);
   }
+  const byRate = new Map<number, typeof orders>();
+  for (const o of orders) {
+    if (o.costRate != null) byRate.set(o.costRate, [...(byRate.get(o.costRate) ?? []), o]);
+  }
+  // Newest rate first: orders are sorted oldest first, so the last order of a rate is when it was last used.
+  const rates: RateRow[] = [...byRate.entries()]
+    .map(([rate, list]) => ({ rate, from: list[0].createdAt, to: list[list.length - 1].createdAt, totals: add(list) }))
+    .sort((a, b) => (a.to < b.to ? 1 : -1));
   const packs = new Map<string, { label: string; gameName: string; count: number; sales: number; profit: number }>();
   for (const o of orders) {
     const entry = packs.get(o.packageId) ?? { label: o.packageLabel, gameName: o.gameName ?? "", count: 0, sales: 0, profit: 0 };
@@ -866,6 +908,7 @@ export async function adminSalesSummary(userId: string): Promise<SalesSummary> {
       totals: add(orders.filter((o) => o.channel === channel && periodOf(at(o)) === thisMonth)),
     })),
     months: [...months.entries()].sort(([a], [b]) => (a < b ? 1 : -1)).map(([period, list]) => ({ period, totals: add(list) })),
+    rates,
     topPackages: [...packs.values()].sort((a, b) => b.count - a.count).slice(0, 10),
   };
 }

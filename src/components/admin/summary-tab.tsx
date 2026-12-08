@@ -7,6 +7,7 @@ type Summary = Awaited<ReturnType<typeof adminSalesSummary>>;
 type Totals = Summary["ranges"][number]["totals"];
 
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rate = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const pct = (t: Totals) => (t.sales ? `${((t.profit / t.sales) * 100).toFixed(2)}%` : "0.00%");
 
 /** Mirrors the sheet's "สรุปยอดขาย" tab. Only completed orders count. */
@@ -82,6 +83,24 @@ export function SummaryTab() {
         firstHeader={tx("เดือน", "Month")}
       />
 
+      <h2 className="section-title">{tx("แยกตามเรทต้นทุน", "By cost rate")}</h2>
+      <p className="hint">
+        {tx(
+          "เรทบาทต่อ 1 USD ที่ใช้คิดต้นทุนตอนลูกค้าสั่ง (แพ็กที่ตั้งต้นทุนตายตัวไม่นับ) ล่าสุดอยู่บนสุด",
+          "Baht per USD used for the cost when each order was made (fixed-cost packs left out), newest first.",
+        )}
+      </p>
+      <TotalsTable
+        rows={data.rates.map((r) => ({
+          key: String(r.rate),
+          label: `฿${rate(r.rate)} / USD`,
+          sub: dateRange(r.from, r.to),
+          totals: r.totals,
+        }))}
+        firstHeader={tx("เรทต้นทุน", "Cost rate")}
+        hideRate
+      />
+
       <h2 className="section-title">{tx("แพ็กขายดี", "Best-selling packs")}</h2>
       <div className="table-wrap">
         <table className="admin-table">
@@ -120,14 +139,37 @@ export function SummaryTab() {
   );
 }
 
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: "Asia/Bangkok" });
+const dateRange = (from: string, to: string) => (day(from) === day(to) ? day(from) : `${day(from)} – ${day(to)}`);
+
+/** Rate cell: one rate, or lowest–highest with the average under it. */
+function RateCell({ totals }: { totals: Totals }) {
+  const { tx } = useLang();
+  if (totals.rateMin == null || totals.rateMax == null) return <span className="muted">-</span>;
+  if (totals.rateMin === totals.rateMax) return <>{rate(totals.rateMin)}</>;
+  return (
+    <>
+      {rate(totals.rateMin)}–{rate(totals.rateMax)}
+      <br />
+      <small className="muted">
+        {tx("เฉลี่ย", "avg")} {(totals.rateAvg ?? totals.rateMin).toFixed(2)}
+      </small>
+    </>
+  );
+}
+
 function TotalsTable({
   rows,
   firstHeader,
+  hideRate = false,
 }: {
-  rows: { key: string; label: string; totals: Totals }[];
+  rows: { key: string; label: string; sub?: string; totals: Totals }[];
   firstHeader: string;
+  hideRate?: boolean;
 }) {
   const { tx } = useLang();
+  const cols = hideRate ? 6 : 7;
   return (
     <div className="table-wrap">
       <table className="admin-table">
@@ -136,6 +178,7 @@ function TotalsTable({
             <th>{firstHeader}</th>
             <th>{tx("ออเดอร์", "Orders")}</th>
             <th>{tx("ยอดขาย (บาท)", "Sales")}</th>
+            {hideRate ? null : <th>{tx("เรทต้นทุน (บาท/USD)", "Cost rate (฿/USD)")}</th>}
             <th>{tx("ต้นทุน (บาท)", "Cost")}</th>
             <th>{tx("กำไร (บาท)", "Profit")}</th>
             <th>{tx("กำไร %", "Margin")}</th>
@@ -144,9 +187,22 @@ function TotalsTable({
         <tbody>
           {rows.map((row) => (
             <tr key={row.key}>
-              <td>{row.label}</td>
+              <td>
+                {row.label}
+                {row.sub ? (
+                  <>
+                    <br />
+                    <small className="muted">{row.sub}</small>
+                  </>
+                ) : null}
+              </td>
               <td>{row.totals.orders}</td>
               <td>{money(row.totals.sales)}</td>
+              {hideRate ? null : (
+                <td>
+                  <RateCell totals={row.totals} />
+                </td>
+              )}
               <td>{money(row.totals.cost)}</td>
               <td className={row.totals.profit >= 0 ? "profit-pos" : "profit-neg"}>{money(row.totals.profit)}</td>
               <td>{pct(row.totals)}</td>
@@ -154,7 +210,7 @@ function TotalsTable({
           ))}
           {!rows.length ? (
             <tr>
-              <td colSpan={6} className="muted">
+              <td colSpan={cols} className="muted">
                 {tx("ยังไม่มีข้อมูล", "No data yet")}
               </td>
             </tr>

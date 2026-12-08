@@ -163,7 +163,7 @@ export function AdminOrders() {
         <p className="card">{tx("ไม่มีออเดอร์ตามที่เลือก", "No matching orders.")}</p>
       ) : (
         <div className="table-wrap">
-          <table className="admin-table">
+          <table className="admin-table orders-table">
             <thead>
               <tr>
                 <th>{tx("ออเดอร์", "Order")}</th>
@@ -172,29 +172,27 @@ export function AdminOrders() {
                 <th>{tx("ไอดี / ลิงค์ Razer", "Player ID / Razer link")}</th>
                 <th>{tx("ยอด / สลิป", "Price / slip")}</th>
                 <th>{tx("ต้นทุน / กำไร", "Cost / profit")}</th>
-                <th>{tx("สถานะ", "Status")}</th>
-                <th />
+                <th>{tx("สถานะ / จัดการ", "Status / actions")}</th>
               </tr>
             </thead>
             <tbody>
               {orders.map((order) => (
                 <tr key={order.id}>
-                  <td>
+                  <td className="col-order" data-label={tx("ออเดอร์", "Order")}>
                     <Link to="/order/$orderId" params={{ orderId: order.id }}>
                       <code>{order.id}</code>
                     </Link>
                     {order.isTest ? (
                       <span className="test-badge">🧪 {tx("ทดสอบ", "Test")}</span>
                     ) : null}
-                    <br />
-                    <small className="muted">
+                    <small className="muted order-date">
                       {new Date(order.createdAt).toLocaleString("th-TH")}
                     </small>
                   </td>
-                  <td>
+                  <td className="col-customer" data-label={tx("ลูกค้า", "Customer")}>
                     {order.customerName ?? order.accountName ?? "-"}
                     <br />
-                    <small className="muted">
+                    <small className="muted cell-email">
                       {order.accountEmail ?? order.customerContact ?? ""}
                     </small>
                     {order.orderRoom ? (
@@ -206,13 +204,13 @@ export function AdminOrders() {
                       </>
                     ) : null}
                   </td>
-                  <td>
+                  <td className="col-item" data-label={tx("สินค้า", "Item")}>
                     {order.gameName ?? order.gameId}
                     <br />
                     {order.packageLabel}
                     {order.quantity > 1 ? ` × ${order.quantity}` : ""}
                   </td>
-                  <td>
+                  <td className="col-account" data-label={tx("ไอดี / ลิงค์", "ID / link")}>
                     {order.items ? (
                       // Cart order: every line, with its UID boxes or one Razer link per pack.
                       order.items.map((line, i) => (
@@ -251,7 +249,7 @@ export function AdminOrders() {
                       </>
                     )}
                   </td>
-                  <td>
+                  <td className="col-pay" data-label={tx("ยอด / สลิป", "Price / slip")}>
                     <Baht value={order.price} />
                     <br />
                     <small
@@ -273,7 +271,7 @@ export function AdminOrders() {
                     {order.slipCheck ? <SlipCheckBadge check={order.slipCheck} /> : null}
                     {order.slipReceived ? <SlipImageButton orderId={order.id} /> : null}
                   </td>
-                  <td>
+                  <td className="col-cost" data-label={tx("ต้นทุน / กำไร", "Cost / profit")}>
                     {order.cost != null ? (
                       <>
                         ฿{money(order.cost)}
@@ -282,12 +280,17 @@ export function AdminOrders() {
                           {(order.profit ?? 0) > 0 ? "+" : ""}
                           {money(order.profit ?? 0)}
                         </b>
+                        {order.costRate != null ? (
+                          <small className="muted cost-rate">
+                            {tx("เรท", "rate")} {order.costRate}
+                          </small>
+                        ) : null}
                       </>
                     ) : (
                       <small className="muted">{tx("ยังไม่ตั้งต้นทุน", "no cost")}</small>
                     )}
                   </td>
-                  <td>
+                  <td className="col-status" data-label={tx("สถานะ", "Status")}>
                     <span className={`status status-${order.status}`}>
                       {tx(STATUS_TEXT[order.status].th, STATUS_TEXT[order.status].en)}
                     </span>
@@ -303,60 +306,63 @@ export function AdminOrders() {
                       />
                       +1 {tx("เครดิต", "credit")}
                     </label>
-                  </td>
-                  <td className="actions">
-                    {order.status !== "done" && order.isTest ? (
-                      // Test orders have no money to check: an admin may skip straight to done.
-                      <button
-                        className="btn btn-primary btn-sm"
-                        type="button"
-                        onClick={() => void setStatus(order, "done")}
-                      >
-                        ⏭ {tx("ข้ามไปเติมแล้ว (ทดสอบ)", "Skip to done (test)")}
-                      </button>
-                    ) : order.status !== "done" ? (
-                      <>
-                        <label className="bank-check">
-                          <input
-                            type="checkbox"
-                            checked={checked[order.id] === true}
-                            onChange={(e) =>
-                              setChecked((prev) => ({ ...prev, [order.id]: e.target.checked }))
-                            }
-                          />
-                          {tx("เช็กแล้ว เงินเข้าบัญชีจริง", "Money is in the bank")}
-                        </label>
+                    <div className="row-actions">
+                      {order.status !== "done" && order.isTest ? (
+                        // Test orders have no money to check: an admin may skip straight to done.
                         <button
                           className="btn btn-primary btn-sm"
                           type="button"
-                          disabled={checked[order.id] !== true}
                           onClick={() => void setStatus(order, "done")}
                         >
-                          {tx("เติมแล้ว", "Mark done")}
+                          ⏭ {tx("ข้ามไปเติมแล้ว (ทดสอบ)", "Skip to done (test)")}
                         </button>
-                      </>
-                    ) : (
-                      <small className="muted">
-                        {tx("เติมโดย", "Done by")} {order.fulfilledBy ?? order.bankCheckedBy ?? "-"}
-                      </small>
-                    )}
-                    {autoOn || order.fulfilState ? (
-                      <FulfilCell
-                        order={order}
-                        canSend={autoOn}
-                        bankChecked={checked[order.id] === true}
-                        onChanged={load}
-                      />
-                    ) : null}
-                    {order.status !== "rejected" && order.status !== "done" ? (
-                      <button
-                        className="btn btn-sm"
-                        type="button"
-                        onClick={() => void setStatus(order, "rejected")}
-                      >
-                        {tx("ปฏิเสธ", "Reject")}
-                      </button>
-                    ) : null}
+                      ) : order.status !== "done" ? (
+                        <>
+                          <label className="bank-check">
+                            <input
+                              type="checkbox"
+                              checked={checked[order.id] === true}
+                              onChange={(e) =>
+                                setChecked((prev) => ({ ...prev, [order.id]: e.target.checked }))
+                              }
+                            />
+                            {tx("เช็กแล้ว เงินเข้าบัญชีจริง", "Money is in the bank")}
+                          </label>
+                          <button
+                            className="btn btn-primary btn-sm"
+                            type="button"
+                            disabled={checked[order.id] !== true}
+                            onClick={() => void setStatus(order, "done")}
+                          >
+                            {tx("เติมแล้ว", "Mark done")}
+                          </button>
+                        </>
+                      ) : (
+                        <small className="muted done-by">
+                          {tx("เติมโดย", "Done by")}{" "}
+                          <span title={order.fulfilledBy ?? order.bankCheckedBy ?? ""}>
+                            {order.fulfilledBy ?? order.bankCheckedBy ?? "-"}
+                          </span>
+                        </small>
+                      )}
+                      {autoOn || order.fulfilState ? (
+                        <FulfilCell
+                          order={order}
+                          canSend={autoOn}
+                          bankChecked={checked[order.id] === true}
+                          onChanged={load}
+                        />
+                      ) : null}
+                      {order.status !== "rejected" && order.status !== "done" ? (
+                        <button
+                          className="btn btn-sm"
+                          type="button"
+                          onClick={() => void setStatus(order, "rejected")}
+                        >
+                          {tx("ปฏิเสธ", "Reject")}
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -380,7 +386,7 @@ function RazerLinkCell({ link }: { link: string }) {
   return (
     <div className="razer-cell">
       <a href={link} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-        {tx("เปิดลิงค์ Razer", "Open Razer link")} ↗
+        {tx("เปิดลิงค์", "Open link")} ↗
       </a>
       <button
         type="button"
@@ -394,7 +400,9 @@ function RazerLinkCell({ link }: { link: string }) {
       >
         {copied ? tx("คัดลอกแล้ว", "Copied") : tx("คัดลอก", "Copy")}
       </button>
-      <small className="muted link-cell">{link.replace(/^https:\/\//, "")}</small>
+      <small className="muted link-cell link-short" title={link}>
+        {link.replace(/^https:\/\/(pay\.gold\.razer\.com\/)?/, "")}
+      </small>
     </div>
   );
 }
@@ -419,9 +427,17 @@ function SlipCheckBadge({ check }: { check: SlipCheck }) {
         {label.tone === "ok" ? "✓ " : label.tone === "bad" ? "✗ " : "! "}
         {tx(label.th, label.en)}
       </b>
-      {details.map((line) => (
-        <small key={line}>{line}</small>
-      ))}
+      {label.tone === "ok" && details.length ? (
+        // Verified slips: the bank details fold away so the row stays short.
+        <details>
+          <summary>{tx("รายละเอียด", "Details")}</summary>
+          {details.map((line) => (
+            <small key={line}>{line}</small>
+          ))}
+        </details>
+      ) : (
+        details.map((line) => <small key={line}>{line}</small>)
+      )}
     </div>
   );
 }
