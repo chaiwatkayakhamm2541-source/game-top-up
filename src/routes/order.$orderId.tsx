@@ -47,6 +47,7 @@ function SignInPrompt() {
 function OrderDetail() {
   const { orderId } = Route.useParams();
   const { tx } = useLang();
+  const { settings } = useShop();
   usePageTitle(`ออเดอร์ ${orderId}`, `Order ${orderId}`);
   const [view, setView] = useState<OrderView | null | undefined>(undefined);
   const [message, setMessage] = useState("");
@@ -229,6 +230,11 @@ function OrderDetail() {
           )}
         </p>
       )}
+      <div className="order-ask">
+        <ContactAdmin className="btn btn-outline btn-sm" href={settings.contactUrl} message={tx(`สอบถามออเดอร์ ${order.id}`, `About order ${order.id}`)}>
+          💬 {tx("สอบถามออเดอร์นี้", "Ask about this order")}
+        </ContactAdmin>
+      </div>
 
       {order.autoPay && order.status === "pending" && !order.slipReceived ? (
         <section className="card pay-card">
@@ -370,7 +376,7 @@ function TopupStatus({ view }: { view: OrderView }) {
         </span>
         <h2>{tx("ออเดอร์ถูกปฏิเสธ", "Order rejected")}</h2>
         <p>{order.adminNote ?? tx("ติดต่อแอดมินเพื่อสอบถาม", "Please contact us.")}</p>
-        <ContactAdmin className="btn btn-primary" href={settings.contactUrl}>
+        <ContactAdmin className="btn btn-primary" href={settings.contactUrl} message={tx(`สอบถามออเดอร์ ${order.id}`, `About order ${order.id}`)}>
           {tx("ติดต่อแอดมิน", "Contact us")}
         </ContactAdmin>
       </section>
@@ -413,7 +419,7 @@ function TopupStatus({ view }: { view: OrderView }) {
         <li>{tx("เติมสำเร็จ", "Done")}</li>
       </ol>
       {left === 0 ? (
-        <ContactAdmin className="btn btn-outline" href={settings.contactUrl}>
+        <ContactAdmin className="btn btn-outline" href={settings.contactUrl} message={tx(`สอบถามออเดอร์ ${order.id}`, `About order ${order.id}`)}>
           {tx("ทักแอดมิน", "Message us")}
         </ContactAdmin>
       ) : null}

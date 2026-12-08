@@ -12,13 +12,17 @@ import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
   loader: () => getShopData(),
-  head: ({ loaderData }) => ({
+  head: ({ loaderData, matches }) => {
+    // The admin chat app (/admin/chat) is its own installable app with its own
+    // manifest, icon and title, so the shop's ones are left out there.
+    const chatApp = matches.some((m) => (m.routeId as string) === "/admin_/chat");
+    return {
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
+      ...(chatApp ? [] : [{ title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh }]),
       { name: "description", content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", "") },
-      { name: "theme-color", content: "#0a0f2c" },
+      ...(chatApp ? [] : [{ name: "theme-color", content: "#0a0f2c" }]),
       // Link-share card (LINE, Facebook, Discord): public/brand/og-v1.png, 1200x630 (owner's logo).
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
@@ -36,8 +40,12 @@ export const Route = createRootRoute({
     links: [
       { rel: "icon", type: "image/png", href: "/brand/icon-v1-64.png" },
       { rel: "stylesheet", href: appCss },
-      { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/brand/icon-v1-180.png" },
+      ...(chatApp
+        ? []
+        : [
+            { rel: "manifest", href: "/__grok/manifest.webmanifest" },
+            { rel: "apple-touch-icon", href: "/brand/icon-v1-180.png" },
+          ]),
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -45,7 +53,8 @@ export const Route = createRootRoute({
         href: "https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Chakra+Petch:wght@500;600;700&display=swap",
       },
     ],
-  }),
+    };
+  },
   component: RootComponent,
   notFoundComponent: () => <NotFoundPage />,
 });

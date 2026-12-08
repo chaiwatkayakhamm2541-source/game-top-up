@@ -130,6 +130,9 @@ export function isDocumentPath(pathname) {
   return (
     !path.startsWith("/__grok/") &&
     !path.startsWith("/api/") &&
+    // The admin chat app is its own installable app (own manifest + icon): no shop PWA tags.
+    path !== "/admin/chat" &&
+    !path.startsWith("/admin/chat/") &&
     !path.startsWith("/@") &&
     !path.startsWith("/node_modules") &&
     !/\.[a-z0-9]+$/i.test(path)

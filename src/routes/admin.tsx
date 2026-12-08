@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LoginLink } from "@/components/login-link";
 import { useEffect, useState } from "react";
 import { AdminsTab } from "@/components/admin/admins-tab";
+import { ChatTab } from "@/components/admin/chat-tab";
 import { CatalogTab } from "@/components/admin/catalog-tab";
 import { AdminOrders } from "@/components/admin/orders-tab";
 import { SettingsTab } from "@/components/admin/settings-tab";
@@ -12,14 +13,16 @@ import { ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { amIAdmin } from "@/lib/shop/orders";
+import { adminChatUnread } from "@/lib/chat/chat-fns";
+import { usePoll } from "@/components/chat/chat-bits";
 
-type Tab = "orders" | "wallet" | "summary" | "settings" | "catalog" | "admins";
+type Tab = "orders" | "chat" | "wallet" | "summary" | "settings" | "catalog" | "admins";
 
 export const Route = createFileRoute("/admin")({
   component: AdminPage,
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
     const tab = search.tab;
-    return tab === "wallet" || tab === "summary" || tab === "settings" || tab === "catalog" || tab === "admins" ? { tab } : {};
+    return tab === "chat" || tab === "wallet" || tab === "summary" || tab === "settings" || tab === "catalog" || tab === "admins" ? { tab } : {};
   },
 });
 
@@ -52,6 +55,14 @@ function AdminBody() {
       .catch(() => setAllowed(false));
   }, []);
 
+  // Unread chats on the แชท tab (checked every 20 s while this page is visible).
+  const [unread, setUnread] = useState(0);
+  const checkUnread = () => adminChatUnread().then((c) => setUnread(c.unread));
+  useEffect(() => {
+    if (allowed) void checkUnread().catch(() => {});
+  }, [allowed]);
+  usePoll(checkUnread, 20000, Boolean(allowed) && tab !== "chat");
+
   if (allowed === null) return <p className="muted">{tx("กำลังโหลด…", "Loading…")}</p>;
   if (!allowed)
     return (
@@ -63,8 +74,9 @@ function AdminBody() {
       </p>
     );
 
-  const tabs: { id: Tab; label: string }[] = [
+  const tabs: { id: Tab; label: string; badge?: number }[] = [
     { id: "orders", label: tx("ออเดอร์", "Orders") },
+    { id: "chat", label: tx("แชท", "Chat"), badge: tab === "chat" ? 0 : unread },
     { id: "wallet", label: tx("เติม R coin", "R coin top-ups") },
     { id: "summary", label: tx("สรุปยอดขาย", "Sales summary") },
     { id: "catalog", label: tx("เกมและราคา", "Games & prices") },
@@ -84,11 +96,13 @@ function AdminBody() {
             aria-current={tab === item.id ? "page" : undefined}
           >
             {item.label}
+            {item.badge ? <em className="tab-badge">{item.badge}</em> : null}
           </Link>
         ))}
       </nav>
       <RateChangeBanner />
       {tab === "orders" ? <AdminOrders /> : null}
+      {tab === "chat" ? <ChatTab /> : null}
       {tab === "wallet" ? <WalletTab /> : null}
       {tab === "summary" ? <SummaryTab /> : null}
       {tab === "catalog" ? <CatalogTab /> : null}

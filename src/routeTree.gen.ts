@@ -19,6 +19,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WalletRouteImport } from './routes/wallet'
+import { Route as AdminChatRouteImport } from './routes/admin_.chat'
 import { Route as AuthPopupRouteImport } from './routes/auth/popup'
 import { Route as GameGameIdRouteImport } from './routes/game.$gameId'
 import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
@@ -77,6 +78,11 @@ const WalletRoute = WalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminChatRoute = AdminChatRouteImport.update({
+  id: '/admin_/chat',
+  path: '/admin/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthPopupRoute = AuthPopupRouteImport.update({
   id: '/auth/popup',
   path: '/auth/popup',
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
+  '/admin/chat': typeof AdminChatRoute
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
+  '/admin/chat': typeof AdminChatRoute
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
+  '/admin_/chat': typeof AdminChatRoute
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/terms'
     | '/wallet'
+    | '/admin/chat'
     | '/auth/popup'
     | '/game/$gameId'
     | '/order/$orderId'
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/terms'
     | '/wallet'
+    | '/admin/chat'
     | '/auth/popup'
     | '/game/$gameId'
     | '/order/$orderId'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/terms'
     | '/wallet'
+    | '/admin_/chat'
     | '/auth/popup'
     | '/game/$gameId'
     | '/order/$orderId'
@@ -242,6 +254,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
   WalletRoute: typeof WalletRoute
+  AdminChatRoute: typeof AdminChatRoute
   AuthPopupRoute: typeof AuthPopupRoute
   GameGameIdRoute: typeof GameGameIdRoute
   OrderOrderIdRoute: typeof OrderOrderIdRoute
@@ -323,6 +336,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WalletRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/chat': {
+      id: '/admin_/chat'
+      path: '/admin/chat'
+      fullPath: '/admin/chat'
+      preLoaderRoute: typeof AdminChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/popup': {
       id: '/auth/popup'
       path: '/auth/popup'
@@ -386,6 +406,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,
   WalletRoute: WalletRoute,
+  AdminChatRoute: AdminChatRoute,
   AuthPopupRoute: AuthPopupRoute,
   GameGameIdRoute: GameGameIdRoute,
   OrderOrderIdRoute: OrderOrderIdRoute,

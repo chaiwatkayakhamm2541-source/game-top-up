@@ -60,13 +60,6 @@ export function SettingsTab() {
             "Discord link must look like https://discord.com/api/webhooks/...",
           ),
         );
-      } else if (result.error === "zaapi") {
-        setMessage(
-          tx(
-            "Zaapi widget ID ไม่ถูกต้อง วางเลข ID หรือโค้ด <script> ทั้งก้อนจาก Zaapi",
-            "Zaapi widget ID looks wrong: paste the ID or Zaapi's whole <script> snippet",
-          ),
-        );
       } else if (result.error === "hours") {
         setMessage(tx("เวลาเปิด-ปิดต้องเป็น ชั่วโมง:นาที เช่น 23:00 และห้ามเป็นเวลาเดียวกัน", "Hours must be HH:MM, e.g. 23:00, and open ≠ close"));
       } else if (result.error === "promptpay") {
@@ -110,14 +103,6 @@ export function SettingsTab() {
         {field("taglineEn", tx("คำโปรยหน้าแรก (อังกฤษ)", "Tagline (English)"))}
         {field("contactUrl", tx("ลิงก์ติดต่อร้าน (LINE / Facebook)", "Contact link"), "https://...")}
         {field("facebookUrl", tx("ลิงก์เพจ Facebook (ไอคอน f มุมบนขวา)", "Facebook page link (the f icon in the header)"), "https://www.facebook.com/...")}
-        {field(
-          "zaapiWidgetId",
-          tx(
-            "แชทสด Zaapi: widget ID (ปุ่ม \"ติดต่อแอดมิน\" มุมขวาล่าง) วางโค้ด <script> ทั้งก้อนได้ เว้นว่าง = ปิดแชท",
-            "Zaapi live chat widget ID (the \"Contact us\" button, bottom right). You can paste the whole <script>. Empty = chat off",
-          ),
-          tx("หาได้ที่ Zaapi → Settings → Integrations → Chat Widget → Install", "Find it in Zaapi → Settings → Integrations → Chat Widget → Install"),
-        )}
         {field(
           "promoTh",
           tx("ข้อความแถบแดงหน้าแรก (ไทย)", "Red strip text (Thai)"),
