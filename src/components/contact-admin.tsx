@@ -18,8 +18,16 @@ export function ContactAdmin({
   href?: string;
   children: ReactNode;
 }) {
-  const { chat } = useShop();
+  const { chat, settings } = useShop();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  // Messenger with the shop's page wins (owner 2026-12-08); opens the Messenger app on phones.
+  if (settings.messengerUrl) {
+    return (
+      <a className={className} href={settings.messengerUrl} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    );
+  }
   // The chat (ContactWidget) isn't mounted in /admin, so link there.
   if (chat && !path.startsWith("/admin")) {
     return (

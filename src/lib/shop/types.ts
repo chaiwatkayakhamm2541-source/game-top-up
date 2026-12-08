@@ -170,6 +170,8 @@ export type ShopSettings = {
   maintenanceEn: string;
   /** Zaapi chat widget id (public, ships in the page); "" = ZAAPI_WIDGET_ID env var or chat off. See chat-widget.ts. */
   zaapiWidgetId: string;
+  /** Messenger chat with the shop's page (owner 2026-12-08), e.g. https://m.me/rtsspace. Set = every "contact admin" button opens it (wins over Zaapi). */
+  messengerUrl: string;
 };
 
 /** Admin-only settings. */
@@ -220,4 +222,5 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   maintenanceTh: "ร้านกำลังปรับปรุงระบบ จะกลับมาให้บริการเร็วๆ นี้",
   maintenanceEn: "We're making some improvements and will be back soon.",
   zaapiWidgetId: "",
+  messengerUrl: "",
 };

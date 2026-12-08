@@ -38,3 +38,16 @@ test("frame size tells whether the chat window is open", () => {
   assert.equal(chatOpenFromResize({ type: "zcw:loaded" }), null);
   assert.equal(chatOpenFromResize("hi"), null);
 });
+
+test("Messenger link from a page username or an m.me / messenger.com link", async () => {
+  const { messengerLink } = await import("./chat-widget.ts");
+  assert.equal(messengerLink(""), "");
+  assert.equal(messengerLink("rtsspace"), "https://m.me/rtsspace");
+  assert.equal(messengerLink("@rts.space"), "https://m.me/rts.space");
+  assert.equal(messengerLink("https://m.me/rtsspace"), "https://m.me/rtsspace");
+  assert.equal(messengerLink("m.me/123456789"), "https://m.me/123456789");
+  assert.equal(messengerLink("https://www.messenger.com/t/123"), "https://www.messenger.com/t/123");
+  assert.equal(messengerLink("https://www.facebook.com/share/1ADFXEG1jm/"), "!");
+  assert.equal(messengerLink("https://evil.example/m.me"), "!");
+  assert.equal(messengerLink("javascript:alert(1)"), "!");
+});

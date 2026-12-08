@@ -60,6 +60,13 @@ export function SettingsTab() {
             "Discord link must look like https://discord.com/api/webhooks/...",
           ),
         );
+      } else if (result.error === "messenger") {
+        setMessage(
+          tx(
+            "ลิงก์ Messenger ไม่ถูกต้อง ใส่แบบ https://m.me/ชื่อเพจ หรือแค่ชื่อเพจ",
+            "Messenger link must look like https://m.me/yourpage (or just the page username)",
+          ),
+        );
       } else if (result.error === "zaapi") {
         setMessage(
           tx(
@@ -110,6 +117,14 @@ export function SettingsTab() {
         {field("taglineEn", tx("คำโปรยหน้าแรก (อังกฤษ)", "Tagline (English)"))}
         {field("contactUrl", tx("ลิงก์ติดต่อร้าน (LINE / Facebook)", "Contact link"), "https://...")}
         {field("facebookUrl", tx("ลิงก์เพจ Facebook (ไอคอน f มุมบนขวา)", "Facebook page link (the f icon in the header)"), "https://www.facebook.com/...")}
+        {field(
+          "messengerUrl",
+          tx(
+            "ลิงก์แชท Messenger ของเพจ (ปุ่ม \"แชทกับแอดมิน\" ทุกปุ่มจะเปิด Messenger) เว้นว่าง = ใช้แชท Zaapi",
+            "Page Messenger link (every \"Chat with us\" button opens Messenger). Empty = Zaapi chat",
+          ),
+          tx("เช่น https://m.me/ชื่อเพจ หรือพิมพ์แค่ชื่อเพจ", "e.g. https://m.me/yourpage, or just the page username"),
+        )}
         {field(
           "zaapiWidgetId",
           tx(

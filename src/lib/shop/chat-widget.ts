@@ -51,3 +51,25 @@ export function chatOpenFromResize(data: unknown): boolean | null {
 
 /** Window event that opens the in-page chat from any "contact admin" button (ContactWidget listens). */
 export const OPEN_CHAT_EVENT = "rts:open-chat";
+
+/**
+ * Messenger link for the shop's page: a page username ("rtsspace") becomes https://m.me/rtsspace;
+ * m.me / messenger.com links are kept. "" = off, "!" = not a Messenger link.
+ * (facebook.com/share/... links can't open Messenger; the owner copies m.me from the page.)
+ */
+export function messengerLink(input: string): string {
+  const text = input.trim();
+  if (!text) return "";
+  if (/^@?[A-Za-z0-9.-]{3,80}$/.test(text)) return `https://m.me/${text.replace(/^@/, "")}`;
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return "!";
+  }
+  const host = url.hostname.replace(/^www\./, "");
+  if (!["m.me", "messenger.com", "facebook.com", "m.facebook.com"].includes(host)) return "!";
+  if (host.endsWith("facebook.com") && !url.pathname.startsWith("/messages/")) return "!";
+  url.protocol = "https:";
+  return url.toString();
+}

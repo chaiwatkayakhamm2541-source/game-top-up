@@ -123,6 +123,38 @@ export function ContactWidget() {
   }, [chat, openChat]);
 
   if (hidden) return null;
+  // Messenger chosen in /admin: the button goes straight to the page's Messenger chat (no Zaapi; store.ts sends chat = null).
+  if (settings.messengerUrl) {
+    return (
+      <div className="contact-dock">
+        <img
+          className="contact-mascot"
+          src="/brand/mascot-thumbs-v2-260.webp"
+          alt=""
+          width={260}
+          height={254}
+          loading="lazy"
+          decoding="async"
+        />
+        <a
+          className="contact-btn is-live"
+          href={settings.messengerUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={tx("แชทกับแอดมินทาง Messenger", "Chat with us on Messenger")}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M12 2.5C6.6 2.5 2.5 6.5 2.5 11.6c0 2.7 1.1 5 3 6.6v3.3l3-1.7c1.1.3 2.2.5 3.5.5 5.4 0 9.5-4 9.5-9.1S17.4 2.5 12 2.5Zm1 12.2-2.4-2.6-4.7 2.6 5.2-5.5 2.5 2.6 4.6-2.6-5.2 5.5Z"
+            />
+          </svg>
+          <span>{tx("แชทกับแอดมิน", "Chat with us")}</span>
+          <i className="contact-live" aria-hidden="true" />
+        </a>
+      </div>
+    );
+  }
   // While the Zaapi window is open it covers this corner; our button comes back when it closes.
   if (chat && chatOpen) return null;
   const fb = settings.facebookUrl || settings.contactUrl;
