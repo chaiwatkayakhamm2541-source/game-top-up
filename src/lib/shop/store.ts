@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { parseFieldsText } from "./game-fields";
+import { normalizeTime } from "./shop-hours";
 import { DEFAULT_SETTINGS, type ShopSettings } from "./types";
 import { siteOrigin } from "@/lib/site-origin";
 
@@ -78,6 +79,9 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof ShopSettings)[]) {
       if (key in row) out[key] = str(row[key], key === "noticeTh" || key.startsWith("promo") ? 500 : 200);
     }
+    if ("hoursOn" in row) out.hoursOn = row.hoursOn === "on" ? "on" : "off";
+    if ("openTime" in row) out.openTime = normalizeTime(row.openTime);
+    if ("closeTime" in row) out.closeTime = normalizeTime(row.closeTime);
     if ("promptPayId" in row) out.promptPayId = str(row.promptPayId, 20).replace(/[^\d]/g, "");
     if ("promptPayName" in row) out.promptPayName = str(row.promptPayName, 100);
     if ("usdRate" in row) out.usdRate = money(row.usdRate);
@@ -94,6 +98,9 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     await admin(context.userId);
     if (data.promptPayId && ![10, 13, 15].includes(data.promptPayId.length)) {
       return { ok: false as const, error: "promptpay" as const };
+    }
+    if (data.openTime === "" || data.closeTime === "" || (data.openTime && data.openTime === data.closeTime)) {
+      return { ok: false as const, error: "hours" as const };
     }
     if (data.contactUrl && !/^https:\/\//i.test(data.contactUrl)) {
       return { ok: false as const, error: "url" as const };

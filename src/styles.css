@@ -1489,3 +1489,63 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
     linear-gradient(#fff, #fff) bottom right / 10px 2px no-repeat, linear-gradient(#fff, #fff) bottom right / 2px 10px no-repeat,
     #9fd8ff14; }
 @media (prefers-reduced-motion: reduce) { .flow-step::before { animation: none; } }
+
+/* Open-hours badge (owner 2026-12-08, src/components/shop-hours.tsx): bottom right, mascot on top */
+.hours-badge { position: fixed; right: 1rem; bottom: 1rem; z-index: 55; width: 220px; pointer-events: none; }
+.hours-mascot { display: block; width: 150px; height: auto; margin: 0 auto -34px; position: relative; z-index: 0;
+  filter: drop-shadow(0 8px 18px #000a); animation: hours-bob 4s ease-in-out infinite; }
+.hours-card { position: relative; z-index: 1; pointer-events: auto; padding: .7rem .85rem .75rem; border-radius: 6px; color: #e9eef5;
+  background:
+    linear-gradient(var(--hc), var(--hc)) top left / 12px 2px no-repeat, linear-gradient(var(--hc), var(--hc)) top left / 2px 12px no-repeat,
+    linear-gradient(var(--hc), var(--hc)) top right / 12px 2px no-repeat, linear-gradient(var(--hc), var(--hc)) top right / 2px 12px no-repeat,
+    linear-gradient(var(--hc), var(--hc)) bottom left / 12px 2px no-repeat, linear-gradient(var(--hc), var(--hc)) bottom left / 2px 12px no-repeat,
+    linear-gradient(var(--hc), var(--hc)) bottom right / 12px 2px no-repeat, linear-gradient(var(--hc), var(--hc)) bottom right / 2px 12px no-repeat,
+    #05070cf0;
+  border: 1px solid #ffffff1f; box-shadow: 0 18px 40px -12px #000, inset 0 1px 0 #ffffff14; backdrop-filter: blur(12px); }
+.hours-badge, .hours-pill { --hc: #5be3a1; }
+.hours-badge.is-closed, .hours-pill.is-closed { --hc: #ff5a6a; }
+.hours-card p { margin: 0; }
+.hours-status { display: flex; align-items: center; gap: .45rem; font: 800 1rem/1.2 var(--font-display); color: var(--hc); }
+.hours-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--hc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hc) 25%, transparent), 0 0 10px var(--hc);
+  animation: hours-pulse 1.6s ease-in-out infinite; }
+.hours-range, .hours-now { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-top: .35rem !important; }
+.hours-range small, .hours-now small { color: #8e97a6; font-size: .72rem; white-space: nowrap; }
+.hours-range b, .hours-now b { font: 700 .95rem var(--font-display); font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; }
+.hours-now b { color: var(--sx-ice, #9fd8ff); }
+.hours-change { margin-top: .35rem !important; padding-top: .35rem; border-top: 1px dashed #ffffff26; font-size: .75rem; color: #c9d0da; }
+.hours-note { margin-top: .3rem !important; font-size: .72rem; line-height: 1.35; color: #ffb3bb; }
+.hours-fold { position: absolute; top: .3rem; right: .35rem; width: 22px; height: 22px; border: 0; border-radius: 4px; background: #ffffff12; color: #c9d0da;
+  font-size: 1rem; line-height: 1; cursor: pointer; }
+.hours-fold:hover { background: #ffffff24; color: #fff; }
+.hours-pill { position: fixed; right: 1rem; bottom: 1rem; z-index: 55; display: flex; align-items: center; gap: .4rem; padding: .45rem .75rem;
+  border: 1px solid color-mix(in srgb, var(--hc) 55%, transparent); border-radius: 999px; background: #05070cf0; color: #fff; cursor: pointer;
+  font: 700 .8rem var(--font-display); box-shadow: 0 10px 26px -8px #000; }
+.hours-pill small { color: #c9d0da; font-weight: 600; }
+.hours-pill > span { color: var(--hc); }
+/* Desktop: room to scroll the last buttons clear of the badge */
+@media (width >= 760px) { .shell:has(.hours-badge) .page { padding-bottom: 12rem; } }
+/* Where paying is locked */
+.hours-closed { display: grid; gap: .2rem; margin: .9rem 0 0; padding: .7rem .85rem; border: 1px solid #ff5a6a66; border-left-width: 3px; border-radius: 6px;
+  background: #ff5a6a14; color: #ffd6da; font-size: .88rem; }
+.hours-closed b { color: #ff8a96; font-family: var(--font-display); }
+.hours-admin { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); gap: .75rem; }
+@keyframes hours-bob { 50% { transform: translateY(-4px); } }
+@keyframes hours-pulse { 50% { opacity: .45; } }
+/* Phones: smaller, and above the bottom menu */
+@media (width < 760px) {
+  .hours-badge { right: .5rem; bottom: calc(84px + env(safe-area-inset-bottom)); width: 178px; }
+  .hours-mascot { width: 96px; margin-bottom: -22px; }
+  .hours-card { padding: .5rem .6rem .55rem; }
+  .hours-status { font-size: .85rem; }
+  .hours-range b, .hours-now b { font-size: .78rem; }
+  .hours-range small, .hours-now small { font-size: .66rem; }
+  .hours-change, .hours-note { display: none; }
+  .hours-pill { right: .5rem; bottom: calc(84px + env(safe-area-inset-bottom)); }
+  /* The game page's sticky "next" bar is down there too: sit above it, status + hours only */
+  body:has(.step-nav.is-sticky) .hours-badge, body:has(.step-nav.is-sticky) .hours-pill { bottom: calc(148px + env(safe-area-inset-bottom)); }
+  body:has(.step-nav.is-sticky) .hours-badge { width: auto; }
+  body:has(.step-nav.is-sticky) :is(.hours-mascot, .hours-now, .hours-fold, .hours-range small) { display: none; }
+  body:has(.step-nav.is-sticky) .hours-card { display: flex; align-items: center; gap: .5rem; padding: .4rem .6rem; }
+  body:has(.step-nav.is-sticky) .hours-range { margin: 0 !important; }
+}
+@media (prefers-reduced-motion: reduce) { .hours-mascot, .hours-dot { animation: none; } }

@@ -152,6 +152,10 @@ export type ShopSettings = {
   /** Red strip under the home hero (static text, owner 2026-12-07). */
   promoTh: string;
   promoEn: string;
+  /** Open hours, Bangkok time (owner 2026-12-08). hoursOn "on" = no paying outside them. See shop-hours.ts. */
+  hoursOn: string;
+  openTime: string;
+  closeTime: string;
 };
 
 /** Admin-only settings. */
@@ -192,4 +196,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   noticeTh: "",
   promoTh: "ราคาถูกกว่า 8 - 10% • ไม่ต้องให้รหัสเกมส์ • ใช้เพียง UID และ Razer link • แอดมินเติมให้ภายใน 15 นาที",
   promoEn: "8–10% cheaper • No game password • Just your UID or Razer link • Topped up within 15 minutes",
+  hoursOn: "on",
+  openTime: "23:00",
+  closeTime: "02:00",
 };

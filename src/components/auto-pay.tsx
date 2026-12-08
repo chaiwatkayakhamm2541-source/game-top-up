@@ -1,4 +1,5 @@
 import { BUSY_TEXT } from "@/lib/rate-limit";
+import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MissionTimer, RadarLoader } from "@/components/magic/mission-timer";
 import { useLang } from "@/lib/i18n";
@@ -95,6 +96,7 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
     setMessage("");
     const r = await renewPayment({ data: { id: orderId } }).catch(() => null);
     if (r?.ok === false && r.error === "busy") setMessage(tx(BUSY_TEXT.th, BUSY_TEXT.en));
+    else if (r?.ok === false && r.error === "closed") setMessage(tx(CLOSED_TEXT.th, CLOSED_TEXT.en));
     else if (!r?.ok) setMessage(tx("ขอ QR ใหม่ไม่สำเร็จ ลองอีกครั้ง", "Couldn't make a new QR. Try again."));
     setBusy(false);
     load();

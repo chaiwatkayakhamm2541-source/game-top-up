@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db";
 import { gameFields } from "./game-fields";
+import { hoursState } from "./shop-hours";
 import { autoBadges, type BadgeSettings, cardTag, readBadgeSettings } from "./pack-sales";
 import {
   type CostSettings,
@@ -29,6 +30,16 @@ export async function getShopSettings(): Promise<ShopSettings> {
     if (value != null) settings[key] = value;
   }
   return settings;
+}
+
+/**
+ * Can customers pay now? `graceMinutes` lets a payment through that long after
+ * closing (slip flows: the QR was shown while open, the order is made after paying).
+ */
+export async function shopOpenForPayment(graceMinutes = 0): Promise<boolean> {
+  const settings = await getShopSettings();
+  const now = Date.now();
+  return hoursState(settings, now).open || (graceMinutes > 0 && hoursState(settings, now - graceMinutes * 60000).open);
 }
 
 /** Web setting wins; the .env value is only a fallback. */
