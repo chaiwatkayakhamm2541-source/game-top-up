@@ -46,6 +46,8 @@ export type Order = {
   /** Admin only; null for customers or when the cost is unknown. */
   unitCost: number | null;
   cost: number | null;
+  /** Admin only: baht per USD used for the cost when the order was made; null when not priced from the rate. */
+  costRate: number | null;
   profit: number | null;
   status: OrderStatus;
   slipAmount: number | null;

@@ -1842,3 +1842,58 @@ body { background: none; }
 .wallet-plus,
 .topbar .wallet-plus { width: auto; height: auto; margin-left: .2rem; background: none; border-radius: 0; color: var(--color-gold); font-size: 1.35rem; font-weight: 800; line-height: 1; box-shadow: none; }
 @media (max-width: 760px) { .wallet-plus, .topbar .wallet-plus { font-size: 1.15rem; margin-left: .1rem; } }
+
+/* Owner 2026-12-08: /admin orders table fits its text ("จัดหน้าให้ดูสวย พอดีกับข้อความ").
+   Order no. on one line, short Razer link with full link on hover, SlipOK details fold away,
+   status + actions in one column (no more flex <td> that broke the row), cards on phones. */
+.orders-table td { line-height: 1.45; }
+.orders-table .col-order code { font-size: .86rem; }
+.orders-table .col-order .test-badge { display: table; margin: .25rem 0 0; }
+.orders-table .order-date { display: block; margin-top: .2rem; font-size: .76rem; }
+.orders-table .cell-email { display: block; overflow-wrap: anywhere; }
+.orders-table .col-account code { overflow-wrap: anywhere; }
+.orders-table .cost-rate { display: block; margin-top: .15rem; font-size: .74rem; }
+.orders-table .status { white-space: nowrap; }
+.orders-table .bonus { white-space: nowrap; }
+.orders-table .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; padding-top: .55rem; border-top: 1px dashed var(--color-line); }
+.orders-table .row-actions .bank-check { flex-basis: 100%; }
+.orders-table .row-actions .fulfil-cell { flex-basis: 100%; margin-top: 0; }
+.orders-table .done-by { display: block; flex-basis: 100%; line-height: 1.35; }
+.orders-table .done-by span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 11rem; color: var(--color-text); }
+.orders-table .razer-cell { display: flex; flex-wrap: wrap; gap: .35rem; max-width: none; }
+.orders-table .razer-cell .btn { white-space: nowrap; }
+.orders-table .link-short { flex-basis: 100%; display: block; max-width: 10.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; word-break: normal; font-size: .74rem; }
+
+.orders-table .slip-check { max-width: none; margin-top: .45rem; }
+.orders-table .slip-check details { display: grid; gap: 2px; }
+.orders-table .slip-check summary { cursor: pointer; font-size: .74rem; color: var(--color-muted); width: max-content; }
+.orders-table .slip-check details[open] summary { margin-bottom: 2px; }
+.orders-table .slip-check details small { display: block; }
+.orders-table .slip-view { margin-top: .45rem; }
+@media (width >= 760px) {
+  .orders-table { table-layout: auto; min-width: 980px; }
+  .orders-table :is(th, td) { padding-inline: .7rem; }
+  .orders-table th { white-space: nowrap; }
+  .orders-table .col-order { white-space: nowrap; width: 1%; }
+  .orders-table .col-customer { min-width: 9rem; max-width: 12rem; }
+  .orders-table .col-item { min-width: 8rem; max-width: 11rem; }
+  .orders-table .col-account { min-width: 10.5rem; max-width: 13rem; }
+  .orders-table .col-pay { min-width: 11rem; max-width: 13rem; }
+  .orders-table .col-cost { white-space: nowrap; width: 1%; }
+  .orders-table .col-status { min-width: 12rem; max-width: 14rem; }
+}
+
+@media (width < 760px) {
+  .table-wrap:has(.orders-table) { overflow: visible; border: 0; background: none !important; }
+  .orders-table, .orders-table tbody, .orders-table tr, .orders-table td { display: block; }
+  .orders-table thead { display: none; }
+  .orders-table tr { margin-bottom: .9rem; border: 1px solid var(--color-line); border-radius: .9rem; background: #0c1018; overflow: hidden; }
+  .orders-table td { position: relative; padding: .55rem .8rem .55rem 6.6rem; overflow-wrap: anywhere; }
+  .orders-table td::before { content: attr(data-label); position: absolute; left: .8rem; top: .62rem; width: 5.3rem; color: var(--color-muted); font-size: .74rem; font-weight: 700; line-height: 1.3; }
+  .orders-table td.col-order { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; padding-left: .8rem; background: #171c27; }
+  .orders-table td.col-order::before { display: none; }
+  .orders-table td.col-order .order-date { margin: 0; }
+  .orders-table td.col-status { border-bottom: 0; }
+  .orders-table .link-short { max-width: 100%; }
+  .orders-table .done-by span { max-width: 100%; }
+}
