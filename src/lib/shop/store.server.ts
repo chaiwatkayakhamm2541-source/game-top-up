@@ -77,11 +77,11 @@ export async function getPackSales(): Promise<Map<string, number>> {
   const rows = await sql<{ id: string; sold: number }>`
     select id, sum(sold)::int as sold from (
       select package_id as id, quantity as sold
-      from orders where status = 'done' and items is null
+      from orders where status = 'done' and items is null and is_test = false
       union all
       select line->>'packageId', coalesce((line->>'qty')::int, 1)
       from orders, jsonb_array_elements(case when jsonb_typeof(items) = 'array' then items else '[]'::jsonb end) as line
-      where status = 'done' and items is not null
+      where status = 'done' and items is not null and is_test = false
     ) s
     where id is not null
     group by id

@@ -157,7 +157,7 @@ export function requestRef(orderId: string, line: number, unit: number, attempt:
 
 /** Was the money confirmed by the bank itself (PlernPay, or a SlipOK-verified slip)? */
 export function bankConfirmed(check: { provider?: string | null; result?: string | null } | null): boolean {
-  if (!check) return false;
+  if (!check || check.provider === "admin-test") return false;
   return check.provider === "plernpay" || check.result === "verified";
 }
 

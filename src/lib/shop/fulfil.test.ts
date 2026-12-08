@@ -55,6 +55,7 @@ test("cart: one unit per pack, link lines need every link", () => {
 test("only bank-confirmed payments count", () => {
   assert.equal(bankConfirmed({ provider: "plernpay", result: "verified" }), true);
   assert.equal(bankConfirmed({ provider: "slipok", result: "verified" }), true);
+  assert.equal(bankConfirmed({ provider: "admin-test", result: "verified" }), false);
   assert.equal(bankConfirmed({ provider: "slipok", result: "unavailable" }), false);
   assert.equal(bankConfirmed(null), false);
 });

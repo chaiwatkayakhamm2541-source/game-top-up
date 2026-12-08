@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { LoginLink } from "@/components/login-link";
-import { MissionTimer } from "@/components/magic/mission-timer";
+import { RocketCountdown } from "@/components/magic/rocket-countdown";
 import { NotFoundPage } from "@/components/not-found";
 import { ShopShell } from "@/components/shop-shell";
 import { RCoin } from "@/components/space/globe";
@@ -170,7 +170,7 @@ function TopupBody() {
                 </div>
               </div>
               {left !== null && !expired ? (
-                <MissionTimer left={left} total={15 * 60} label={tx("QR หมดเวลาใน", "QR expires in")} tone="gold" />
+                <RocketCountdown left={left} total={15 * 60} label={tx("QR หมดเวลาใน", "QR expires in")} tone="gold" />
               ) : null}
             </div>
             {view.payAmount !== view.amount ? (

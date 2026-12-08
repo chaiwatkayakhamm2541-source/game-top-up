@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { Navigate } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
+import { useMyProfile } from "@/lib/profile/use-profile";
 import { useLang } from "@/lib/i18n";
 import { GROK_PROVIDERS, authEnabled, signIn, signOut } from "./client";
 import { hasGateSessionMarker } from "./gate-session-marker";
@@ -96,6 +97,7 @@ export function UserButton() {
   const user = useCurrentUser();
   const { tx } = useLang();
   const [signingOut, setSigningOut] = useState(false);
+  const profile = useMyProfile();
   const gateSession = useSyncExternalStore(
     subscribeToNothing,
     hasGateSessionMarker,
@@ -103,17 +105,20 @@ export function UserButton() {
   );
   if (!user) return null;
   const label = user.displayName ?? user.primaryEmail ?? "Account";
-  const photo = user.profileImageUrl ? sharpAvatar(user.profileImageUrl) : null;
+  const photo = profile?.avatar ?? (user.profileImageUrl ? sharpAvatar(user.profileImageUrl) : null);
   return (
     <div className="account-chip">
-      {photo ? (
-        <img className="account-photo" src={photo} alt="" referrerPolicy="no-referrer" />
-      ) : (
-        <span className="account-photo account-fallback" aria-hidden="true">
-          {label.charAt(0).toUpperCase()}
-        </span>
-      )}
-      <span className="account-name">{label}</span>
+      {/* Picture + name open the profile (owner 2026-12-08). */}
+      <Link to="/profile" className="account-me" aria-label={tx("โปรไฟล์ของฉัน", "My profile")}>
+        {photo ? (
+          <img className="account-photo" src={photo} alt="" referrerPolicy="no-referrer" />
+        ) : (
+          <span className="account-photo account-fallback" aria-hidden="true">
+            {label.charAt(0).toUpperCase()}
+          </span>
+        )}
+        <span className="account-name">{label}</span>
+      </Link>
       {authEnabled && !gateSession && (
         <button
           type="button"

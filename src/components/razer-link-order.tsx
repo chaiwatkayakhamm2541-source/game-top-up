@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
-import { AutoPayStep } from "@/components/auto-pay";
+import { AdminSkip, AutoPayStep, QrCard, SlipFallback } from "@/components/auto-pay";
+import { useIsAdmin } from "@/lib/shop/use-admin";
 import { createOrder, getPayQr, setOrderLink, submitSlip } from "@/lib/shop/orders";
 import { useAutoOrder } from "@/lib/shop/use-auto-order";
 import { useShopHours } from "@/lib/shop/use-shop-hours";
@@ -41,6 +42,8 @@ export function RazerLinkOrder({
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Admin skipped paying (no PlernPay): the order is sent as a test order.
+  const [testSkip, setTestSkip] = useState(false);
   const linkOk = razerLinkOf(link) !== "";
   const auto = useAutoOrder(game.id, selected?.id ?? null, [], Boolean(user));
 
@@ -53,19 +56,19 @@ export function RazerLinkOrder({
 
   // One step per screen. A step opens only when the ones before it are done.
   const [step, setStep] = useState(1);
-  const payDone = auto.on ? auto.paid : Boolean(slip);
+  const payDone = auto.on ? auto.paid : Boolean(slip) || testSkip;
   // Outside open hours: choose packs only. An order already started keeps going.
   const hours = useShopHours();
   const locked = (!hours.open || auto.closed) && !auto.orderId && !payDone;
   const maxStep = !selected || locked ? 1 : !payDone || !user ? 2 : 4;
   const doneSteps = [Boolean(selected), payDone, linkOk, false];
-  // Money seen in the bank: go on to sending the link by itself.
+  // Money seen in the bank (or an admin skipped paying): go on to sending the link by itself.
   useEffect(() => {
-    if (auto.paid && step === 2) {
+    if ((auto.paid || testSkip) && step === 2) {
       setStep(3);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
-  }, [auto.paid, step]);
+  }, [auto.paid, testSkip, step]);
   function go(n: number) {
     setError("");
     setStep(Math.max(1, Math.min(n, maxStep)));
@@ -132,17 +135,17 @@ export function RazerLinkOrder({
       await navigate({ to: "/order/$orderId", params: { orderId: auto.orderId } });
       return;
     }
-    if (!slip) return setBusy(false);
+    if (!slip && !testSkip) return setBusy(false);
     try {
-      const payload = await slipPayload(slip).catch(() => null);
-      if (!payload) {
+      const payload = slip ? await slipPayload(slip).catch(() => null) : null;
+      if (!payload && !testSkip) {
         setError(
           tx("อ่านไฟล์สลิปไม่ได้ ลองรูปอื่น", "Couldn't read the slip image. Try another one."),
         );
         return;
       }
       const result = await createOrder({
-        data: { gameId: game.id, packageId: selected.id, fields: [], razerLink: link },
+        data: { gameId: game.id, packageId: selected.id, fields: [], razerLink: link, test: testSkip && !slip },
       });
       if (!result.ok) {
         if (result.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
@@ -151,7 +154,7 @@ export function RazerLinkOrder({
         return;
       }
       // The order exists now; a slip problem is shown and fixed on the order page.
-      await submitSlip({ data: { id: result.id, ...payload } }).catch(() => null);
+      if (payload) await submitSlip({ data: { id: result.id, ...payload } }).catch(() => null);
       await navigate({ to: "/order/$orderId", params: { orderId: result.id } });
     } catch {
       setError(tx("ส่งออเดอร์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the order. Try again."));
@@ -257,6 +260,8 @@ export function RazerLinkOrder({
               slip={slip}
               slipUrl={slipUrl}
               onSlip={setSlip}
+              onSkip={() => setTestSkip(true)}
+              skipped={testSkip && !slip}
             />
           )}
           <StepNav
@@ -266,7 +271,7 @@ export function RazerLinkOrder({
             waiting={
               auto.on
                 ? tx("รอระบบเช็กเงินเข้า แล้วจะไปต่อให้เอง", "We'll move on once the money arrives")
-                : tx("แนบสลิปก่อนถึงไปต่อได้", "Attach the slip to continue")
+                : tx("โอนเงินแล้วกด \"โอนเงินแล้ว\"", "Pay, then tap \"I've paid\"")
             }
           />
         </section>
@@ -333,7 +338,9 @@ export function RazerLinkOrder({
                       : tx("ยังไม่เข้า", "not yet")
                     : slip
                       ? "✓ " + tx("แนบแล้ว", "attached")
-                      : tx("ยังไม่แนบ", "missing")}
+                      : testSkip
+                        ? tx("ข้าม (ทดสอบ)", "skipped (test)")
+                        : tx("ยังไม่แนบ", "missing")}
                 </dd>
               </div>
             </dl>
@@ -447,24 +454,35 @@ export function StepHead({ n, title, sub }: { n: number; title: string; sub?: st
   );
 }
 
+/**
+ * Pay step when the automatic bank check (PlernPay) is off or refused: QR in the
+ * middle, no slip box at first (owner 2026-12-08). "โอนแล้ว" opens the slip box,
+ * because without PlernPay only an admin (or SlipOK) can check the payment.
+ */
 export function PayBox({
   gameId,
   pack,
   slip,
   slipUrl,
   onSlip,
+  onSkip,
+  skipped = false,
 }: {
   gameId: string;
   pack: Package;
   slip: File | null;
   slipUrl: string;
   onSlip: (file: File | null) => void;
+  /** Admins: skip paying (test order). */
+  onSkip?: () => void;
+  skipped?: boolean;
 }) {
   const { tx } = useLang();
+  const admin = useIsAdmin();
+  const [paidClicked, setPaidClicked] = useState(false);
   const [qr, setQr] = useState<{ qr: string | null; payeeName: string | null } | null | undefined>(
     undefined,
   );
-  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -477,56 +495,40 @@ export function PayBox({
     };
   }, [gameId, pack.id]);
 
+  if (skipped)
+    return (
+      <div className="auto-pay auto-pay-done" role="status">
+        <span className="auto-pay-check">✓</span>
+        <strong>{tx("ข้ามการจ่ายเงินแล้ว (ออเดอร์ทดสอบ)", "Paying skipped (test order)")}</strong>
+      </div>
+    );
+
   return (
-    <div className="pay-grid">
-      <div className="pay-qr">
-        {qr === undefined ? (
-          <div className="qr qr-loading" aria-label={tx("กำลังโหลด QR", "Loading QR")} />
-        ) : qr?.qr ? (
-          <img src={qr.qr} alt={tx("QR PromptPay", "PromptPay QR")} className="qr" />
-        ) : (
-          <p className="error">
-            {tx(
-              "ร้านยังไม่ได้ตั้งค่าบัญชีรับเงิน",
-              "The shop hasn't set up its payment account yet.",
-            )}
-          </p>
-        )}
-        <div className="pay-amount">
-          <span className="muted">{tx("ยอดที่ต้องโอน", "Amount")}</span>
-          <strong>
-            <Baht value={pack.price} />
-          </strong>
-          <span className="muted">{pack.label}</span>
-          {qr?.payeeName ? (
-            <span className="muted">
-              {tx("ชื่อบัญชี", "Account")}: {qr.payeeName}
-            </span>
-          ) : null}
+    <div className="pay-center">
+      <QrCard qr={qr?.qr} loading={qr === undefined} amount={pack.price} label={pack.label} payee={qr?.payeeName} />
+      {paidClicked || slip ? (
+        <SlipFallback
+          busy={false}
+          preview={slipUrl || undefined}
+          onSlip={(file) => onSlip(file)}
+          title={slip ? tx("แนบสลิปแล้ว ✓", "Slip attached ✓") : tx("ระบบตรวจเงินอัตโนมัติยังไม่พร้อม", "Automatic check isn't available right now")}
+          text={
+            slip
+              ? tx("กด ถัดไป เพื่อไปต่อ แอดมินจะเช็กยอดกับธนาคารอีกครั้ง", "Tap next to carry on. An admin checks the bank too.")
+              : tx("แนบสลิปที่โอนแล้วให้แอดมินตรวจ จากนั้นไปขั้นต่อไปได้เลย", "Attach the slip for an admin to check, then carry on.")
+          }
+        />
+      ) : (
+        <div className="pay-wait">
+          <button type="button" className="btn btn-primary btn-lg" onClick={() => setPaidClicked(true)} disabled={!qr?.qr}>
+            {tx("โอนเงินแล้ว", "I've paid")} →
+          </button>
+          <span className="muted">
+            {tx("สแกน QR จากแอปธนาคารไหนก็ได้ ยอดเงินใส่ไว้ให้แล้ว", "Scan with any bank app. The amount is built in.")}
+          </span>
         </div>
-      </div>
-      <div className="slip-box">
-        <p className="slip-title">{tx("แนบสลิปหลังโอน", "Attach the slip after paying")}</p>
-        {slipUrl ? (
-          <img src={slipUrl} alt={tx("สลิปที่แนบ", "Attached slip")} className="slip-preview" />
-        ) : null}
-        <label className="btn btn-outline">
-          {slip ? tx("เปลี่ยนรูปสลิป", "Change slip") : tx("เลือกรูปสลิป", "Choose slip image")}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => onSlip(e.target.files?.[0] ?? null)}
-          />
-        </label>
-        <p className="hint">
-          {tx(
-            "โอนให้ตรงยอด ระบบอ่านยอดในสลิป แล้วแอดมินเช็กกับธนาคารอีกครั้ง",
-            "Pay the exact amount. We read the slip and check the bank.",
-          )}
-        </p>
-      </div>
+      )}
+      {admin && onSkip ? <AdminSkip busy={false} onSkip={onSkip} /> : null}
     </div>
   );
 }

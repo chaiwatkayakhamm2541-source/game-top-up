@@ -102,6 +102,7 @@ export function SettingsTab() {
         {field("taglineTh", tx("คำโปรยหน้าแรก (ไทย) ใส่ *คำ* เพื่อทำเป็นสีแดง", "Tagline (Thai), wrap *words* to make them red"))}
         {field("taglineEn", tx("คำโปรยหน้าแรก (อังกฤษ)", "Tagline (English)"))}
         {field("contactUrl", tx("ลิงก์ติดต่อร้าน (LINE / Facebook)", "Contact link"), "https://...")}
+        {field("facebookUrl", tx("ลิงก์เพจ Facebook (ไอคอน f มุมบนขวา)", "Facebook page link (the f icon in the header)"), "https://www.facebook.com/...")}
         {field(
           "promoTh",
           tx("ข้อความแถบแดงหน้าแรก (ไทย)", "Red strip text (Thai)"),

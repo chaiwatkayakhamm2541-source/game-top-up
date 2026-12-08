@@ -51,6 +51,7 @@ type Row = {
   order_room: string | null;
   fulfilled_by: string | null;
   bonus_credit: boolean;
+  is_test?: boolean;
   fulfil_state: OrderFulfilState | null;
   created_by: string | null;
   created_at: string | Date;
@@ -97,6 +98,7 @@ function toOrder(row: Row): Order {
     orderRoom: row.order_room,
     fulfilledBy: row.fulfilled_by,
     bonusCredit: row.bonus_credit === true,
+    isTest: row.is_test === true,
     fulfilState: row.fulfil_state ?? null,
     createdBy: row.created_by,
     createdAt: new Date(row.created_at).toISOString(),
@@ -219,10 +221,65 @@ async function insertWebOrder(userId: string, input: OrderInput, order: Prepared
   return id;
 }
 
-export async function createOrder(userId: string, input: OrderInput) {
+export async function createOrder(userId: string, input: OrderInput, test = false) {
+  if (test) await requireAdmin(userId);
   const prepared = await prepareOrder(input, true);
   if (!prepared.ok) return prepared;
-  return { ok: true as const, id: await insertWebOrder(userId, input, prepared, null) };
+  const id = await insertWebOrder(userId, input, prepared, null);
+  if (test) await markTest(id, "ข้ามการจ่ายเงินตอนสั่ง");
+  return { ok: true as const, id };
+}
+
+/**
+ * Admin test order (owner 2026-12-08: admins may skip order steps and send test
+ * orders): counts as paid without money, never goes to the supplier and never
+ * counts in sales. The Discord alert still fires, marked as a test.
+ */
+async function markTest(id: string, why: string) {
+  const sql = await getSql();
+  const check: SlipCheck = { ...unavailableCheck(`Admin test: ${why}`), provider: "admin-test", result: "verified" };
+  const rows = await sql<{ id: string }>`
+    update orders set is_test = true, status = 'slip_ok', paid_at = now(),
+      slip_check = ${JSON.stringify(check)}::jsonb, admin_note = coalesce(admin_note, ${"ออเดอร์ทดสอบ: " + why}), updated_at = now()
+    where id = ${id} and status = 'pending'
+    returning id
+  `;
+  if (rows.length) await notifyOrder(id, "paid");
+  return rows.length > 0;
+}
+
+/** Admin on the pay step: skip paying, the order becomes a test order. */
+export async function adminSkipPayment(userId: string, id: string) {
+  await requireAdmin(userId);
+  const sql = await getSql();
+  const rows = await sql<Row>`select * from orders where id = ${id}`;
+  const row = rows[0];
+  if (!row || row.status !== "pending") return { ok: false as const, error: "closed" as const };
+  if (row.pay_ref) {
+    const { cancelTopup } = await import("./plernpay.server");
+    await cancelTopup(row.pay_ref).catch(() => undefined);
+  }
+  await markTest(id, "ข้ามขั้นตอนจ่ายเงิน");
+  return { ok: true as const };
+}
+
+/** /admin → ออเดอร์ → "ส่งออเดอร์ทดสอบ": a paid test order for any pack, to try alerts, email and the order page. */
+export async function adminCreateTestOrder(userId: string, gameId: string, packageId: string) {
+  await requireAdmin(userId);
+  const found = await findActivePackage(gameId, packageId, true);
+  if (!found) return { ok: false as const, error: "package" as const };
+  const accountInfo = found.game.linkFlow ? null : found.game.fields.map((f) => ({ label: f.label, value: "TEST" }));
+  const prepared: Prepared = {
+    ok: true,
+    found,
+    playerId: found.game.linkFlow ? "-" : "TEST",
+    serverId: null,
+    accountInfo: accountInfo && accountInfo.length ? accountInfo : null,
+  };
+  const input: OrderInput = { gameId, packageId, fields: [], razerLink: "" };
+  const id = await insertWebOrder(userId, input, prepared, null);
+  await markTest(id, "ส่งจากหลังร้าน");
+  return { ok: true as const, id };
 }
 
 /**
@@ -647,9 +704,13 @@ export async function adminSetStatus(
   bankChecked: boolean,
 ) {
   const email = await requireAdmin(userId);
-  // Slips can be faked: "done" requires the admin to confirm the money is in the bank.
-  if (status === "done" && !bankChecked) return { ok: false as const, error: "bank" as const };
   const sql = await getSql();
+  // Slips can be faked: "done" requires the admin to confirm the money is in the bank.
+  // Test orders (no money) may skip that step.
+  if (status === "done" && !bankChecked) {
+    const test = await sql<{ is_test: boolean }>`select is_test from orders where id = ${id}`;
+    if (!test[0]?.is_test) return { ok: false as const, error: "bank" as const };
+  }
   await sql`
     update orders set status = ${status}, admin_note = coalesce(${note || null}, admin_note), updated_at = now(),
       bank_checked_by = case when ${status} = 'done' then ${email} else bank_checked_by end,
@@ -753,7 +814,7 @@ export async function adminSalesSummary(userId: string): Promise<SalesSummary> {
   await requireAdmin(userId);
   const sql = await getSql();
   // Only completed orders count as sales, like "ลูกค้าได้รับแล้ว" in the sheet.
-  const rows = await sql<Row>`select * from orders where status = 'done' order by created_at`;
+  const rows = await sql<Row>`select * from orders where status = 'done' and is_test = false order by created_at`;
   const orders = rows.map(toOrder);
   const add = (list: typeof orders): Totals => {
     const totals = { orders: 0, sales: 0, cost: 0, profit: 0, missingCost: 0 };
@@ -851,7 +912,8 @@ function csvCell(value: unknown) {
 
 export async function adminExportCsv(userId: string, filter: OrderFilter) {
   await requireAdmin(userId);
-  const orders = await queryOrders(filter, 100000);
+  // Test orders are not sales: they stay out of the sheet export.
+  const orders = (await queryOrders(filter, 100000)).filter((o) => !o.isTest);
   const fmtDate = (iso: string) => {
     const d = new Date(new Date(iso).getTime() + 7 * 3600e3);
     const p = (n: number) => String(n).padStart(2, "0");

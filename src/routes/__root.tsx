@@ -58,6 +58,11 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body>
+        {/* Drifting star background (styles.css "Background stars drift again"). */}
+        <div className="starfield" aria-hidden="true">
+          <i className="sf-far" />
+          <i className="sf-near" />
+        </div>
         <PreviewHostBridge />
         <AuthProvider>
           <ShopDataProvider value={shop}>
