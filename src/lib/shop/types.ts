@@ -168,6 +168,8 @@ export type ShopSettings = {
   maintenance: string;
   maintenanceTh: string;
   maintenanceEn: string;
+  /** Zaapi chat widget id (public, ships in the page); "" = ZAAPI_WIDGET_ID env var or chat off. See chat-widget.ts. */
+  zaapiWidgetId: string;
 };
 
 /** Admin-only settings. */
@@ -197,7 +199,7 @@ export type ShopData = {
   googleSignIn?: boolean;
   /** True when the server can send "forgot password" emails (SMTP_USER + SMTP_PASS). */
   passwordReset?: boolean;
-  /** Zaapi chat widget, set by ZAAPI_WIDGET_ID (+ ZAAPI_SCRIPT_URL) in Vercel; null = not connected yet. */
+  /** Zaapi chat widget (settings.zaapiWidgetId, else ZAAPI_WIDGET_ID in Vercel); null = chat off. */
   chat?: { widgetId: string; scriptUrl: string } | null;
 };
 
@@ -217,4 +219,5 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   maintenance: "off",
   maintenanceTh: "ร้านกำลังปรับปรุงระบบ จะกลับมาให้บริการเร็วๆ นี้",
   maintenanceEn: "We're making some improvements and will be back soon.",
+  zaapiWidgetId: "",
 };

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { parseFieldsText } from "./game-fields";
 import { normalizeTime } from "./shop-hours";
+import { parseZaapiId } from "./chat-widget";
 import { DEFAULT_SETTINGS, type ShopSettings } from "./types";
 import { siteOrigin } from "@/lib/site-origin";
 
@@ -35,7 +36,7 @@ export const getShopData = createServerFn({ method: "GET" }).handler(async () =>
   const googleSignIn = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
   const { mailConfigured } = await import("../auth/mailer.server");
   const { zaapiChat } = await import("./chat-widget");
-  return { ...data, googleSignIn, passwordReset: mailConfigured(), siteOrigin: siteOrigin(), chat: zaapiChat(process.env) };
+  return { ...data, googleSignIn, passwordReset: mailConfigured(), siteOrigin: siteOrigin(), chat: zaapiChat(data.settings.zaapiWidgetId, process.env) };
 });
 
 export const adminGetSettings = createServerFn({ method: "GET" })
@@ -81,6 +82,11 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
       if (key in row) out[key] = str(row[key], key === "noticeTh" || key.startsWith("promo") || key.startsWith("maintenance") ? 500 : 200);
     }
     if ("hoursOn" in row) out.hoursOn = row.hoursOn === "on" ? "on" : "off";
+    if ("zaapiWidgetId" in row) {
+      // The whole Zaapi snippet may be pasted; keep only its widget id. Junk = "!" so the save is refused.
+      const raw = str(row.zaapiWidgetId, 2000);
+      out.zaapiWidgetId = raw.trim() ? parseZaapiId(raw) || "!" : "";
+    }
     if ("maintenance" in row) out.maintenance = row.maintenance === "on" ? "on" : "off";
     if ("openTime" in row) out.openTime = normalizeTime(row.openTime);
     if ("closeTime" in row) out.closeTime = normalizeTime(row.closeTime);
@@ -104,6 +110,7 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     if (data.openTime === "" || data.closeTime === "" || (data.openTime && data.openTime === data.closeTime)) {
       return { ok: false as const, error: "hours" as const };
     }
+    if (data.zaapiWidgetId === "!") return { ok: false as const, error: "zaapi" as const };
     if (data.facebookUrl && !/^https:\/\//i.test(data.facebookUrl)) {
       return { ok: false as const, error: "url" as const };
     }
