@@ -39,7 +39,7 @@ type Row = {
  * Tells the admins' Discord channel that an order needs them. Never throws and
  * never blocks the customer: a failed alert is only logged.
  */
-export async function notifyOrder(id: string, event: Exclude<AlertEvent, "test">) {
+export async function notifyOrder(id: string, event: Exclude<AlertEvent, "test" | "credit">, extra?: { todo?: string }) {
   try {
     const url = await discordWebhook();
     if (!url) return;
@@ -72,6 +72,7 @@ export async function notifyOrder(id: string, event: Exclude<AlertEvent, "test">
       payment,
       needsLink,
       hasLink: Boolean(row.razer_link),
+      todo: extra?.todo,
     });
   } catch (error) {
     console.error("[notify] discord alert failed", String((error as Error)?.message ?? error).slice(0, 200));
@@ -100,5 +101,39 @@ export async function notifyWallet(id: string, event: "paid" | "slip") {
     });
   } catch (error) {
     console.error("[notify] wallet alert failed", String((error as Error)?.message ?? error).slice(0, 200));
+  }
+}
+
+/**
+ * Supplier prepaid credit is low (or too low for an order). At most one alert
+ * every 6 hours unless `urgent` (an order is waiting on it).
+ */
+export async function notifySupplierCredit(balance: number, min: number, urgent: boolean) {
+  try {
+    const url = await discordWebhook();
+    if (!url) return;
+    const sql = await getSql();
+    if (!urgent) {
+      const claimed = await sql<{ key: string }>`
+        insert into shop_settings (key, value, updated_at) values ('supplierLowAlertAt', ${new Date().toISOString()}, now())
+        on conflict (key) do update set value = excluded.value, updated_at = now()
+        where shop_settings.updated_at < now() - interval '6 hours'
+        returning key
+      `;
+      if (!claimed.length) return;
+    }
+    await postDiscord(url, "credit", {
+      id: "SuperSix",
+      lines: [`เครดิตเหลือ ฿${balance.toLocaleString("en-US", { maximumFractionDigits: 2 })}`, `แจ้งเตือนเมื่อต่ำกว่า ฿${min.toLocaleString("en-US")}`],
+      price: balance,
+      payment: urgent ? "มีออเดอร์รอเครดิตอยู่" : "-",
+      needsLink: false,
+      hasLink: false,
+      todo: urgent
+        ? "เติมเครดิต SuperSix แล้วกด \"ส่งใหม่\" ที่ออเดอร์ใน /admin (หรือเติมเอง)"
+        : "เติมเครดิต SuperSix ก่อนหมด ไม่งั้นออเดอร์จะตกมาให้แอดมินเติมเอง",
+    });
+  } catch (error) {
+    console.error("[notify] credit alert failed", String((error as Error)?.message ?? error).slice(0, 200));
   }
 }

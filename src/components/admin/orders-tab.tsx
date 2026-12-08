@@ -7,6 +7,9 @@ import { slipCheckLabel, type SlipCheck } from "@/lib/shop/slipok";
 import { adminExportCsv, adminSlipImage, adminListOrders, adminSetBonus, adminSetStatus } from "@/lib/shop/orders";
 import { ORDER_STATUSES, STATUS_TEXT, type Channel, type Order, type OrderStatus } from "@/lib/shop/types";
 import { ManualOrderForm } from "./manual-order";
+import { ATTEMPT_TEXT, FULFIL_TEXT } from "@/lib/shop/fulfil";
+import { adminFulfilLog, adminMarkAttemptFailed, adminRefreshFulfil, adminSendToSupplier, adminSupplierStatus } from "@/lib/shop/fulfil-fns";
+import type { FulfilAttempt } from "@/lib/shop/fulfil.server";
 
 const money = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
@@ -18,6 +21,13 @@ export function AdminOrders() {
   const [denied, setDenied] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  // Automatic top-up through SuperSix: buttons only when it's connected and switched on.
+  const [autoOn, setAutoOn] = useState(false);
+  useEffect(() => {
+    adminSupplierStatus({ data: { balance: false } })
+      .then((s) => setAutoOn(s.ready && s.settings.autoFulfil))
+      .catch(() => setAutoOn(false));
+  }, []);
 
   const load = useCallback(() => {
     adminListOrders({ data: { status: filter, channel } })
@@ -247,6 +257,9 @@ export function AdminOrders() {
                         {tx("เติมโดย", "Done by")} {order.fulfilledBy ?? order.bankCheckedBy ?? "-"}
                       </small>
                     )}
+                    {autoOn || order.fulfilState ? (
+                      <FulfilCell order={order} canSend={autoOn} bankChecked={checked[order.id] === true} onChanged={load} />
+                    ) : null}
                     {order.status !== "rejected" && order.status !== "done" ? (
                       <button className="btn btn-sm" type="button" onClick={() => void setStatus(order, "rejected")}>
                         {tx("ปฏิเสธ", "Reject")}
@@ -345,3 +358,128 @@ function SlipImageButton({ orderId }: { orderId: string }) {
     </div>
   );
 }
+
+/** SuperSix automatic top-up: state, send / send again / check, and the log of attempts. */
+function FulfilCell({
+  order,
+  canSend,
+  bankChecked,
+  onChanged,
+}: {
+  order: Order;
+  canSend: boolean;
+  bankChecked: boolean;
+  onChanged: () => void;
+}) {
+  const { tx } = useLang();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [log, setLog] = useState<FulfilAttempt[] | null>(null);
+  const state = order.fulfilState;
+
+  async function loadLog() {
+    setLog(await adminFulfilLog({ data: { id: order.id } }).catch(() => []));
+  }
+
+  async function send() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const r = await adminSendToSupplier({ data: { id: order.id, bankChecked } });
+      if (r.ok) setMessage(r.state ? tx(FULFIL_TEXT[r.state].th, FULFIL_TEXT[r.state].en) : "");
+      else setMessage(SEND_ERROR[r.error] ?? r.error);
+      onChanged();
+      if (log) await loadLog();
+    } catch {
+      setMessage(tx("ส่งไม่สำเร็จ", "Could not send"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refresh() {
+    setBusy(true);
+    await adminRefreshFulfil({ data: { id: order.id } }).catch(() => null);
+    setBusy(false);
+    onChanged();
+    if (log) await loadLog();
+  }
+
+  async function notBought(attempt: FulfilAttempt) {
+    const ok = window.confirm(
+      tx(
+        "ยืนยันว่าเช็กที่เว็บ SuperSix แล้ว ร้านไม่ได้เติมแพ็กนี้และไม่ได้ตัดเครดิต? (หลังจากนี้กดส่งใหม่ได้)",
+        "Confirm you checked SuperSix and this pack was NOT topped up or charged? (Then it can be sent again.)",
+      ),
+    );
+    if (!ok) return;
+    await adminMarkAttemptFailed({ data: { attemptId: attempt.id } });
+    await loadLog();
+    onChanged();
+  }
+
+  const open = order.status === "slip_ok";
+  return (
+    <div className="fulfil-cell">
+      {state ? (
+        <small className={`fulfil-state fulfil-${state}`}>{tx(FULFIL_TEXT[state].th, FULFIL_TEXT[state].en)}</small>
+      ) : null}
+      {canSend && open && (state == null || state === "failed") ? (
+        <button
+          className="btn btn-outline btn-sm"
+          type="button"
+          disabled={busy || !bankChecked}
+          title={bankChecked ? "" : tx("ติ๊ก \"เงินเข้าบัญชีจริง\" ก่อน", "Tick money-in-bank first")}
+          onClick={() => void send()}
+        >
+          {busy ? tx("กำลังส่ง…", "Sending…") : state === "failed" ? tx("ส่ง SuperSix ใหม่", "Send again") : tx("ส่ง SuperSix", "Send to SuperSix")}
+        </button>
+      ) : null}
+      {open && (state === "processing" || state === "sending" || state === "failed") ? (
+        <button className="btn btn-sm" type="button" disabled={busy} onClick={() => void refresh()}>
+          {tx("เช็กสถานะ", "Check status")}
+        </button>
+      ) : null}
+      {message ? <small role="status">{message}</small> : null}
+      {state ? (
+        <details onToggle={(e) => (e.currentTarget.open && !log ? void loadLog() : undefined)}>
+          <summary>{tx("ประวัติส่ง SuperSix", "SuperSix log")}</summary>
+          {!log ? (
+            <small className="muted">{tx("กำลังโหลด…", "Loading…")}</small>
+          ) : (
+            <ul className="fulfil-log">
+              {log.map((a) => (
+                <li key={a.id}>
+                  <b>{tx(ATTEMPT_TEXT[a.status].th, ATTEMPT_TEXT[a.status].en)}</b>{" "}
+                  <small className="muted">
+                    {tx("แพ็ก", "pack")} {a.line + 1}.{a.unit + 1} · {tx("ครั้งที่", "try")} {a.attempt} · {a.productCode}
+                    {a.supplierRef ? ` · #${a.supplierRef}` : ""} · {new Date(a.updatedAt).toLocaleString("th-TH")}
+                  </small>
+                  {a.message ? <small className="muted"> · {a.message}</small> : null}
+                  {a.status === "unknown" ? (
+                    <button className="btn btn-sm" type="button" onClick={() => void notBought(a)}>
+                      {tx("ร้านไม่ได้เติม (ส่งใหม่ได้)", "Not topped up (allow resend)")}
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+const SEND_ERROR: Record<string, string> = {
+  off: "ยังไม่ได้เปิดการส่งอัตโนมัติ (ตั้งค่าร้าน)",
+  supplier: "ยังไม่ได้เชื่อม API ของ SuperSix",
+  status: "ออเดอร์นี้ยังไม่ได้จ่าย หรือปิดไปแล้ว",
+  payment: "ต้องติ๊กเงินเข้าบัญชีก่อน",
+  bank: "ต้องติ๊กเงินเข้าบัญชีก่อน",
+  link: "รอลูกค้าส่งลิงก์ Razer ให้ครบก่อน",
+  target: "ออเดอร์ไม่มี UID / ลิงก์",
+  code: "บางแพ็กยังไม่ได้ใส่รหัส SuperSix (เกมและราคา)",
+  credit: "เครดิต SuperSix ไม่พอ",
+  busy: "กำลังส่งอยู่แล้ว",
+};

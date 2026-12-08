@@ -24,6 +24,7 @@ import { Route as GameGameIdRouteImport } from './routes/game.$gameId'
 import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
 import { Route as TopupTopupIdRouteImport } from './routes/topup.$topupId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCronSupplierOrdersRouteImport } from './routes/api/cron/supplier-orders'
 import { Route as ApiCronSupplierRateRouteImport } from './routes/api/cron/supplier-rate'
 
 const IndexRoute = IndexRouteImport.update({
@@ -101,6 +102,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronSupplierOrdersRoute = ApiCronSupplierOrdersRouteImport.update({
+  id: '/api/cron/supplier-orders',
+  path: '/api/cron/supplier-orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronSupplierRateRoute = ApiCronSupplierRateRouteImport.update({
   id: '/api/cron/supplier-rate',
   path: '/api/cron/supplier-rate',
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/order/$orderId': typeof OrderOrderIdRoute
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
 export interface FileRoutesByTo {
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/order/$orderId': typeof OrderOrderIdRoute
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
 export interface FileRoutesById {
@@ -160,6 +168,7 @@ export interface FileRoutesById {
   '/order/$orderId': typeof OrderOrderIdRoute
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
 export interface FileRouteTypes {
@@ -180,6 +189,7 @@ export interface FileRouteTypes {
     | '/order/$orderId'
     | '/topup/$topupId'
     | '/api/auth/$'
+    | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/order/$orderId'
     | '/topup/$topupId'
     | '/api/auth/$'
+    | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
   id:
     | '__root__'
@@ -216,6 +227,7 @@ export interface FileRouteTypes {
     | '/order/$orderId'
     | '/topup/$topupId'
     | '/api/auth/$'
+    | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
   fileRoutesById: FileRoutesById
 }
@@ -235,6 +247,7 @@ export interface RootRouteChildren {
   OrderOrderIdRoute: typeof OrderOrderIdRoute
   TopupTopupIdRoute: typeof TopupTopupIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronSupplierOrdersRoute: typeof ApiCronSupplierOrdersRoute
   ApiCronSupplierRateRoute: typeof ApiCronSupplierRateRoute
 }
 
@@ -345,6 +358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/supplier-orders': {
+      id: '/api/cron/supplier-orders'
+      path: '/api/cron/supplier-orders'
+      fullPath: '/api/cron/supplier-orders'
+      preLoaderRoute: typeof ApiCronSupplierOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/supplier-rate': {
       id: '/api/cron/supplier-rate'
       path: '/api/cron/supplier-rate'
@@ -371,6 +391,7 @@ const rootRouteChildren: RootRouteChildren = {
   OrderOrderIdRoute: OrderOrderIdRoute,
   TopupTopupIdRoute: TopupTopupIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronSupplierOrdersRoute: ApiCronSupplierOrdersRoute,
   ApiCronSupplierRateRoute: ApiCronSupplierRateRoute,
 }
 export const routeTree = rootRouteImport

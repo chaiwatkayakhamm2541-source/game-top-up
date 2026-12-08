@@ -18,7 +18,7 @@ export function isDiscordWebhook(url: string): boolean {
   }
 }
 
-export type AlertEvent = "paid" | "slip" | "link" | "test";
+export type AlertEvent = "paid" | "slip" | "link" | "auto_done" | "auto_fail" | "credit" | "test";
 
 export type AlertOrder = {
   id: string;
@@ -37,10 +37,21 @@ const TITLE: Record<AlertEvent, string> = {
   paid: "💰 เงินเข้าแล้ว",
   slip: "🧾 ลูกค้าแนบสลิป รอตรวจ",
   link: "🔗 ลูกค้าส่งลิงก์ Razer แล้ว",
+  auto_done: "✅ SuperSix เติมให้แล้ว (อัตโนมัติ)",
+  auto_fail: "⚠️ ส่ง SuperSix ไม่สำเร็จ แอดมินต้องดู",
+  credit: "🪫 เครดิต SuperSix ใกล้หมด",
   test: "🔔 ทดสอบแจ้งเตือน",
 };
 
-const COLOR: Record<AlertEvent, number> = { paid: 0x22c55e, slip: 0xf59e0b, link: 0x3b82f6, test: 0xdc2638 };
+const COLOR: Record<AlertEvent, number> = {
+  paid: 0x22c55e,
+  slip: 0xf59e0b,
+  link: 0x3b82f6,
+  auto_done: 0x10b981,
+  auto_fail: 0xef4444,
+  credit: 0xf97316,
+  test: 0xdc2638,
+};
 
 const baht = (n: number) => `฿${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -49,7 +60,9 @@ const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0,
 export function orderAlert(event: AlertEvent, order: AlertOrder, siteOrigin: string) {
   const next = order.todo
     ? order.todo
-    : order.needsLink && !order.hasLink
+    : event === "auto_done"
+      ? "ไม่ต้องทำอะไร ลูกค้าได้อีเมลแจ้งแล้ว"
+      : order.needsLink && !order.hasLink
       ? "รอลูกค้าส่งลิงก์ Razer ก่อนเติม"
       : event === "slip"
         ? "เช็กเงินเข้าบัญชีธนาคาร แล้วเติมให้ลูกค้า"

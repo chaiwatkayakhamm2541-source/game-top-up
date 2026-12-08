@@ -9,7 +9,14 @@ import { findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } 
 import type { ReceiptLine } from "../auth/mailer.server";
 import type { CreatedTopup } from "./plernpay";
 import { unavailableCheck, type SlipCheck } from "./slipok";
+import type { OrderFulfilState } from "./fulfil";
 import type { CartLine, Order, OrderStatus, OrderView } from "./types";
+
+/** Supplier auto top-up after payment / link (fulfil.server.ts). Never throws. */
+async function autoFulfil(id: string) {
+  const { autoFulfil: run } = await import("./fulfil.server");
+  await run(id);
+}
 
 type Row = {
   id: string;
@@ -44,6 +51,7 @@ type Row = {
   order_room: string | null;
   fulfilled_by: string | null;
   bonus_credit: boolean;
+  fulfil_state: OrderFulfilState | null;
   created_by: string | null;
   created_at: string | Date;
   account_email?: string | null;
@@ -89,6 +97,7 @@ function toOrder(row: Row): Order {
     orderRoom: row.order_room,
     fulfilledBy: row.fulfilled_by,
     bonusCredit: row.bonus_credit === true,
+    fulfilState: row.fulfil_state ?? null,
     createdBy: row.created_by,
     createdAt: new Date(row.created_at).toISOString(),
     accountEmail: row.account_email ?? null,
@@ -102,6 +111,7 @@ function hideCosts(order: Order): Order {
     unitCost: null,
     cost: null,
     profit: null,
+    fulfilState: null,
     items: order.items?.map((line) => ({ ...line, unitCost: null })) ?? null,
   });
 }
@@ -241,6 +251,7 @@ export async function setOrderLink(userId: string, id: string, link: string) {
   `;
   if (!rows.length) return { ok: false as const, error: "closed" as const };
   await notifyOrder(id, "link");
+  await autoFulfil(id);
   return { ok: true as const };
 }
 
@@ -281,7 +292,10 @@ async function markPaid(sql: Sql, row: Row) {
     where id = ${row.id} and status = 'pending'
     returning id
   `;
-  if (updated.length) await notifyOrder(row.id, "paid");
+  if (updated.length) {
+    await notifyOrder(row.id, "paid");
+    await autoFulfil(row.id);
+  }
 }
 
 /** Ask PlernPay whether the money arrived (at most every 10 s per order). */
@@ -409,7 +423,10 @@ export async function setCartLinks(userId: string, id: string, links: string[][]
     where id = ${id} and user_id = ${userId} and razer_link is null
     returning id
   `;
-  if (saved.length) await notifyOrder(id, "link");
+  if (saved.length) {
+    await notifyOrder(id, "link");
+    await autoFulfil(id);
+  }
   return { ok: true as const };
 }
 
@@ -461,6 +478,11 @@ export async function getOrderView(userId: string, id: string): Promise<OrderVie
   const admin = await isAdminUser(userId);
   if (rows[0].user_id !== userId && !admin) return null;
   if (await refreshPayment(sql, rows[0])) rows = await sql<Row>`select * from orders where id = ${id}`;
+  // Supplier still topping up: ask it (at most every 15 s per order).
+  if (rows[0].status === "slip_ok" && (rows[0].fulfil_state === "processing" || rows[0].fulfil_state === "sending")) {
+    const { refreshFulfil } = await import("./fulfil.server");
+    if (await refreshFulfil(id).catch(() => null)) rows = await sql<Row>`select * from orders where id = ${id}`;
+  }
   const row = rows[0];
   const order = toOrder(row);
   if (!admin) hideCosts(order);
@@ -495,6 +517,7 @@ export async function attachSlip(userId: string, id: string, imageHash: string, 
         on conflict (order_id) do update set image = excluded.image, created_at = now()
       `;
       await notifyOrder(id, "slip");
+      if (result.ok) await autoFulfil(id);
     }
   }
   return result;
@@ -654,7 +677,7 @@ function siteOrigin(): string | null {
  * the receipt goes by email). Skipped without SMTP or a customer account;
  * a failed send never blocks marking the order done.
  */
-async function sendReceipt(sql: Sql, id: string): Promise<boolean> {
+export async function sendReceipt(sql: Sql, id: string): Promise<boolean> {
   const { mailConfigured, sendOrderReceiptEmail } = await import("../auth/mailer.server");
   if (!mailConfigured()) return false;
   const claimed = await sql<Row & { email: string | null; user_name: string | null }>`
