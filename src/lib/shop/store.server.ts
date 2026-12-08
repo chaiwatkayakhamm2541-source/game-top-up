@@ -126,6 +126,7 @@ type PackageRow = {
   category: string | null;
   usd_value: string | null;
   cost: string | null;
+  supplier_code: string | null;
   active: boolean;
   sort: number;
 };
@@ -153,6 +154,7 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       // Costs are business data: only the admin catalog carries them.
       usdValue: includeHidden && row.usd_value != null ? Number(row.usd_value) : null,
       cost: includeHidden && row.cost != null ? Number(row.cost) : null,
+      ...(includeHidden ? { supplierCode: row.supplier_code ?? "" } : {}),
     });
     byGame.set(row.game_id, list);
   }
@@ -271,12 +273,12 @@ export async function upsertPackage(input: PackageInput) {
   const sql = await getSql();
   const id = input.id || slug(input.label);
   await sql`
-    insert into packages (id, game_id, label, price, full_price, tag, category, usd_value, cost, active, sort)
+    insert into packages (id, game_id, label, price, full_price, tag, category, usd_value, cost, supplier_code, active, sort)
     values (${id}, ${input.gameId}, ${input.label}, ${input.price}, ${input.fullPrice}, ${input.tag}, ${input.category},
-            ${input.usdValue}, ${input.cost}, ${input.active}, ${input.sort})
+            ${input.usdValue}, ${input.cost}, ${input.supplierCode || null}, ${input.active}, ${input.sort})
     on conflict (id) do update set
       label = excluded.label, price = excluded.price, full_price = excluded.full_price, tag = excluded.tag, category = excluded.category,
-      usd_value = excluded.usd_value, cost = excluded.cost,
+      usd_value = excluded.usd_value, cost = excluded.cost, supplier_code = excluded.supplier_code,
       active = excluded.active, sort = excluded.sort
   `;
   return id;

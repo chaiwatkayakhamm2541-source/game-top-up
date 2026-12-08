@@ -65,6 +65,8 @@ export type Order = {
   orderRoom: string | null;
   fulfilledBy: string | null;
   bonusCredit: boolean;
+  /** Supplier auto top-up (fulfil.ts): null = not tried. Admin only. */
+  fulfilState: "sending" | "processing" | "done" | "failed" | null;
   createdBy: string | null;
   createdAt: string;
   accountEmail: string | null;
@@ -112,6 +114,8 @@ export type Package = {
   usdValue: number | null;
   /** Admin only. Fixed cost per pack; when null, usdValue x usdRate + fee. */
   cost: number | null;
+  /** Admin only. The supplier's (SuperSix) product code for automatic top-up; empty = admin tops up by hand. */
+  supplierCode?: string;
 };
 
 /** One box the customer fills in on a UID game. options set = dropdown, else a text box. */

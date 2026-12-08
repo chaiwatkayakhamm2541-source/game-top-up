@@ -241,6 +241,7 @@ function GameEditor({
             <span>{tx("มูลค่า USD", "USD value")}</span>
             <span>{tx("ต้นทุนคงที่ ฿", "Fixed cost ฿")}</span>
             <span>{tx("ต้นทุน / กำไร", "Cost / profit")}</span>
+            <span>{tx("รหัส SuperSix", "SuperSix code")}</span>
             <span>{tx("ลำดับ", "Order")}</span>
             <span>{tx("แสดง", "Visible")}</span>
             <span />
@@ -261,6 +262,7 @@ function GameEditor({
               category: "",
               usdValue: null,
               cost: null,
+              supplierCode: "",
               active: true,
               sort: game.packages.length + 1,
             }}
@@ -367,6 +369,14 @@ function PackageRow({
         onChange={(e) => setForm({ ...form, cost: e.target.value ? Number(e.target.value) : null })}
       />
       <CostCell pack={form} rates={rates} />
+      <input
+        aria-label={tx("รหัสสินค้า SuperSix", "SuperSix product code")}
+        title={tx("ใช้ส่งออเดอร์ให้ SuperSix เติมอัตโนมัติ เว้นว่าง = แอดมินเติมเอง", "For automatic top-up; empty = admins top up by hand")}
+        placeholder={tx("ไม่มี", "none")}
+        maxLength={64}
+        value={form.supplierCode ?? ""}
+        onChange={(e) => setForm({ ...form, supplierCode: e.target.value })}
+      />
       <input
         aria-label={tx("ลำดับ", "Order")}
         type="number"

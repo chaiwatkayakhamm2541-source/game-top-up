@@ -203,7 +203,7 @@ h1, h2, h3 { font-family: var(--font-display); }
 .editor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 1rem; margin-top: .5rem; }
 .package-editor { margin-top: 1.25rem; border-top: 1px solid var(--color-line); padding-top: 1rem; }
 .package-editor h3 { margin: 0 0 .5rem; font-size: 1rem; }
-.package-row { display: grid; grid-template-columns: minmax(120px, 1fr) 100px 92px 92px 92px 92px 92px 110px 56px 44px 120px; gap: .5rem; align-items: center; margin-bottom: .4rem; }
+.package-row { display: grid; grid-template-columns: minmax(120px, 1fr) 100px 92px 92px 92px 92px 92px 110px 100px 56px 44px 120px; gap: .5rem; align-items: center; margin-bottom: .4rem; }
 .package-row input:not([type="checkbox"]) { width: 100%; padding: .45rem .6rem; border-radius: .5rem; border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-text); }
 .package-row input[type="checkbox"] { width: 1.1rem; height: 1.1rem; justify-self: center; }
 .package-row-head { color: var(--color-muted); font-size: .8rem; font-weight: 700; }
@@ -1574,3 +1574,12 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .maint-admin-card.is-on { border-color: #ffc46b; box-shadow: 0 0 0 2px #ffc46b55; }
 @keyframes maint-scan { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { .maint-logo, .maint-kick i, .maint-bar span { animation: none; } }
+
+/* SuperSix automatic top-up in /admin → ออเดอร์ */
+.fulfil-cell { display: grid; gap: .3rem; margin-top: .4rem; }
+.fulfil-state { font-weight: 700; }
+.fulfil-done { color: #16a34a; }
+.fulfil-failed { color: #dc2626; }
+.fulfil-processing, .fulfil-sending { color: #d97706; }
+.fulfil-log { list-style: none; padding: 0; margin: .3rem 0 0; display: grid; gap: .35rem; max-width: 22rem; }
+.fulfil-log li { display: grid; gap: .15rem; }

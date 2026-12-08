@@ -4,6 +4,7 @@ import { useLang } from "@/lib/i18n";
 import { adminGetSettings, adminSaveSettings, adminTestDiscord } from "@/lib/shop/store";
 import { SlipOkCard } from "./slipok-card";
 import { SupplierRateCard } from "./supplier-rate-card";
+import { AutoFulfilCard } from "./auto-fulfil-card";
 import type { BadgeSettings } from "@/lib/shop/pack-sales";
 import type { AlertSettings, CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
 
@@ -216,6 +217,7 @@ export function SettingsTab() {
         )}
         <SupplierRateCard onRateChanged={(rate) => setForm((prev) => (prev ? { ...prev, usdRate: rate } : prev))} />
       </fieldset>
+      <AutoFulfilCard />
       <div className="admin-save">
         <button className="btn btn-primary" type="submit" disabled={busy}>
           {busy ? tx("กำลังบันทึก…", "Saving…") : tx("บันทึก", "Save")}
