@@ -157,7 +157,7 @@ export function AdminInbox({
       ) : (
         <section className="inbox-pane is-blank">
           <div>
-            <img src="/chat/app-icon-v2-192.png" alt="" width={96} height={96} />
+            <img src="/chat/app-icon-v3-192.png" alt="" width={96} height={96} />
             <p>{tx("เลือกแชททางซ้ายเพื่อเริ่มตอบลูกค้า", "Pick a chat on the left to reply")}</p>
           </div>
         </section>
