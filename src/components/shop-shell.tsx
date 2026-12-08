@@ -11,6 +11,7 @@ import { RCoin } from "@/components/space/globe";
 import { CartButton } from "@/components/cart-button";
 import { MobileTabBar } from "@/components/mobile-tabbar";
 import { NumberTicker } from "@/components/magic/number-ticker";
+import { ShopHoursBadge } from "@/components/shop-hours";
 
 export function ShopShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
@@ -18,6 +19,7 @@ export function ShopShell({ children, wide = false }: { children: ReactNode; wid
       <ShopNotice />
       <ShopHeader />
       <main className={wide ? "page page-wide" : "page"}>{children}</main>
+      <ShopHoursBadge />
       <MobileTabBar />
     </div>
   );

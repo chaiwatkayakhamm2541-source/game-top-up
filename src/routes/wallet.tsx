@@ -7,6 +7,9 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { BUSY_TEXT } from "@/lib/rate-limit";
 import { createWalletTopup, getMyWallet } from "@/lib/shop/wallet-fns";
+import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
+import { useShopHours } from "@/lib/shop/use-shop-hours";
+import { ShopClosedNotice } from "@/components/shop-hours";
 import { parseTopupAmount, WALLET_MAX, WALLET_MIN, WALLET_PRESETS } from "@/lib/shop/wallet";
 
 /** R coin top-up (owner 2026-12-07): pick 50 / 100 / 300 / 500 / 1000 or type an amount, then OK → pay page. */
@@ -46,6 +49,7 @@ function WalletPage() {
   }, [user]);
 
   const amount = custom.trim() ? parseTopupAmount(custom) : picked;
+  const hours = useShopHours();
   const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   async function onSubmit(event: FormEvent) {
@@ -59,6 +63,8 @@ function WalletPage() {
       setError(
         r.error === "busy"
           ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
+          : r.error === "closed"
+          ? tx(CLOSED_TEXT.th, CLOSED_TEXT.en)
           : r.error === "pay"
             ? tx("ร้านยังไม่ได้ตั้งค่าบัญชีรับเงิน ติดต่อแอดมิน", "The shop's payment account isn't set up yet")
             : tx("จำนวนไม่ถูกต้อง", "Invalid amount"),
@@ -120,6 +126,7 @@ function WalletPage() {
         </label>
 
         {error ? <p className="error" role="alert">{error}</p> : null}
+        {!hours.open ? <ShopClosedNotice {...hours} /> : null}
 
         <div className="wallet-submit">
           <span>
@@ -127,8 +134,8 @@ function WalletPage() {
             {amount ? <small className="muted"> → {tx(`ได้ ${amount.toLocaleString("en-US")} R`, `get ${amount.toLocaleString("en-US")} R`)}</small> : null}
           </span>
           {user ? (
-            <button type="submit" className="btn btn-primary btn-lg" disabled={busy || !amount}>
-              {busy ? tx("กำลังสร้าง QR…", "Making the QR…") : tx("ตกลง", "OK")}
+            <button type="submit" className="btn btn-primary btn-lg" disabled={busy || !amount || !hours.open}>
+              {busy ? tx("กำลังสร้าง QR…", "Making the QR…") : hours.open ? tx("ตกลง", "OK") : tx("ร้านปิดอยู่", "Closed")}
             </button>
           ) : isPending ? null : (
             <LoginLink next={amount ? `/wallet?amount=${amount}` : "/wallet"} className="btn btn-primary btn-lg">

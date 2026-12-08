@@ -8,7 +8,7 @@ import type { BadgeSettings } from "@/lib/shop/pack-sales";
 import type { AlertSettings, CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
 
 type Form = ShopSettings & PaymentSettings & CostSettings & BadgeSettings & AlertSettings & { discordFromEnv: boolean };
-type TextKey = Exclude<keyof Form, "showSold" | "autoBadges" | "discordFromEnv">;
+type TextKey = Exclude<keyof Form, "showSold" | "autoBadges" | "discordFromEnv" | "hoursOn">;
 
 export function SettingsTab() {
   const { tx } = useLang();
@@ -59,6 +59,8 @@ export function SettingsTab() {
             "Discord link must look like https://discord.com/api/webhooks/...",
           ),
         );
+      } else if (result.error === "hours") {
+        setMessage(tx("เวลาเปิด-ปิดต้องเป็น ชั่วโมง:นาที เช่น 23:00 และห้ามเป็นเวลาเดียวกัน", "Hours must be HH:MM, e.g. 23:00, and open ≠ close"));
       } else if (result.error === "promptpay") {
         setMessage(tx("PromptPay ต้องเป็นเบอร์ 10 หลัก หรือเลข 13 หลัก", "PromptPay must be a 10-digit phone or 13-digit ID"));
       } else {
@@ -87,6 +89,33 @@ export function SettingsTab() {
         )}
         {field("promoEn", tx("ข้อความแถบแดงหน้าแรก (อังกฤษ)", "Red strip text (English)"))}
         {field("noticeTh", tx("ประกาศบนสุดของเว็บ", "Banner notice"), tx("เว้นว่างถ้าไม่ต้องการ", "Leave empty for none"), true)}
+      </fieldset>
+      <fieldset className="card">
+        <legend>{tx("เวลาเปิด-ปิดร้าน (เวลาไทย)", "Open hours (Thai time)")}</legend>
+        <p className="muted">
+          {tx(
+            "นอกเวลาเปิด ลูกค้ายังดูเว็บ เลือกแพ็ก และใส่ตะกร้าได้ แต่กดชำระเงิน / เติม R coin ไม่ได้ (ล็อกทั้งหน้าเว็บและเซิร์ฟเวอร์) ป้ายเวลาเปิด-ปิดแสดงมุมขวาล่างทุกหน้า ข้ามเที่ยงคืนได้ เช่น 23:00 - 02:00",
+            "Outside these hours customers can browse and fill the cart but cannot pay or top up R coin (locked in the page and on the server). The hours badge shows at the bottom right. Ranges may cross midnight, e.g. 23:00 - 02:00.",
+          )}
+        </p>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={form.hoursOn === "on"}
+            onChange={(e) => setForm({ ...form, hoursOn: e.target.checked ? "on" : "off" })}
+          />
+          {tx("ใช้เวลาเปิด-ปิด (ไม่ติ๊ก = เปิดตลอด 24 ชม. และไม่แสดงป้าย)", "Use open hours (unticked = open 24 h, no badge)")}
+        </label>
+        <div className="hours-admin">
+          <label className="field">
+            {tx("เปิด", "Opens")}
+            <input type="time" value={form.openTime} onChange={(e) => setForm({ ...form, openTime: e.target.value })} />
+          </label>
+          <label className="field">
+            {tx("ปิด", "Closes")}
+            <input type="time" value={form.closeTime} onChange={(e) => setForm({ ...form, closeTime: e.target.value })} />
+          </label>
+        </div>
       </fieldset>
       <fieldset className="card">
         <legend>{tx("แจ้งเตือนแอดมินเมื่อมีออเดอร์", "Order alerts for admins")}</legend>

@@ -12,6 +12,8 @@ export function useAutoOrder(gameId: string, packageId: string | null, fields: s
   const [order, setOrder] = useState<{ key: string; id: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [paid, setPaid] = useState(false);
+  /** The server refused: the shop closed (shop-hours.ts). */
+  const [closed, setClosed] = useState(false);
   const starting = useRef("");
   const key = `${gameId}|${packageId}|${fields.join("|")}`;
 
@@ -22,25 +24,27 @@ export function useAutoOrder(gameId: string, packageId: string | null, fields: s
   }, []);
 
   const start = useCallback(() => {
-    if (!mode || failed || !packageId || !ready) return;
+    if (!mode || failed || closed || !packageId || !ready) return;
     if (order?.key === key || starting.current === key) return;
     starting.current = key;
     setPaid(false);
     startAutoOrder({ data: { gameId, packageId, fields, razerLink: "" } })
       .then((r) => {
         if (r.ok) setOrder({ key, id: r.id });
+        else if (r.error === "closed") setClosed(true);
         else setFailed(true);
       })
       .catch(() => setFailed(true))
       .finally(() => {
         starting.current = "";
       });
-  }, [mode, failed, packageId, ready, order, key, gameId, fields]);
+  }, [mode, failed, closed, packageId, ready, order, key, gameId, fields]);
 
   const current = order?.key === key ? order.id : null;
   return {
     on: mode === true && !failed,
     loading: mode === null,
+    closed,
     orderId: current,
     paid: Boolean(current) && paid,
     start,

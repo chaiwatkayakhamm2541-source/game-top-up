@@ -10,6 +10,9 @@ import { useLang, usePageTitle } from "@/lib/i18n";
 import { cart, cartCount, useCart } from "@/lib/shop/cart";
 import { gameFields } from "@/lib/shop/game-fields";
 import { checkoutCart } from "@/lib/shop/orders";
+import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
+import { useShopHours } from "@/lib/shop/use-shop-hours";
+import { ShopClosedNotice } from "@/components/shop-hours";
 import type { Game, Package } from "@/lib/shop/types";
 import { useShop } from "@/lib/shop/use-shop";
 
@@ -66,7 +69,9 @@ function CartPage() {
         (!gameFields(game)[i].options.length || gameFields(game)[i].options.includes(v)),
     ),
   );
-  const ready = lines.length > 0 && filled && confirmed;
+  // Outside open hours the cart fills up but cannot be paid (owner 2026-12-08).
+  const hours = useShopHours();
+  const ready = lines.length > 0 && filled && confirmed && hours.open;
 
   async function pay() {
     setBusy(true);
@@ -86,6 +91,8 @@ function CartPage() {
       setError(
         result.error === "busy"
           ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
+          : result.error === "closed"
+          ? tx(CLOSED_TEXT.th, CLOSED_TEXT.en)
           : result.error === "player"
           ? tx("กรอกข้อมูลไอดีให้ครบทุกเกม", "Fill in the account details for every game")
           : result.error === "package"
@@ -235,6 +242,7 @@ function CartPage() {
                 )}
               </span>
             </label>
+            {!hours.open ? <ShopClosedNotice {...hours} /> : null}
             <SignInGate
               fallback={
                 <LoginLink className="btn btn-primary btn-lg">
@@ -250,7 +258,9 @@ function CartPage() {
               >
                 {busy
                   ? tx("กำลังสร้าง QR…", "Making the QR…")
-                  : tx("จ่ายรวม QR เดียว", "Pay all with one QR")}{" "}
+                  : !hours.open
+                    ? tx("ร้านปิด ชำระได้เมื่อร้านเปิด", "Closed: pay when we open")
+                    : tx("จ่ายรวม QR เดียว", "Pay all with one QR")}{" "}
                 · <Baht value={total} />
               </button>
             </SignInGate>

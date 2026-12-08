@@ -8,7 +8,10 @@ import { useLang } from "@/lib/i18n";
 import { AutoPayStep } from "@/components/auto-pay";
 import { createOrder, getPayQr, setOrderLink, submitSlip } from "@/lib/shop/orders";
 import { useAutoOrder } from "@/lib/shop/use-auto-order";
+import { useShopHours } from "@/lib/shop/use-shop-hours";
+import { ShopClosedNotice } from "@/components/shop-hours";
 import { razerLinkOf } from "@/lib/shop/razer-link";
+import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
 import { slipPayload } from "@/lib/shop/slip-upload";
 import { TOPUP_MINUTES, type Game, type Package } from "@/lib/shop/types";
 
@@ -51,7 +54,10 @@ export function RazerLinkOrder({
   // One step per screen. A step opens only when the ones before it are done.
   const [step, setStep] = useState(1);
   const payDone = auto.on ? auto.paid : Boolean(slip);
-  const maxStep = !selected ? 1 : !payDone || !user ? 2 : 4;
+  // Outside open hours: choose packs only. An order already started keeps going.
+  const hours = useShopHours();
+  const locked = (!hours.open || auto.closed) && !auto.orderId && !payDone;
+  const maxStep = !selected || locked ? 1 : !payDone || !user ? 2 : 4;
   const doneSteps = [Boolean(selected), payDone, linkOk, false];
   // Money seen in the bank: go on to sending the link by itself.
   useEffect(() => {
@@ -80,12 +86,16 @@ export function RazerLinkOrder({
   // Picking a pack finishes step 1: move on to paying.
   const lastPack = useRef(packageId);
   useEffect(() => {
-    if (packageId && packageId !== lastPack.current && step === 1) {
+    if (packageId && packageId !== lastPack.current && step === 1 && !locked) {
       setStep(2);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     lastPack.current = packageId;
-  }, [packageId, step]);
+  }, [packageId, step, locked]);
+  // Closed while on the pay step with nothing started: back to choosing.
+  useEffect(() => {
+    if (locked && step > 1) setStep(1);
+  }, [locked, step]);
 
   async function pasteLink() {
     try {
@@ -136,6 +146,7 @@ export function RazerLinkOrder({
       });
       if (!result.ok) {
         if (result.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
+        if (result.error === "closed") return setError(tx(CLOSED_TEXT.th, CLOSED_TEXT.en));
         setError(tx("ส่งออเดอร์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the order. Try again."));
         return;
       }
@@ -196,9 +207,11 @@ export function RazerLinkOrder({
             )}
           />
           {packageGrid}
+          {locked ? <ShopClosedNotice {...hours} /> : null}
           <StepNav
-            next={selected ? () => go(2) : undefined}
+            next={selected && !locked ? () => go(2) : undefined}
             nextLabel={tx("ถัดไป: โอนเงิน", "Next: pay")}
+            waiting={locked ? tx("ร้านปิด ชำระได้เมื่อร้านเปิด", "Closed: pay when we open") : undefined}
             summary={selected ? <PackSummary label={selected.label} price={selected.price} /> : undefined}
           />
         </section>

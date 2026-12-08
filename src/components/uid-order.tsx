@@ -6,6 +6,9 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { AutoPayStep } from "@/components/auto-pay";
 import { PackSummary, PayBox, StepHead, StepNav } from "@/components/razer-link-order";
 import { useAutoOrder } from "@/lib/shop/use-auto-order";
+import { useShopHours } from "@/lib/shop/use-shop-hours";
+import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
+import { ShopClosedNotice } from "@/components/shop-hours";
 import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
@@ -72,7 +75,10 @@ export function UidOrder({
 
   // One step per screen. A step opens only when the ones before it are done.
   const [step, setStep] = useState(1);
-  const maxStep = !selected ? 1 : !accountOk ? 2 : 3;
+  // Outside open hours: choose a pack and fill the UID, no paying. An order already started keeps going.
+  const hours = useShopHours();
+  const locked = (!hours.open || auto.closed) && !auto.orderId && !slip;
+  const maxStep = !selected ? 1 : !accountOk || locked ? 2 : 3;
   const doneSteps = [Boolean(selected), accountOk, false];
   function go(n: number) {
     setError("");
@@ -91,6 +97,10 @@ export function UidOrder({
     const timer = window.setTimeout(() => (resume.current = 0), 1500);
     return () => window.clearTimeout(timer);
   }, []);
+  // Closed while on the pay step with nothing started: back to the UID step.
+  useEffect(() => {
+    if (locked && step > 2) setStep(2);
+  }, [locked, step]);
   // Picking a pack finishes step 1: move on to the UID.
   const lastPack = useRef(packageId);
   useEffect(() => {
@@ -124,6 +134,7 @@ export function UidOrder({
       });
       if (!result.ok) {
         if (result.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
+        if (result.error === "closed") return setError(tx(CLOSED_TEXT.th, CLOSED_TEXT.en));
         setError(tx("ส่งออเดอร์ไม่สำเร็จ ตรวจ UID แล้วลองอีกครั้ง", "Could not send the order. Check your UID and try again."));
         return;
       }
@@ -223,11 +234,16 @@ export function UidOrder({
               )}
             </span>
           </label>
+          {locked ? <ShopClosedNotice {...hours} /> : null}
           <StepNav
             back={() => go(1)}
-            next={accountOk ? () => go(3) : undefined}
+            next={accountOk && !locked ? () => go(3) : undefined}
             nextLabel={tx("ถัดไป: โอนเงิน", "Next: pay")}
-            waiting={tx("กรอกให้ครบและติ๊กยืนยันก่อน", "Fill everything in and tick the box")}
+            waiting={
+              locked
+                ? tx("ร้านปิด ชำระได้เมื่อร้านเปิด", "Closed: pay when we open")
+                : tx("กรอกให้ครบและติ๊กยืนยันก่อน", "Fill everything in and tick the box")
+            }
           />
         </section>
       ) : null}
