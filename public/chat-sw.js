@@ -20,7 +20,7 @@ self.addEventListener("push", (event) => {
         body: data.body || "",
         tag: data.tag || "chat",
         renotify: true,
-        icon: "/chat/app-icon-v3-192.png",
+        icon: "/chat/app-icon-v4-192.png",
         badge: "/chat/app-badge-v1-96.png",
         vibrate: [120, 60, 120],
         data: { url: data.url || "/admin/chat" },
