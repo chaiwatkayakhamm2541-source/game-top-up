@@ -28,8 +28,8 @@ export const Route = createFileRoute("/admin_/chat")({
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
     ],
     links: [
-      { rel: "manifest", href: "/chat/manifest-v1.webmanifest" },
-      { rel: "apple-touch-icon", href: "/chat/app-apple-v1-180.png" },
+      { rel: "manifest", href: "/chat/manifest-v2.webmanifest" },
+      { rel: "apple-touch-icon", href: "/chat/app-apple-v2-180.png" },
     ],
   }),
   component: ChatApp,
@@ -42,7 +42,7 @@ function ChatApp() {
       <SignInGate
         fallback={
           <div className="chatapp-gate">
-            <img src="/chat/app-icon-v1-192.png" alt="" width={96} height={96} />
+            <img src="/chat/app-icon-v2-192.png" alt="" width={96} height={96} />
             <h1>RTS แชทแอดมิน</h1>
             <p>{tx("เข้าสู่ระบบด้วยบัญชีแอดมินเพื่อตอบแชทลูกค้า", "Sign in with an admin account")}</p>
             <LoginLink className="btn btn-primary">{tx("เข้าสู่ระบบ", "Sign in")}</LoginLink>
@@ -112,7 +112,7 @@ function ChatAppBody() {
   return (
     <>
       <header className="chatapp-bar">
-        <img src="/chat/app-icon-v1-64.png" alt="" width={34} height={34} />
+        <img src="/chat/app-icon-v2-64.png" alt="" width={34} height={34} />
         <b>
           RTS <span>แชทแอดมิน</span>
         </b>

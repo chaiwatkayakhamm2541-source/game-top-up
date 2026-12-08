@@ -22,7 +22,7 @@ export function ChatTab() {
     <div className="chat-tab">
       <section className="chatapp-card">
         <ShineBorder width={1} duration={12} color={["#9fd8ff", "#ffffff", "#ffc94a"]} />
-        <img className="chatapp-card-icon" src="/chat/app-icon-v1-192.png" alt="" width={84} height={84} />
+        <img className="chatapp-card-icon" src="/chat/app-icon-v2-192.png" alt="" width={84} height={84} />
         <div className="chatapp-card-text">
           <b>{tx("แอปแชทแอดมิน RTS", "RTS admin chat app")}</b>
           <p>
