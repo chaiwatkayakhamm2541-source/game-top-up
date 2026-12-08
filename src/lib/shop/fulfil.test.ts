@@ -38,8 +38,8 @@ test("UID order needs its boxes", () => {
 
 test("cart: one unit per pack, link lines need every link", () => {
   const items = [
-    { gameId: "c9k", gameName: "C9K", packageId: "a", packageLabel: "A", qty: 2, linkFlow: true, links: ["l1"], fields: null, unitPrice: 1, unitCost: 1 },
-    { gameId: "ml", gameName: "ML", packageId: "b", packageLabel: "B", qty: 1, linkFlow: false, links: [], fields: [{ label: "ID", value: "9" }], unitPrice: 1, unitCost: 1 },
+    { gameId: "c9k", gameName: "C9K", packageId: "a", packageLabel: "A", qty: 2, linkFlow: true, links: ["l1"] as string[], fields: null, unitPrice: 1, unitCost: 1 },
+    { gameId: "ml", gameName: "ML", packageId: "b", packageLabel: "B", qty: 1, linkFlow: false, links: [] as string[], fields: [{ label: "ID", value: "9" }], unitPrice: 1, unitCost: 1 },
   ];
   assert.deepEqual(planUnits({ ...base, items }), { ok: false, error: "link" });
   items[0].links.push("l2");
