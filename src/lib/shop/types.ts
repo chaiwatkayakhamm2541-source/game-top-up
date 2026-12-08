@@ -106,6 +106,8 @@ export type Package = {
    * admin typed. Public catalog: what the card shows ("ขายดี" / "แนะนำ" from sales win, see pack-sales.ts).
    */
   tag: string;
+  /** Picture on the pack card, e.g. "/packs/c9k-token-1-v1.svg". Empty = none. */
+  image: string;
   /** Packs sold in completed orders (cart lines included). Public: null when hidden by the setting or under the minimum. */
   sold: number | null;
   /** Group heading on the game page (e.g. "Diamonds", "Pass"). Empty = no group. */

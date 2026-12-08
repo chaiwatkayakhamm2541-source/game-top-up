@@ -238,6 +238,7 @@ function GameEditor({
             <span>{tx("ราคาขาย ฿", "Price ฿")}</span>
             <span>{tx("ราคาเว็บทางการ ฿", "Official ฿")}</span>
             <span>{tx("ป้าย", "Tag")}</span>
+            <span>{tx("รูปแพ็ก", "Pack image")}</span>
             <span>{tx("มูลค่า USD", "USD value")}</span>
             <span>{tx("ต้นทุนคงที่ ฿", "Fixed cost ฿")}</span>
             <span>{tx("ต้นทุน / กำไร", "Cost / profit")}</span>
@@ -258,6 +259,7 @@ function GameEditor({
               price: 0,
               fullPrice: null,
               tag: "",
+              image: "",
               sold: 0,
               category: "",
               usdValue: null,
@@ -351,6 +353,20 @@ function PackageRow({
         value={form.tag}
         onChange={(e) => setForm({ ...form, tag: e.target.value })}
       />
+      <span className="package-image-cell">
+        {form.image ? <img src={form.image} alt="" width={40} height={30} /> : null}
+        <input
+          aria-label={tx("รูปแพ็ก", "Pack image")}
+          title={tx(
+            "ที่อยู่รูปบนการ์ดแพ็ก เช่น /packs/c9k-token-3-v1.svg (มี c9k-token-1…11 และ rov-coupon-1…11) เว้นว่าง = ไม่มีรูป",
+            "Picture on the pack card, e.g. /packs/c9k-token-3-v1.svg (c9k-token-1…11, rov-coupon-1…11). Empty = none",
+          )}
+          placeholder="/packs/…"
+          maxLength={200}
+          value={form.image}
+          onChange={(e) => setForm({ ...form, image: e.target.value })}
+        />
+      </span>
       <input
         aria-label={tx("มูลค่า USD", "USD value")}
         type="number"

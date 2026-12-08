@@ -191,7 +191,7 @@ export default defineConfig(({ command, isPreview }) => ({
             // Game covers, guides and header art change rarely: let browsers keep
             // them a week instead of asking Vercel again on every page.
             routeRules: Object.fromEntries(
-              ["/games/**", "/guides/**", "/brand/**", "/chat/**", "/logo.webp", "/mascot.webp", "/stars.svg", "/og.png"].map((path) => [
+              ["/games/**", "/guides/**", "/packs/**", "/brand/**", "/chat/**", "/logo.webp", "/mascot.webp", "/stars.svg", "/og.png"].map((path) => [
                 path,
                 { headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" } },
               ]),

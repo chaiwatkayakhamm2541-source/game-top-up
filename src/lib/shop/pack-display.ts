@@ -45,3 +45,14 @@ export function groupPacks<T extends Pick<Package, "category">>(packs: T[]): { c
   }
   return groups;
 }
+
+/**
+ * Pack card picture typed in /admin: a site path ("/packs/x.svg") or an https URL, else "".
+ * Rejects "//host" and anything with quotes/spaces so it can't break out of the img src.
+ */
+export function packImage(value: unknown): string {
+  const text = typeof value === "string" ? value.trim().slice(0, 200) : "";
+  if (/[\s"'<>\\]/.test(text)) return "";
+  if (/^\/(?!\/)/.test(text) || /^https:\/\/[^/]/.test(text)) return text;
+  return "";
+}
