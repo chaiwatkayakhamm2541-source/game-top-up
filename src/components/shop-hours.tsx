@@ -41,14 +41,15 @@ export function ShopHoursBadge() {
       : hours.open
         ? tx(`ปิดในอีก ${durationText(hours.minutesToChange, "th")}`, `Closes in ${durationText(hours.minutesToChange, "en")}`)
         : tx(`เปิดในอีก ${durationText(hours.minutesToChange, "th")}`, `Opens in ${durationText(hours.minutesToChange, "en")}`);
-  const range = `${hours.openTime} - ${hours.closeTime}${lang === "th" ? " น." : ""}`;
+  // Owner 2026-12-08: show the CLOSED window, e.g. "ปิด 23:00 - 02:00 น." (closeTime → openTime).
+  const range = `${hours.closeTime} - ${hours.openTime}${lang === "th" ? " น." : ""}`;
 
   if (folded) {
     return (
       <button type="button" className={`hours-pill ${state}`} onClick={() => fold(false)} aria-label={`${status} · ${range}`}>
         <i className="hours-dot" aria-hidden="true" />
-        <span>{hours.open ? tx("เปิด", "Open") : tx("ปิด", "Closed")}</span>
-        <small>{range}</small>
+        <span>{hours.open ? tx("เปิดอยู่", "Open") : tx("ปิดอยู่", "Closed")}</span>
+        <small>{tx(`ปิด ${range}`, `Closed ${range}`)}</small>
       </button>
     );
   }
@@ -64,7 +65,7 @@ export function ShopHoursBadge() {
           {status}
         </p>
         <p className="hours-range">
-          <small>{tx("เปิด-ปิด", "Hours")}</small>
+          <small>{tx("ร้านปิด", "Closed")}</small>
           <b>{range}</b>
         </p>
         <p className="hours-now">
@@ -88,8 +89,8 @@ export function ShopClosedNotice({ minutesToChange, openTime, closeTime }: { min
       <b>{tx("ร้านปิดอยู่ ยังชำระเงินไม่ได้", "We're closed, paying is paused")}</b>
       <span>
         {tx(
-          `ร้านเปิด ${openTime} - ${closeTime} น. (เวลาไทย) เลือกแพ็กใส่ตะกร้าไว้ก่อนได้`,
-          `Open ${openTime} - ${closeTime} (Thai time). You can add packs to your cart now.`,
+          `ร้านปิด ${closeTime} - ${openTime} น. (เวลาไทย) เลือกแพ็กใส่ตะกร้าไว้ก่อนได้`,
+          `Closed ${closeTime} - ${openTime} (Thai time). You can add packs to your cart now.`,
         )}
         {minutesToChange != null
           ? tx(` เปิดในอีก ${durationText(minutesToChange, "th")}`, ` Opens in ${durationText(minutesToChange, "en")}.`)
