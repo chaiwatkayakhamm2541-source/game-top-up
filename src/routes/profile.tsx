@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ContactAdmin } from "@/components/contact-admin";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ShopShell } from "@/components/shop-shell";
 import { LoginLink } from "@/components/login-link";
@@ -639,21 +640,12 @@ function ProfileMenu({ signedIn, admin }: { signedIn: boolean; admin: boolean })
       >
         <Row icon="🌐" text={tx("ภาษา", "Language")} end={lang === "th" ? "ไทย" : "English"} />
       </button>
-      {settings.facebookUrl || settings.contactUrl ? (
-        <a
-          className="profile-link"
-          href={settings.facebookUrl || settings.contactUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Row
-            icon="💬"
-            text={
-              settings.facebookUrl
-                ? tx("เพจ Facebook", "Facebook page")
-                : tx("ติดต่อแอดมิน", "Contact us")
-            }
-          />
+      <ContactAdmin className="profile-link" href={settings.contactUrl}>
+        <Row icon="💬" text={tx("แชทกับแอดมิน", "Chat with us")} />
+      </ContactAdmin>
+      {settings.facebookUrl ? (
+        <a className="profile-link" href={settings.facebookUrl} target="_blank" rel="noopener noreferrer">
+          <Row icon="📘" text={tx("เพจ Facebook", "Facebook page")} />
         </a>
       ) : null}
       {admin ? (

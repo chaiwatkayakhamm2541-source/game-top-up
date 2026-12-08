@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ContactAdmin } from "@/components/contact-admin";
 import { ROCKET_PATH } from "@/components/space/icons";
 import { useState, type FormEvent } from "react";
 import { blurFade } from "@/components/magic/blur-fade";
@@ -295,12 +296,10 @@ function HowTo() {
           </li>
         ))}
       </ol>
-      {settings.contactUrl ? (
-        <a className="help-card how-help" href={settings.contactUrl} target="_blank" rel="noopener noreferrer">
-          <strong>{tx("ติดปัญหา? คุยกับแอดมิน", "Need help? Talk to us")}</strong>
-          <span>{tx("ตอบไวในแชท", "We reply fast")} →</span>
-        </a>
-      ) : null}
+      <ContactAdmin className="help-card how-help" href={settings.contactUrl}>
+        <strong>{tx("ติดปัญหา? คุยกับแอดมิน", "Need help? Talk to us")}</strong>
+        <span>{tx("ตอบไวในแชท", "We reply fast")} →</span>
+      </ContactAdmin>
     </section>
   );
 }

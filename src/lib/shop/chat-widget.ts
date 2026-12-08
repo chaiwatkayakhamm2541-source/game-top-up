@@ -48,3 +48,6 @@ export function chatOpenFromResize(data: unknown): boolean | null {
   if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
   return w > 160 || h > 160;
 }
+
+/** Window event that opens the in-page chat from any "contact admin" button (ContactWidget listens). */
+export const OPEN_CHAT_EVENT = "rts:open-chat";

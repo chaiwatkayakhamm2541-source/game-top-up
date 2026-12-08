@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { useLang } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
-import { chatOpenFromResize, ZAAPI_FRAME_ID, ZAAPI_ORIGIN, type ChatConfig } from "@/lib/shop/chat-widget";
+import { chatOpenFromResize, OPEN_CHAT_EVENT, ZAAPI_FRAME_ID, ZAAPI_ORIGIN, type ChatConfig } from "@/lib/shop/chat-widget";
 
 /** Add Zaapi's script exactly like its install snippet (script tag with `zcw-id`). Once per page. */
 function loadZaapi(chat: ChatConfig) {
@@ -94,6 +94,13 @@ export function ContactWidget() {
     setChatOpen(true);
     if (!(ready.current && sendToZaapi({ type: "zcw:open-chat" }))) pending.current = true;
   }, [chat]);
+
+  // Other "ติดต่อแอดมิน" buttons (ContactAdmin) open the same chat.
+  useEffect(() => {
+    if (!chat) return;
+    window.addEventListener(OPEN_CHAT_EVENT, openChat);
+    return () => window.removeEventListener(OPEN_CHAT_EVENT, openChat);
+  }, [chat, openChat]);
 
   if (hidden) return null;
   // While the Zaapi window is open it covers this corner; our button comes back when it closes.
