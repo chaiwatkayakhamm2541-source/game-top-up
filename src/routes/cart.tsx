@@ -8,7 +8,8 @@ import { Baht, GameBadge, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { cart, cartCount, useCart } from "@/lib/shop/cart";
-import { gameFields, hasSecretField } from "@/lib/shop/game-fields";
+import { checkFieldValues, gameFields, hasSecretField } from "@/lib/shop/game-fields";
+import { GameFieldInput } from "@/components/game-field-input";
 import { checkoutCart } from "@/lib/shop/orders";
 import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
 import { useShopHours } from "@/lib/shop/use-shop-hours";
@@ -70,13 +71,7 @@ function CartPage() {
   const linkCount = lines.filter((l) => l.game.topupUrl).reduce((sum, l) => sum + l.qty, 0);
 
   const valuesOf = (game: Game) => values[game.id] ?? gameFields(game).map(() => "");
-  const filled = uidGames.every((game) =>
-    valuesOf(game).every(
-      (v, i) =>
-        v.trim() &&
-        (!gameFields(game)[i].options.length || gameFields(game)[i].options.includes(v)),
-    ),
-  );
+  const filled = uidGames.every((game) => checkFieldValues(gameFields(game), valuesOf(game)) !== null);
   // Outside open hours the cart fills up but cannot be paid (owner 2026-12-08).
   const hours = useShopHours();
   const ready = lines.length > 0 && filled && confirmed && hours.open;
@@ -193,32 +188,7 @@ function CartPage() {
                             return { ...all, [game.id]: next };
                           });
                         return (
-                          <label key={`${field.label}-${i}`} className="field">
-                            {field.label}
-                            {field.options.length ? (
-                              <select
-                                value={valuesOf(game)[i]}
-                                onChange={(e) => set(e.target.value)}
-                              >
-                                <option value="">{tx("เลือก", "Choose")}…</option>
-                                {field.options.map((option) => (
-                                  <option key={option} value={option}>
-                                    {option}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                value={valuesOf(game)[i]}
-                                onChange={(e) => set(e.target.value)}
-                                placeholder={field.placeholder}
-                                type={field.secret ? "password" : "text"}
-                                autoComplete={field.secret ? "new-password" : "off"}
-                                spellCheck={false}
-                                maxLength={field.secret ? 128 : 64}
-                              />
-                            )}
-                          </label>
+                          <GameFieldInput key={`${field.label}-${i}`} field={field} value={valuesOf(game)[i]} onChange={set} />
                         );
                       })}
                     </div>

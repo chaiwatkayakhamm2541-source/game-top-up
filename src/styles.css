@@ -2208,3 +2208,13 @@ a.wallet { min-width: 0; }
 .secret-box .btn { margin: .2rem .2rem 0 0; }
 .secret-value { user-select: all; }
 .secret-note { font-size: .8rem; margin-top: .3rem; }
+/* ---- Top-up type filter + UID box hints (owner 2026-12-09: "เติมแบบ UID / ID-PASS") ---- */
+.kind-filter { margin-bottom: .7rem; }
+.cat-filter.kind-filter + .cat-filter, .kind-empty + .cat-filter { margin-top: 0; }
+.kind-filter-label { font: 600 .72rem var(--font-tech); letter-spacing: .14em; text-transform: uppercase; color: #9fd8ff; margin-right: .2rem; flex: none; }
+.kind-filter button[aria-pressed="true"] { background: #fff; color: #000; }
+.kind-filter button[aria-pressed="true"] small { color: #7a5b00; }
+.kind-empty { margin: 0 0 1.4rem; }
+.field .field-hint { display: block; margin-top: .35rem; font-size: .8rem; font-weight: 400; color: #a9b3c1; line-height: 1.4; }
+.field .field-error { display: block; margin-top: .35rem; font-size: .8rem; font-weight: 600; color: #ff6b7a; }
+.field.has-error input { border-color: #ff6b7a; }
