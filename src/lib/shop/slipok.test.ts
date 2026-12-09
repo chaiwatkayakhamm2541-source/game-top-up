@@ -29,7 +29,8 @@ test("amount and receiver mismatches", () => {
   assert.equal(interpretSlipOk(okBody(149), 150, "0812345678").result, "amount");
   assert.equal(interpretSlipOk(okBody(150, "xxx-xxx-1111"), 150, "0812345678").result, "receiver");
   // No PromptPay proxy on the slip: we can't tell, SlipOK's own check (1014) covers it.
-  assert.equal(interpretSlipOk(okBody(150, ""), 150, "0812345678").result, "verified");
+  // Receiver not shown: not verified, an admin checks the bank (no automatic top-up).
+  assert.equal(interpretSlipOk(okBody(150, ""), 150, "0812345678").result, "unavailable");
 });
 
 test("SlipOK error codes", () => {
@@ -50,4 +51,14 @@ test("receiver digits", () => {
   assert.equal(receiverMatches("xxx-x-x5678-x", "0812345678"), null);
   assert.equal(receiverMatches("xxx-xxx-0000", "0812345678"), false);
   assert.equal(receiverMatches(null, "0812345678"), null);
+});
+
+test("a real slip to the customer's own bank account is not verified", () => {
+  // Bank-to-bank transfer: no PromptPay proxy, only the receiver's account number.
+  const body = okBody(150, "");
+  body.data.receiver.account = { value: "xxx-x-x4321-0" };
+  assert.equal(interpretSlipOk(body, 150, "0812345678").result, "receiver");
+  // Account digits that do match the shop's PromptPay ID still pass.
+  body.data.receiver.account = { value: "xxx-x-x5678" };
+  assert.equal(interpretSlipOk(body, 150, "0812345678").result, "verified");
 });

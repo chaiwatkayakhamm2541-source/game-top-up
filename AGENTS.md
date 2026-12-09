@@ -136,7 +136,7 @@ old slip flow is used. Admins still tick the bank checkbox before `done`.
 
 Slip check: with `SLIPOK_BRANCH_ID` + `SLIPOK_API_KEY` set (Vercel env vars
 only), every slip goes to SlipOK with `amount` = order price and `log: true`.
-Bank-confirmed + amount + receiver match → `slip_ok`; wrong receiver, fake or
+Bank-confirmed + amount + receiver match → `slip_ok`. The receiver must be shown matching the shop's PromptPay ID (proxy digits, else account digits); when SlipOK doesn't show it, the slip is treated as "SlipOK unavailable" (OCR + admin checks the bank, never automatic top-up), so a real slip to the customer's own other account can't pass (security review 2026-12-09); wrong receiver, fake or
 reused slips (SlipOK 1012, same image, same `slip_trans_ref`) stay `pending` and
 the order page says why. When SlipOK is unset or down (quota, bank delay),
 it falls back to the OCR amount reader. The result is shown to admins in
