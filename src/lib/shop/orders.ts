@@ -316,3 +316,12 @@ export const adminSlipImage = createServerFn({ method: "GET" })
     const { adminSlipImage: load } = await import("./orders.server");
     return load(context.userId, data.id);
   });
+
+/** /admin → ออเดอร์ → "ดูรหัสผ่าน" (ID/PASS games). POST so the answer is never cached. */
+export const adminRevealSecrets = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))
+  .handler(async ({ data, context }) => {
+    const { adminRevealSecrets: reveal } = await import("./orders.server");
+    return reveal(context.userId, data.id);
+  });

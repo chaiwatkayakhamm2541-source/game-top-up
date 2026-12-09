@@ -123,7 +123,13 @@ export type Package = {
 };
 
 /** One box the customer fills in on a UID game. options set = dropdown, else a text box. */
-export type GameField = { label: string; placeholder: string; options: string[] };
+export type GameField = {
+  label: string;
+  placeholder: string;
+  options: string[];
+  /** A game password (ID/PASS games, owner 2026-12-09): encrypted in order_secrets, never shown or stored in plain text. */
+  secret?: boolean;
+};
 
 export type Game = {
   id: string;

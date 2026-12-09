@@ -12,7 +12,7 @@ import { ShopClosedNotice } from "@/components/shop-hours";
 import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
-import { checkFieldValues, gameFields } from "@/lib/shop/game-fields";
+import { SECRET_MASK, checkFieldValues, gameFields, hasSecretField } from "@/lib/shop/game-fields";
 import { createOrder, submitSlip } from "@/lib/shop/orders";
 import { slipPayload } from "@/lib/shop/slip-upload";
 import { TOPUP_MINUTES, type Game } from "@/lib/shop/types";
@@ -58,7 +58,8 @@ export function UidOrder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftName]);
   useEffect(() => {
-    if (restored.current) writeDraft(draftName, { values, confirmed });
+    // Passwords are never written to the browser's storage.
+    if (restored.current) writeDraft(draftName, { values: values.map((v, i) => (fields[i]?.secret ? "" : v)), confirmed });
   }, [draftName, values, confirmed]);
   const valuesOk = checkFieldValues(fields, values) !== null;
   const accountOk = valuesOk && confirmed;
@@ -193,11 +194,30 @@ export function UidOrder({
 
       {step === 2 ? (
         <section className="card flow-card">
-          <StepHead
-            n={2}
-            title={tx("เติมแบบ UID / Player ID", "Top up by UID / Player ID")}
-            sub={tx("ร้านเติมเข้าไอดีที่กรอกเท่านั้น ไม่ต้องให้รหัสผ่านเกม", "We top up exactly this account. We never need your password.")}
-          />
+          {hasSecretField(fields) ? (
+            <>
+              <StepHead
+                n={2}
+                title={tx("เติมแบบ ID / รหัสผ่าน", "Top up with ID / password")}
+                sub={tx("เกมนี้ต้องล็อกอินเข้าบัญชีเพื่อเติม", "This game is topped up by signing in to your account.")}
+              />
+              <div className="secret-notice">
+                <b>🔒 {tx("รหัสผ่านของคุณปลอดภัย", "How we keep your password")}</b>
+                <ul>
+                  <li>{tx("เข้ารหัสก่อนเก็บ แอดมินเท่านั้นที่เปิดดูได้ตอนเติม", "Encrypted before it is stored; only an admin can open it to top up.")}</li>
+                  <li>{tx("ลบทิ้งอัตโนมัติเมื่อเติมเสร็จหรือยกเลิก (ช้าสุด 3 วัน)", "Deleted automatically when the order is done or cancelled (3 days at most).")}</li>
+                  <li>{tx("แนะนำให้เปลี่ยนรหัสผ่านหลังเติมเสร็จ", "We suggest changing your password after the top-up.")}</li>
+                  <li>{tx("บัญชีที่ล็อกอินผ่าน Google / Apple / Facebook หรือเปิดยืนยันตัวตน 2 ชั้น ทักแอดมินก่อนสั่ง", "Accounts that sign in with Google / Apple / Facebook or use 2-step sign-in: chat with us before ordering.")}</li>
+                </ul>
+              </div>
+            </>
+          ) : (
+            <StepHead
+              n={2}
+              title={tx("เติมแบบ UID / Player ID", "Top up by UID / Player ID")}
+              sub={tx("ร้านเติมเข้าไอดีที่กรอกเท่านั้น ไม่ต้องให้รหัสผ่านเกม", "We top up exactly this account. We never need your password.")}
+            />
+          )}
           {selected ? (
             <p className="uid-pack">
               {tx("แพ็กที่เลือก", "Selected")}: <b>{selected.label}</b> · <Baht value={selected.price} />
@@ -220,9 +240,10 @@ export function UidOrder({
                   value={values[i]}
                   onChange={(e) => setValue(i, e.target.value)}
                   placeholder={field.placeholder}
-                  autoComplete="off"
+                  type={field.secret ? "password" : "text"}
+                  autoComplete={field.secret ? "new-password" : "off"}
                   spellCheck={false}
-                  maxLength={64}
+                  maxLength={field.secret ? 128 : 64}
                 />
               )}
             </label>
@@ -288,7 +309,7 @@ export function UidOrder({
               {fields.map((field, i) => (
                 <div key={`${field.label}-${i}`}>
                   <dt>{field.label}</dt>
-                  <dd>{values[i] || "—"}</dd>
+                  <dd>{field.secret && values[i] ? SECRET_MASK : values[i] || "—"}</dd>
                 </div>
               ))}
               <div>

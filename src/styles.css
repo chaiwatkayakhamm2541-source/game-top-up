@@ -2198,3 +2198,13 @@ a.wallet { min-width: 0; }
   .topbar .fb-btn { width: 32px; height: 32px; }
   .topbar .lang-btn { min-width: 30px; height: 30px; padding: 0 .3rem; font-size: .75rem; }
 }
+
+/* ID/PASS games (Genshin, owner 2026-12-09): password notice on the order form + admin "ดูรหัสผ่าน" */
+.secret-notice { margin: .25rem 0 1rem; padding: .8rem 1rem; border: 1px solid #9fd8ff55; border-left: 3px solid #9fd8ff; background: #9fd8ff12; border-radius: .4rem; font-size: .9rem; }
+.secret-notice ul { margin: .4rem 0 0; padding-left: 1.2rem; list-style: disc; }
+.secret-notice li { margin: .15rem 0; }
+.secret-btn { margin-top: .35rem; }
+.secret-box { margin-top: .35rem; padding: .4rem .5rem; border: 1px dashed #f59e0b; border-radius: .4rem; }
+.secret-box .btn { margin: .2rem .2rem 0 0; }
+.secret-value { user-select: all; }
+.secret-note { font-size: .8rem; margin-top: .3rem; }

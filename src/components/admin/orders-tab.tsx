@@ -21,6 +21,8 @@ import {
   type OrderStatus,
 } from "@/lib/shop/types";
 import { ManualOrderForm } from "./manual-order";
+import { SECRET_MASK } from "@/lib/shop/game-fields";
+import { adminRevealSecrets } from "@/lib/shop/orders";
 import { ATTEMPT_TEXT, FULFIL_TEXT } from "@/lib/shop/fulfil";
 import {
   adminFulfilLog,
@@ -250,6 +252,7 @@ export function AdminOrders() {
                         {order.serverId ? ` (${order.serverId})` : ""}
                       </>
                     )}
+                    {hasMaskedSecret(order) ? <SecretReveal orderId={order.id} open={order.status !== "done" && order.status !== "rejected"} /> : null}
                   </td>
                   <td>
                     <Baht value={order.price} />
@@ -676,5 +679,63 @@ function TestOrderForm({ onCreated }: { onCreated: () => void }) {
         <p className="error">{tx("สร้างไม่สำเร็จ", "Couldn't create it")}</p>
       ) : null}
     </div>
+  );
+}
+
+function hasMaskedSecret(order: Order) {
+  const values = [...(order.accountInfo ?? []), ...(order.items ?? []).flatMap((line) => line.fields ?? [])];
+  return values.some((f) => f.value.includes(SECRET_MASK));
+}
+
+/**
+ * ID/PASS games: the password is stored encrypted and only shown here, on demand,
+ * for 60 seconds. Deleted by the server once the order is done or rejected.
+ */
+function SecretReveal({ orderId, open }: { orderId: string; open: boolean }) {
+  const { tx } = useLang();
+  const [shown, setShown] = useState<{ gameId: string; label: string; value: string }[] | null>(null);
+  const [state, setState] = useState<"" | "busy" | "gone">("");
+  useEffect(() => {
+    if (!shown) return;
+    const t = window.setTimeout(() => setShown(null), 60_000);
+    return () => window.clearTimeout(t);
+  }, [shown]);
+  if (!open) return <div className="muted secret-note">🔒 {tx("ลบรหัสผ่านแล้ว", "Password deleted")}</div>;
+  if (shown) {
+    return (
+      <div className="secret-box">
+        {shown.map((s) => (
+          <div key={`${s.gameId}-${s.label}`}>
+            <small className="muted">{s.label}:</small> <code className="secret-value">{s.value}</code>{" "}
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => void navigator.clipboard?.writeText(s.value)}>
+              {tx("คัดลอก", "Copy")}
+            </button>
+          </div>
+        ))}
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => setShown(null)}>
+          {tx("ซ่อน", "Hide")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="btn btn-outline btn-sm secret-btn"
+      disabled={state === "busy"}
+      onClick={() => {
+        setState("busy");
+        adminRevealSecrets({ data: { id: orderId } })
+          .then((list) => {
+            if (list?.length) {
+              setShown(list);
+              setState("");
+            } else setState("gone");
+          })
+          .catch(() => setState(""));
+      }}
+    >
+      {state === "gone" ? `🔒 ${tx("ไม่พบรหัส (ลบแล้ว)", "No password (deleted)")}` : `🔒 ${tx("ดูรหัสผ่าน", "Show password")}`}
+    </button>
   );
 }

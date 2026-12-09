@@ -12,6 +12,8 @@ import {
   type SupplierResult,
 } from "./fulfil";
 import { getSupplier } from "./suppliers/index.server";
+import { SECRET_MASK } from "./game-fields";
+import { readSecrets, unmask } from "./order-secrets.server";
 import type { CartLine } from "./types";
 
 /**
@@ -128,6 +130,8 @@ async function settle(sql: Sql, orderId: string, unitCount: number, by: string) 
       returning id
     `;
     if (finished.length) {
+      const { deleteSecrets } = await import("./order-secrets.server");
+      await deleteSecrets(sql, orderId);
       const { sendReceipt } = await import("./orders.server");
       await sendReceipt(sql, orderId);
       await notifyOrder(orderId, "auto_done");
@@ -217,6 +221,17 @@ export async function runFulfil(orderId: string, trigger: "auto" | "admin", by: 
     return { ok: false, error: "credit" };
   }
 
+  // ID/PASS games: the real password comes from order_secrets, only for the supplier call.
+  const masked = todo.some((u) => u.target.kind === "uid" && u.target.fields.some((f) => f.value === SECRET_MASK));
+  const secrets = masked ? await readSecrets(sql, orderId) : null;
+  if (masked && !secrets) {
+    await sql`update orders set fulfil_state = 'failed', updated_at = now() where id = ${orderId}`;
+    if (row.fulfil_state !== "failed") {
+      await notifyOrder(orderId, "auto_fail", { todo: "ไม่พบรหัสผ่านเกมของออเดอร์นี้ (ถูกลบแล้ว) ทักลูกค้าแล้วเติมเอง" });
+    }
+    return { ok: false, error: "target" };
+  }
+
   let sent = 0;
   for (const unit of todo) {
     // Claim the pack first. The partial unique index refuses a second live row,
@@ -238,7 +253,10 @@ export async function runFulfil(orderId: string, trigger: "auto" | "admin", by: 
       result = await supplier.placeOrder({
         ref: claim.request_ref,
         productCode: codes.get(unit.packageId) ?? "",
-        target: unit.target,
+        target:
+          unit.target.kind === "uid"
+            ? { kind: "uid", fields: unmask(unit.gameId, unit.target.fields, secrets) ?? unit.target.fields }
+            : unit.target,
       });
     } catch (error) {
       console.error("[fulfil] place order failed", String((error as Error)?.message ?? error).slice(0, 200));
