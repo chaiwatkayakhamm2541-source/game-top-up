@@ -72,26 +72,15 @@ function ShopHeader() {
             </Link>
           ) : null}
         </nav>
+        {/* Owner 2026-12-09: logo + tabs on the left, tools on the right in groups
+            (hours | R coin + cart | language + account | Facebook at the far right). */}
         <div className="topbar-tools">
-          {/* Open / closed, top right (owner 2026-12-08). */}
+          {/* Open / closed (owner 2026-12-08). */}
           <ShopHoursBadge />
-          {/* Facebook page instead of the "ติดต่อแอดมิน" button (owner 2026-12-08). */}
-          {settings.facebookUrl || settings.contactUrl ? (
-            <a
-              className="fb-btn"
-              href={settings.facebookUrl || settings.contactUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={tx("เพจ Facebook ของร้าน", "Our Facebook page")}
-              title="Facebook"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="currentColor" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3Z" />
-              </svg>
-            </a>
-          ) : null}
+          <span className="tool-sep" aria-hidden="true" />
           <WalletButton />
           <CartButton />
+          <span className="tool-sep" aria-hidden="true" />
           <button className="lang-btn" type="button" onClick={() => setLang(lang === "th" ? "en" : "th")}>
             {lang === "th" ? "EN" : "TH"}
           </button>
@@ -102,6 +91,24 @@ function ShopHeader() {
               {tx("เข้าสู่ระบบ", "Sign in")}
             </LoginLink>
           )}
+          {/* Facebook page, far right (owner 2026-12-09). */}
+          {settings.facebookUrl || settings.contactUrl ? (
+            <>
+              <span className="tool-sep tool-sep-fb" aria-hidden="true" />
+              <a
+                className="fb-btn"
+                href={settings.facebookUrl || settings.contactUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={tx("เพจ Facebook ของร้าน", "Our Facebook page")}
+                title="Facebook"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3Z" />
+                </svg>
+              </a>
+            </>
+          ) : null}
         </div>
       </div>
     </header>
