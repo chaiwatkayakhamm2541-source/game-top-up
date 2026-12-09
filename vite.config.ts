@@ -190,12 +190,26 @@ export default defineConfig(({ command, isPreview }) => ({
             },
             // Game covers, guides and header art change rarely: let browsers keep
             // them a week instead of asking Vercel again on every page.
-            routeRules: Object.fromEntries(
-              ["/games/**", "/guides/**", "/packs/**", "/brand/**", "/chat/**", "/logo.webp", "/mascot.webp", "/stars.svg", "/og.png"].map((path) => [
-                path,
-                { headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" } },
-              ]),
-            ),
+            routeRules: {
+              // Security headers on every page (security review 2026-12-09): no
+              // other site may show this shop inside a frame (stops tricking an
+              // admin into clicking /admin buttons), no MIME sniffing, and no
+              // full page address sent to other sites.
+              "/**": {
+                headers: {
+                  "x-frame-options": "SAMEORIGIN",
+                  "content-security-policy": "frame-ancestors 'self'",
+                  "x-content-type-options": "nosniff",
+                  "referrer-policy": "strict-origin-when-cross-origin",
+                },
+              },
+              ...Object.fromEntries(
+                ["/games/**", "/guides/**", "/packs/**", "/brand/**", "/chat/**", "/logo.webp", "/mascot.webp", "/stars.svg", "/og.png"].map((path) => [
+                  path,
+                  { headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" } },
+                ]),
+              ),
+            },
             externals: {
               external: ["tesseract.js", "@tesseract.js-data/eng", "@tesseract.js-data/tha"],
             },

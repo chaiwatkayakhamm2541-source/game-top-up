@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { adminDecideTopup, adminListTopups, adminTopupSlip } from "@/lib/shop/wallet-fns";
 import type { AdminTopup, WalletTopupStatus } from "@/lib/shop/wallet";
+import { slipCheckLabel } from "@/lib/shop/slipok";
 
 type Filter = WalletTopupStatus | "all";
 
@@ -113,9 +114,19 @@ export function WalletTab() {
                   <td>
                     {row.paid ? <span className="status status-done">{tx("PlernPay: เงินเข้าแล้ว", "PlernPay: paid")}</span> : null}
                     {row.hasSlip ? (
-                      <button type="button" className="btn btn-sm" onClick={() => void showSlip(row.id)}>
-                        {tx("ดูสลิป", "View slip")}
-                      </button>
+                      <>
+                        <button type="button" className="btn btn-sm" onClick={() => void showSlip(row.id)}>
+                          {tx("ดูสลิป", "View slip")}
+                        </button>
+                        {row.slipCheck ? (
+                          <>
+                            <br />
+                            <small className={`slip-check slip-check-${slipCheckLabel(row.slipCheck).tone}`}>
+                              {tx(slipCheckLabel(row.slipCheck).th, slipCheckLabel(row.slipCheck).en)}
+                            </small>
+                          </>
+                        ) : null}
+                      </>
                     ) : !row.paid ? (
                       <small className="muted">{tx("ยังไม่จ่าย / ยังไม่แนบสลิป", "Not paid yet")}</small>
                     ) : null}

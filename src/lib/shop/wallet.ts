@@ -1,3 +1,4 @@
+import type { SlipCheck } from "./slipok";
 /** R coin wallet rules (pure, shared by browser and server). 1 R = 1 baht. */
 
 /** Buttons on the top-up page (owner 2026-12-07). */
@@ -48,4 +49,6 @@ export type AdminTopup = {
   hasSlip: boolean;
   createdAt: string;
   decidedBy: string | null;
+  /** SlipOK result for the slip (migration 0025); null when SlipOK is off or no slip. */
+  slipCheck: SlipCheck | null;
 };

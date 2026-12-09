@@ -3,6 +3,7 @@ import { getSql } from "@/lib/db";
 import { notifyWallet } from "./admin-notify.server";
 import { periodOf } from "./order-number";
 import { payQr, requireAdmin, slipBytes } from "./orders.server";
+import type { SlipCheck } from "./slipok";
 import { getPaymentSettings } from "./store.server";
 import { formatTopupId, type AdminTopup, type WalletTopupStatus, type WalletTopupView } from "./wallet";
 
@@ -122,18 +123,54 @@ export async function listMyTopups(userId: string) {
 
 /** Slip for a top-up: kept for the admin, who checks the bank. */
 export async function attachWalletSlip(userId: string, id: string, imageHash: string, image: string) {
-  if (!slipBytes(image, imageHash)) return { ok: false as const, error: "invalid" as const };
+  const bytes = slipBytes(image, imageHash);
+  if (!bytes) return { ok: false as const, error: "invalid" as const };
   const sql = await getSql();
   const used = await sql<{ id: string }>`
     select id from wallet_topups where slip_hash = ${imageHash} and id <> ${id}
     union all select id from orders where slip_hash = ${imageHash}
   `;
   if (used.length) return { ok: false as const, error: "duplicate" as const };
-  const rows = await sql<{ id: string }>`
-    update wallet_topups set slip_image = ${image}, slip_hash = ${imageHash}, slip_at = now(), updated_at = now()
-    where id = ${id} and user_id = ${userId} and status = 'pending'
-    returning id
+
+  // Same SlipOK check as order slips (security review 2026-12-09): the bank's
+  // transaction reference may pay for one order OR one top-up, never both.
+  // SlipOK off or down = no reference; the admin still checks the bank by hand.
+  const mine = await sql<{ amount: string | number; pay_amount: string | number | null }>`
+    select amount, pay_amount from wallet_topups where id = ${id} and user_id = ${userId} and status = 'pending'
   `;
+  if (!mine[0]) return { ok: false as const, error: "closed" as const };
+  const price = num(mine[0].pay_amount) ?? Number(mine[0].amount);
+  const { claimSlip, isUniqueViolation } = await import("./slip-claims.server");
+  if (!(await claimSlip(sql, `hash:${imageHash}`, "topup", id))) return { ok: false as const, error: "duplicate" as const };
+  const { verifySlipWithSlipOk } = await import("./slipok.server");
+  const check = await verifySlipWithSlipOk(bytes, price, (await getPaymentSettings()).promptPayId);
+  const transRef = check?.transRef ?? null;
+  // SlipOK alone saying "used before" (e.g. our first save failed) is kept for the
+  // admin to judge, since coins are only ever added by hand. Our own records
+  // finding the same transfer elsewhere is refused.
+  if (transRef) {
+    const sameTransfer = await sql<{ id: string }>`
+      select id from wallet_topups where slip_trans_ref = ${transRef} and id <> ${id}
+      union all select id from orders where slip_trans_ref = ${transRef}
+    `;
+    if (sameTransfer.length || !(await claimSlip(sql, `ref:${transRef}`, "topup", id))) {
+      return { ok: false as const, error: "duplicate" as const };
+    }
+  }
+
+  let rows: { id: string }[];
+  try {
+    rows = await sql<{ id: string }>`
+      update wallet_topups set slip_image = ${image}, slip_hash = ${imageHash}, slip_at = now(),
+        slip_trans_ref = ${transRef}, slip_check = ${check ? JSON.stringify(check) : null}::jsonb, updated_at = now()
+      where id = ${id} and user_id = ${userId} and status = 'pending'
+      returning id
+    `;
+  } catch (error) {
+    // Unique slip_trans_ref: the same transfer was saved on another top-up a moment ago.
+    if (isUniqueViolation(error)) return { ok: false as const, error: "duplicate" as const };
+    throw error;
+  }
   if (!rows.length) return { ok: false as const, error: "closed" as const };
   await notifyWallet(id, "slip");
   return { ok: true as const };
@@ -142,8 +179,8 @@ export async function attachWalletSlip(userId: string, id: string, imageHash: st
 export async function adminListTopups(userId: string, status: WalletTopupStatus | "all"): Promise<AdminTopup[]> {
   await requireAdmin(userId);
   const sql = await getSql();
-  const rows = await sql<Row & { user_name: string | null; user_email: string | null; has_slip: boolean }>`
-    select t.id, t.user_id, t.amount, t.pay_amount, t.paid_at, t.status, t.decided_by, t.created_at,
+  const rows = await sql<Row & { user_name: string | null; user_email: string | null; has_slip: boolean; slip_check: unknown }>`
+    select t.id, t.user_id, t.amount, t.pay_amount, t.paid_at, t.status, t.decided_by, t.created_at, t.slip_check,
       (t.slip_hash is not null) as has_slip, u.name as user_name, u.email as user_email
     from wallet_topups t left join "user" u on u.id = t.user_id
     where ${status} = 'all' or t.status = ${status}
@@ -161,6 +198,7 @@ export async function adminListTopups(userId: string, status: WalletTopupStatus 
     hasSlip: Boolean(row.has_slip),
     createdAt: iso(row.created_at) ?? "",
     decidedBy: row.decided_by,
+    slipCheck: (row.slip_check as SlipCheck | null) ?? null,
   }));
 }
 
