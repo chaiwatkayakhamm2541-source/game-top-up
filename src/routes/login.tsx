@@ -26,6 +26,7 @@ type Mode = "in" | "up" | "forgot";
 
 function errorCode(message: string, status?: number) {
   if (status === 429 || /too many requests/i.test(message)) return "busy";
+  if (/not verified/i.test(message)) return "verify";
   if (/invalid email or password/i.test(message)) return "creds";
   if (/already exists|already in use/i.test(message)) return "exists";
   if (/password/i.test(message)) return "password";
@@ -48,6 +49,8 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  // Sign-up done: the account waits for the link in the confirmation email.
+  const [verifySent, setVerifySent] = useState(false);
   const [pending, setPending] = useState(false);
   const [googlePending, setGooglePending] = useState(false);
   // Raw reason from the server or Google, shown small so the owner can screenshot it.
@@ -108,6 +111,10 @@ function LoginPage() {
           "ลองหลายครั้งเกินไป รอสักครู่ (ไม่เกิน 15 นาที) แล้วลองใหม่",
           "Too many tries. Wait a few minutes (up to 15) and try again",
         ),
+        verify: tx(
+          "ยังไม่ได้ยืนยันอีเมล เราส่งลิงก์ยืนยันไปที่อีเมลแล้ว กดลิงก์ในอีเมล (เช็กโฟลเดอร์สแปมด้วย) แล้วจะเข้าสู่ระบบให้เอง",
+          "Your email isn't confirmed yet. We sent a confirmation link; open it (check spam too) and you'll be signed in",
+        ),
         fail: tx("ลงชื่อไม่สำเร็จ ลองอีกครั้ง", "Sign-in failed. Try again"),
         code: tx(
           "รหัสยืนยันไม่ถูกต้องหรือหมดเวลา ลองรหัสล่าสุดในแอป",
@@ -121,6 +128,7 @@ function LoginPage() {
     setError("");
     setDetail("");
     setSent(false);
+    setVerifySent(false);
   }
 
   async function onSubmit(event: FormEvent) {
@@ -160,6 +168,11 @@ function LoginPage() {
             });
       if (result.error) {
         setError(errorCode(result.error.message ?? "", result.error.status));
+        return;
+      }
+      // Email confirmation is on: sign-up made the account but no session yet.
+      if (mode === "up" && result.data && "token" in result.data && !result.data.token) {
+        setVerifySent(true);
         return;
       }
       if (result.data && "twoFactorRedirect" in result.data && result.data.twoFactorRedirect) {
@@ -315,7 +328,14 @@ function LoginPage() {
               : tx("เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน", "Sign in with your email and password")}
         </p>
 
-        {mode === "forgot" && sent ? (
+        {mode === "up" && verifySent ? (
+          <div className="auth-ok" role="status">
+            {tx(
+              `สมัครเรียบร้อย เราส่งลิงก์ยืนยันไปที่ ${email.trim()} แล้ว กดลิงก์ในอีเมล (เช็กโฟลเดอร์สแปมด้วย) แล้วจะเข้าสู่ระบบให้เอง ลิงก์ใช้ได้ 24 ชั่วโมง`,
+              `Account created. We sent a confirmation link to ${email.trim()}. Open it (check spam too) and you'll be signed in. It works for 24 hours.`,
+            )}
+          </div>
+        ) : mode === "forgot" && sent ? (
           <div className="auth-ok" role="status">
             {tx(
               `ถ้ามีบัญชีของ ${email.trim()} อยู่ เราส่งลิงก์ไปแล้ว เช็กกล่องจดหมาย (และโฟลเดอร์สแปม) ลิงก์ใช้ได้ 1 ชั่วโมง`,
