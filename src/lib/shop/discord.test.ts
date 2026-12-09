@@ -22,3 +22,20 @@ test("alert says what to do next and never mentions anyone", () => {
   assert.match(waiting.embeds[0].fields.find((f) => f.name === "ต้องทำ")!.value, /รอลูกค้าส่งลิงก์/);
   assert.equal(waiting.embeds[0].url, undefined);
 });
+
+test("daily report lists totals and open work, no mentions", async () => {
+  const { dailyReportAlert } = await import("./discord.ts");
+  const zero = { orders: 0, sales: 0, profit: 0, missingCost: 0 };
+  const base = { date: "8/12/2026", yesterday: { orders: 3, sales: 450, profit: 40, missingCost: 1 }, month: zero, toTopUp: 2, slipsToCheck: 0, walletWaiting: 1, topPackages: [{ label: "60 Gems", gameName: "Animo", count: 5 }] };
+  const body = dailyReportAlert(base, "https://shop.example");
+  assert.deepEqual(body.allowed_mentions.parse, []);
+  const field = (name: string) => body.embeds[0].fields.find((f) => f.name === name)!.value;
+  assert.match(field("เมื่อวาน"), /3 ออเดอร์/);
+  assert.match(field("เมื่อวาน"), /ไม่มีต้นทุน/);
+  assert.match(field("งานค้าง"), /รอเติม 2/);
+  assert.match(field("งานค้าง"), /R coin รอเติม 1/);
+  assert.doesNotMatch(field("งานค้าง"), /สลิปรอตรวจ/);
+  const quiet = dailyReportAlert({ ...base, toTopUp: 0, walletWaiting: 0 }, "");
+  assert.match(quiet.embeds[0].fields.find((f) => f.name === "งานค้าง")!.value, /ไม่มีงานค้าง/);
+  assert.equal(quiet.embeds[0].url, undefined);
+});

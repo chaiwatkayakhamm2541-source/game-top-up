@@ -139,3 +139,51 @@ export async function notifySupplierCredit(balance: number, min: number, urgent:
     console.error("[notify] credit alert failed", String((error as Error)?.message ?? error).slice(0, 200));
   }
 }
+
+/** Morning report to Discord (called by /api/cron/daily-report). Returns what happened, never throws. */
+export async function sendDailyReport(): Promise<{ ok: boolean; note?: string }> {
+  try {
+    const url = await discordWebhook();
+    if (!url) return { ok: false, note: "no discord webhook" };
+    const { salesSummary } = await import("./orders.server");
+    const { dailyReportAlert } = await import("./discord");
+    const summary = await salesSummary();
+    const pick = (key: string) => {
+      const t = summary.ranges.find((r) => r.key === key)?.totals;
+      return { orders: t?.orders ?? 0, sales: t?.sales ?? 0, profit: t?.profit ?? 0, missingCost: t?.missingCost ?? 0 };
+    };
+    const sql = await getSql();
+    const open = await sql<{ to_top_up: number; slips: number; wallet: number }>`
+      select
+        (select count(*)::int from orders where status = 'slip_ok' and is_test = false) as to_top_up,
+        (select count(*)::int from orders o where o.status = 'pending' and o.is_test = false
+           and exists (select 1 from order_slips s where s.order_id = o.id)) as slips,
+        (select count(*)::int from wallet_topups where status = 'pending' and (paid_at is not null or slip_at is not null)) as wallet
+    `;
+    const counts = open[0] ?? { to_top_up: 0, slips: 0, wallet: 0 };
+    const y = new Date(Date.now() + 7 * 3600e3 - 86400e3);
+    const body = dailyReportAlert(
+      {
+        date: `${y.getUTCDate()}/${y.getUTCMonth() + 1}/${y.getUTCFullYear()}`,
+        yesterday: pick("yesterday"),
+        month: pick("month"),
+        toTopUp: Number(counts.to_top_up),
+        slipsToCheck: Number(counts.slips),
+        walletWaiting: Number(counts.wallet),
+        topPackages: summary.topPackages.slice(0, 3).map((p) => ({ label: p.label, gameName: p.gameName, count: p.count })),
+      },
+      siteOrigin(),
+    );
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return { ok: false, note: `discord ${response.status}` };
+    return { ok: true };
+  } catch (error) {
+    console.error("[notify] daily report failed", String((error as Error)?.message ?? error).slice(0, 200));
+    return { ok: false, note: "failed" };
+  }
+}

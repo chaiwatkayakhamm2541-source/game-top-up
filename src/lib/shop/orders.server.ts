@@ -812,6 +812,11 @@ export type SalesSummary = {
 
 export async function adminSalesSummary(userId: string): Promise<SalesSummary> {
   await requireAdmin(userId);
+  return salesSummary();
+}
+
+/** Same numbers as the admin tab, without the admin check: only for server jobs (daily report). */
+export async function salesSummary(): Promise<SalesSummary> {
   const sql = await getSql();
   // Only completed orders count as sales, like "ลูกค้าได้รับแล้ว" in the sheet.
   const rows = await sql<Row>`select * from orders where status = 'done' and is_test = false order by created_at`;
