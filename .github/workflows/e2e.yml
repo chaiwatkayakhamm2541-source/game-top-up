@@ -1,0 +1,69 @@
+# Playwright end-to-end tests (see e2e/README.md).
+# 1. Every pull request: runs against `npm run dev` with a throwaway in-memory
+#    database. No secrets needed, nothing touches the live shop or real money.
+# 2. Every Vercel preview deploy: read-only tests against the preview URL
+#    (tests that create accounts/orders are skipped there). If previews are
+#    protected, add the repository secret VERCEL_AUTOMATION_BYPASS_SECRET.
+# Screenshots (desktop + phone) and the HTML report are uploaded as artifacts.
+name: E2E (Playwright)
+
+on:
+  pull_request:
+  workflow_dispatch:
+  deployment_status:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.deployment.id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local:
+    if: github.event_name != 'deployment_status'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-local
+          path: e2e-results/
+          retention-days: 14
+
+  preview:
+    if: >-
+      github.event_name == 'deployment_status' &&
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment != 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          E2E_BASE_URL: ${{ github.event.deployment_status.environment_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-preview
+          path: e2e-results/
+          retention-days: 14

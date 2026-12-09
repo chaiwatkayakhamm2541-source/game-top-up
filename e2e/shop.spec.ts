@@ -1,0 +1,126 @@
+import { expect, test } from "@playwright/test";
+import { localOnly, open, snap, watchErrors } from "./helpers";
+
+/** First game on the home page that has packs ("พร้อมเติม"), by its /game/… link. */
+async function firstGameLink(page: import("@playwright/test").Page) {
+  const links = page.locator('a[href^="/game/"]');
+  await expect(links.first()).toBeVisible();
+  return links;
+}
+
+test.describe("หน้าร้าน (ดูอย่างเดียว ไม่เขียนข้อมูล)", () => {
+  test("หน้าแรกโหลดได้และมีรายชื่อเกม", async ({ page }) => {
+    const errors = watchErrors(page);
+    await open(page, "/");
+    await expect(page).toHaveTitle(/.+/);
+    const links = await firstGameLink(page);
+    expect(await links.count()).toBeGreaterThan(0);
+    await expect(page.locator('a[href="/cart"]').first()).toBeAttached();
+    await snap(page, "home");
+    expect(errors).toEqual([]);
+  });
+
+  test("เปิดหน้าเกมจากหน้าแรกแล้วเห็นแพ็ก", async ({ page }) => {
+    const errors = watchErrors(page);
+    await open(page, "/");
+    const links = await firstGameLink(page);
+    await links.first().click();
+    await expect(page).toHaveURL(/\/game\//);
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.locator(".package").first()).toBeVisible();
+    await snap(page, "game");
+    expect(errors).toEqual([]);
+  });
+
+  test("เกม UID: เลือกแพ็ก → กรอก UID → ขั้นจ่ายเงินขอให้ล็อกอิน", async ({ page }) => {
+    const errors = watchErrors(page);
+    await open(page, "/game/rov");
+    await page.locator(".package").first().click();
+    // Picking a pack moves on to step 2 by itself.
+    const uid = page.locator(".order-form .field input").first();
+    await expect(uid).toBeVisible();
+    await uid.fill("123456789012");
+    await page.locator(".confirm-check input").check();
+    const closed = page.locator(".order-form").getByText("ร้านปิด");
+    test.skip(await closed.isVisible(), "shop is closed right now (23:00-02:00 Bangkok)");
+    await page.getByRole("button", { name: /ถัดไป: โอนเงิน/ }).click();
+    await expect(page.getByText("เข้าสู่ระบบก่อนโอน")).toBeVisible();
+    await expect(page.locator('.order-form a[href^="/login"]')).toBeVisible();
+    await snap(page, "uid-pay-signed-out");
+    expect(errors).toEqual([]);
+  });
+
+  test("ใส่ตะกร้าแล้วเห็นในหน้าตะกร้า (เก็บในเบราว์เซอร์)", async ({ page }) => {
+    const errors = watchErrors(page);
+    await open(page, "/game/rov");
+    const firstPack = page.locator(".package-item").first();
+    await firstPack.getByRole("button", { name: /ลงตะกร้า|เพิ่ม 1/ }).first().click();
+    await expect(page.locator(".cart-count").first()).toHaveText("1");
+    await expect(page.locator(".cart-bar")).toBeVisible();
+    await page.locator(".cart-bar").click();
+    await expect(page).toHaveURL(/\/cart/);
+    await expect(page.getByText("ROV").first()).toBeVisible();
+    await snap(page, "cart");
+    expect(errors).toEqual([]);
+  });
+
+  test("หน้าล็อกอินแสดงฟอร์ม", async ({ page }) => {
+    const errors = watchErrors(page);
+    await open(page, "/login");
+    await expect(page.locator("#auth-email")).toBeVisible();
+    await expect(page.locator("#auth-password")).toBeVisible();
+    await expect(page.locator(".auth-submit")).toBeVisible();
+    await snap(page, "login");
+    expect(errors).toEqual([]);
+  });
+
+  test("ลิงก์ที่ไม่มีอยู่จริงขึ้นหน้า 404 ของร้าน", async ({ page }) => {
+    await open(page, "/game/no-such-game-xyz");
+    await expect(page.getByText(/ไม่พบ/).first()).toBeVisible();
+  });
+
+  test("มือถือ: มีแถบเมนูล่าง", async ({ page }, info) => {
+    test.skip(info.project.name !== "mobile", "phone only");
+    await open(page, "/");
+    await expect(page.locator(".tabbar")).toBeVisible();
+    await expect(page.locator('.tabbar a[href="/profile"]')).toBeVisible();
+  });
+});
+
+test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพาะเครื่องทดสอบ ไม่แตะเว็บจริง)", () => {
+  test("ล็อกอินผิดรหัสแล้วมีข้อความเตือน", async ({ page }) => {
+    localOnly();
+    await open(page, "/login");
+    await page.locator("#auth-email").fill("nobody@example.com");
+    await page.locator("#auth-password").fill("wrong-password-123");
+    await page.locator(".auth-submit").click();
+    await expect(page.locator('[role="alert"], .auth-error, .error').first()).toBeVisible();
+  });
+
+  test("สมัครใหม่แล้วเห็น QR ในขั้นจ่ายเงิน (ไม่ได้จ่ายจริง)", async ({ page }, info) => {
+    localOnly();
+    const errors = watchErrors(page);
+    const email = `e2e-${info.project.name}-${Date.now()}@example.com`;
+    await open(page, "/login");
+    await page.getByRole("tab", { name: "สมัครสมาชิก" }).click();
+    const name = page.locator("#auth-name");
+    if (await name.count()) await name.fill("ทดสอบ E2E");
+    await page.locator("#auth-email").fill(email);
+    await page.locator("#auth-password").fill("e2e-password-123");
+    await page.locator(".auth-submit").click();
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+
+    await open(page, "/game/rov");
+    await page.locator(".package").first().click();
+    await page.locator(".order-form .field input").first().fill("123456789012");
+    await page.locator(".confirm-check input").check();
+    test.skip(await page.locator(".order-form").getByText("ร้านปิด").isVisible(), "shop is closed right now");
+    await page.getByRole("button", { name: /ถัดไป: โอนเงิน/ }).click();
+    // Pay step: the PromptPay QR for the pack price (made-up PromptPay number, nothing is paid).
+    await expect(page.locator(".pay-qr-card img").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /โอนเงินแล้ว/ })).toBeEnabled();
+    await expect(page.locator(".flow-summary .total")).toContainText("฿");
+    await snap(page, "uid-pay-signed-in");
+    expect(errors).toEqual([]);
+  });
+});
