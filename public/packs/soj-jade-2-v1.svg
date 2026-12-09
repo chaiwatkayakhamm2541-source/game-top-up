@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150" width="400" height="300"><defs>
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#3ee08a" stop-opacity=".5"/>
+    <stop offset=".6" stop-color="#3ee08a" stop-opacity=".1"/>
+    <stop offset="1" stop-color="#3ee08a" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="floor" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#000" stop-opacity=".55"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <symbol id="spark" viewBox="-10 -10 20 20">
+    <path d="M0-10C1 -2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z" fill="#fff"/>
+  </symbol>
+  <radialGradient id="jdTop" cx="34%" cy="26%" r="80%">
+    <stop offset="0" stop-color="#eafff0"/><stop offset=".22" stop-color="#8ff0b6"/>
+    <stop offset=".55" stop-color="#26b870"/><stop offset="1" stop-color="#0a6136"/>
+  </radialGradient>
+  <linearGradient id="jdSide" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#06401f"/><stop offset=".45" stop-color="#14864f"/><stop offset="1" stop-color="#063a1d"/>
+  </linearGradient>
+  <linearGradient id="jdHole" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#021a0c"/><stop offset=".6" stop-color="#0b4f2c"/><stop offset="1" stop-color="#3fcf86"/>
+  </linearGradient>
+  <linearGradient id="jdGold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#e0aa3e"/><stop offset="1" stop-color="#8a5a12"/>
+  </linearGradient>
+  <symbol id="jade" viewBox="-22 -16 44 32" overflow="visible">
+    <ellipse cx="0" cy="4.2" rx="20" ry="11" fill="#000" opacity=".28"/>
+    <ellipse cx="0" cy="3.4" rx="20" ry="11" fill="url(#jdSide)"/>
+    <ellipse cx="0" cy="0" rx="20" ry="11" fill="url(#jdTop)" stroke="url(#jdGold)" stroke-width=".7"/>
+    <ellipse cx="0" cy=".5" rx="14.6" ry="7.9" fill="none" stroke="#dcffe8" stroke-opacity=".35" stroke-width=".7"/>
+    <ellipse cx="0" cy="0" rx="14.6" ry="7.9" fill="none" stroke="#07502b" stroke-opacity=".55" stroke-width="1.1"/>
+    <circle cx="17.40" cy="0.00" r=".75" fill="#06482a" opacity=".55"/><circle cx="15.68" cy="4.12" r=".75" fill="#06482a" opacity=".55"/><circle cx="10.85" cy="7.43" r=".75" fill="#06482a" opacity=".55"/><circle cx="3.87" cy="9.26" r=".75" fill="#06482a" opacity=".55"/><circle cx="-3.87" cy="9.26" r=".75" fill="#06482a" opacity=".55"/><circle cx="-10.85" cy="7.43" r=".75" fill="#06482a" opacity=".55"/><circle cx="-15.68" cy="4.12" r=".75" fill="#06482a" opacity=".55"/><circle cx="-17.40" cy="0.00" r=".75" fill="#06482a" opacity=".55"/><circle cx="-15.68" cy="-4.12" r=".75" fill="#06482a" opacity=".55"/><circle cx="-10.85" cy="-7.43" r=".75" fill="#06482a" opacity=".55"/><circle cx="-3.87" cy="-9.26" r=".75" fill="#06482a" opacity=".55"/><circle cx="3.87" cy="-9.26" r=".75" fill="#06482a" opacity=".55"/><circle cx="10.85" cy="-7.43" r=".75" fill="#06482a" opacity=".55"/><circle cx="15.68" cy="-4.12" r=".75" fill="#06482a" opacity=".55"/>
+    <ellipse cx="0" cy="0" rx="5.8" ry="3.1" fill="url(#jdHole)" stroke="url(#jdGold)" stroke-width=".6"/>
+    <path d="M-16.5-3.2A18.5 9.6 0 0 1 2-10.4" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M9.5 7.6A17 9 0 0 0 16.8 3" fill="none" stroke="#c8ffdc" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>
+  </symbol>
+</defs><ellipse cx="100" cy="78" rx="80" ry="60" fill="url(#glow)"/><ellipse cx="100" cy="134" rx="70" ry="9" fill="url(#floor)"/><use href="#jade" x="-46.0" y="-33.5" width="92.0" height="66.9" transform="translate(112.0 104.0) rotate(-4)"/><use href="#jade" x="-46.0" y="-33.5" width="92.0" height="66.9" transform="translate(112.0 88.4) rotate(-4)"/><use href="#jade" x="-46.0" y="-33.5" width="92.0" height="66.9" transform="translate(112.0 72.7) rotate(-4)"/><use href="#jade" x="-35.0" y="-25.5" width="70.0" height="50.9" transform="translate(70.0 112.0) rotate(-14)"/><use href="#spark" x="158" y="28" width="12" height="12" opacity=".9"/><use href="#spark" x="34" y="52" width="8" height="8" opacity=".9"/><use href="#spark" x="52" y="30" width="6" height="6" opacity=".9"/></svg>

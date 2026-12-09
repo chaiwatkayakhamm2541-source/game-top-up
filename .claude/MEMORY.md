@@ -44,3 +44,4 @@ likes and dislikes**. Read both before any work.
 ## Things the owner said no to
 
 - No CAPTCHA / "are you human" checks (2026-12-07).
+- 2026-12-09: Sword of Justice กลับมาขาย แพ็กใช้รูปหยกสีเขียวแทนโทเคน/คูปอง (3 แพ็กใหญ่ = ถุง/กล่องแบบ 7, 2, 6 ใส่หยก) พาสมีรูปของตัวเอง ราคาเริ่ม = ต้นทุน SuperSix +5% ปัดขึ้น เหมือน ROV
