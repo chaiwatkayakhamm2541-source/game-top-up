@@ -23,6 +23,7 @@ import { Route as AdminChatRouteImport } from './routes/admin_.chat'
 import { Route as AuthPopupRouteImport } from './routes/auth/popup'
 import { Route as GameGameIdRouteImport } from './routes/game.$gameId'
 import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
+import { Route as PreviewSpaceRouteImport } from './routes/preview.space'
 import { Route as TopupTopupIdRouteImport } from './routes/topup.$topupId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDailyReportRouteImport } from './routes/api/cron/daily-report'
@@ -99,6 +100,11 @@ const OrderOrderIdRoute = OrderOrderIdRouteImport.update({
   path: '/order/$orderId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PreviewSpaceRoute = PreviewSpaceRouteImport.update({
+  id: '/preview/space',
+  path: '/preview/space',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TopupTopupIdRoute = TopupTopupIdRouteImport.update({
   id: '/topup/$topupId',
   path: '/topup/$topupId',
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
+  '/preview/space': typeof PreviewSpaceRoute
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily-report': typeof ApiCronDailyReportRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
+  '/preview/space': typeof PreviewSpaceRoute
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily-report': typeof ApiCronDailyReportRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/auth/popup': typeof AuthPopupRoute
   '/game/$gameId': typeof GameGameIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
+  '/preview/space': typeof PreviewSpaceRoute
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily-report': typeof ApiCronDailyReportRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/auth/popup'
     | '/game/$gameId'
     | '/order/$orderId'
+    | '/preview/space'
     | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/daily-report'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/auth/popup'
     | '/game/$gameId'
     | '/order/$orderId'
+    | '/preview/space'
     | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/daily-report'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/auth/popup'
     | '/game/$gameId'
     | '/order/$orderId'
+    | '/preview/space'
     | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/daily-report'
@@ -270,6 +282,7 @@ export interface RootRouteChildren {
   AuthPopupRoute: typeof AuthPopupRoute
   GameGameIdRoute: typeof GameGameIdRoute
   OrderOrderIdRoute: typeof OrderOrderIdRoute
+  PreviewSpaceRoute: typeof PreviewSpaceRoute
   TopupTopupIdRoute: typeof TopupTopupIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDailyReportRoute: typeof ApiCronDailyReportRoute
@@ -377,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrderOrderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/preview/space': {
+      id: '/preview/space'
+      path: '/preview/space'
+      fullPath: '/preview/space'
+      preLoaderRoute: typeof PreviewSpaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/topup/$topupId': {
       id: '/topup/$topupId'
       path: '/topup/$topupId'
@@ -430,6 +450,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthPopupRoute: AuthPopupRoute,
   GameGameIdRoute: GameGameIdRoute,
   OrderOrderIdRoute: OrderOrderIdRoute,
+  PreviewSpaceRoute: PreviewSpaceRoute,
   TopupTopupIdRoute: TopupTopupIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDailyReportRoute: ApiCronDailyReportRoute,
