@@ -123,7 +123,18 @@ export type Package = {
 };
 
 /** One box the customer fills in on a UID game. options set = dropdown, else a text box. */
-export type GameField = { label: string; placeholder: string; options: string[] };
+export type GameField = {
+  label: string;
+  placeholder: string;
+  options: string[];
+  /** Small help line under the box (e.g. "กรอกเฉพาะตัวเลข · UID มักมี 12–18 หลัก"). */
+  hint?: string;
+  /** Digits only, with this many digits (e.g. ROV UID 12-18). */
+  digits?: { min: number; max: number };
+};
+
+/** How a game is topped up, for the home page filter (owner 2026-12-09). Razer link games are "link". */
+export type TopupType = "uid" | "idpass";
 
 export type Game = {
   id: string;
@@ -144,6 +155,8 @@ export type Game = {
   guideImage: string;
   /** Heading the game sits under on the home page (FPS, MOBA...); empty = "other". */
   category: string;
+  /** "uid" = customer types UID (+ server), "idpass" = game login + password (form not built yet). */
+  topupType: TopupType;
   active: boolean;
   sort: number;
   packages: Package[];
