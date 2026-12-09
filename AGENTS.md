@@ -193,7 +193,13 @@ npm run lint
 npm run build
 ```
 
-Then open the app with `npm run dev` (http://localhost:8080) and try the flow.
+Then open the app with `npm run dev` (http://localhost:8080) and try the flow,
+or run the Playwright browser tests: `npm run test:e2e` (starts the dev server
+with a throwaway database; desktop + phone; screenshots in `e2e-results/screens/`;
+in a Claude cloud session add `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`).
+They also run on every pull request and Vercel preview (`.github/workflows/e2e.yml`).
+Add a test in `e2e/` when you add a customer flow. Against a real site
+(`E2E_BASE_URL`) tests are read-only: never pay, send a slip or create an order.
 
 ## Leftovers from the original template
 
