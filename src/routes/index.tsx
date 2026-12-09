@@ -8,6 +8,7 @@ import { GameBadge, Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import type { Game } from "@/lib/shop/types";
+import { topupKind, type TopupKind } from "@/lib/shop/game-fields";
 
 export const Route = createFileRoute("/")({ component: HomePage });
 
@@ -107,9 +108,19 @@ function groupGames(games: Game[]) {
 /** "all" = every game in one grid (default, owner 2026-12-07), "grouped" = one block per category, else one category. */
 type GameView = "all" | "grouped" | string;
 
-function GameGrid({ games }: { games: Game[] }) {
+/** Top-up type chips (owner 2026-12-09: "เติมแบบ UID" / "เติมแบบ ID-PASS"); link games get a chip only when there are any. */
+const KIND_LABEL: Record<TopupKind, [string, string]> = {
+  uid: ["เติมแบบ UID", "By UID"],
+  idpass: ["เติมแบบ ID-PASS", "By ID + password"],
+  link: ["เติมผ่านลิงก์ Razer", "By Razer link"],
+};
+
+function GameGrid({ games: allGames }: { games: Game[] }) {
   const { tx } = useLang();
   const [view, setView] = useState<GameView>("all");
+  const [kind, setKind] = useState<TopupKind | "any">("any");
+  const kinds: TopupKind[] = ["uid", "idpass", ...(allGames.some((g) => topupKind(g) === "link") ? (["link"] as const) : [])];
+  const games = kind === "any" ? allGames : allGames.filter((g) => topupKind(g) === kind);
   const groups = groupGames(games);
   const catLabel = (key: string) => key || "OTHER";
   const unitList = (list: Game[]) => (
@@ -121,7 +132,9 @@ function GameGrid({ games }: { games: Game[] }) {
       ))}
     </ul>
   );
+  // A category chip that has no games under the chosen top-up type falls back to the whole grid.
   const picked = view !== "all" && view !== "grouped" ? groups.find(([key]) => key === view) : undefined;
+  const shownView = view !== "all" && view !== "grouped" && !picked ? "all" : view;
 
   return (
     <section id="games" aria-labelledby="games-title" className="section">
@@ -129,10 +142,28 @@ function GameGrid({ games }: { games: Game[] }) {
         <h2 id="games-title">{tx("เลือกเกม", "Choose a game")}</h2>
         <span className="space-line" />
       </div>
-      {!games.length ? <p className="card muted">{tx("ยังไม่มีเกมในร้าน", "No games yet.")}</p> : null}
+      {!allGames.length ? <p className="card muted">{tx("ยังไม่มีเกมในร้าน", "No games yet.")}</p> : null}
+      {allGames.length ? (
+        <div className="cat-filter kind-filter" role="group" aria-label={tx("เลือกวิธีเติม", "Filter by top-up type")}>
+          <span className="kind-filter-label">{tx("วิธีเติม", "Top-up")}</span>
+          <button type="button" aria-pressed={kind === "any"} onClick={() => setKind("any")}>
+            {tx("ทุกแบบ", "Any")} <small>{allGames.length}</small>
+          </button>
+          {kinds.map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
+              {tx(...KIND_LABEL[k])} <small>{allGames.filter((g) => topupKind(g) === k).length}</small>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {allGames.length && !games.length ? (
+        <p className="card muted kind-empty">
+          {tx(`ยังไม่มีเกม${KIND_LABEL[kind as TopupKind][0]} เร็วๆ นี้`, `No games ${KIND_LABEL[kind as TopupKind][1].toLowerCase()} yet. Coming soon.`)}
+        </p>
+      ) : null}
       {games.length ? (
         <div className="cat-filter" role="group" aria-label={tx("เลือกหมวด", "Filter by category")}>
-          <button type="button" aria-pressed={view === "all"} onClick={() => setView("all")}>
+          <button type="button" aria-pressed={shownView === "all"} onClick={() => setView("all")}>
             {tx("ทั้งหมด", "All")} <small>{games.length}</small>
           </button>
           <button type="button" aria-pressed={view === "grouped"} onClick={() => setView("grouped")}>
@@ -147,7 +178,7 @@ function GameGrid({ games }: { games: Game[] }) {
         </div>
       ) : null}
 
-      {view === "all" ? <div className="unit-all">{unitList(games)}</div> : null}
+      {shownView === "all" ? <div className="unit-all">{unitList(games)}</div> : null}
 
       {view === "grouped" || picked ? (
         <div className="cats">
@@ -265,9 +296,9 @@ function HowTo() {
   // RTS SPACE mission route (owner 2026-12-07): 4 phases on one flight path.
   const steps: { icon: keyof typeof HOW_ICONS; title: string; text: string; chip: string }[] = [
     { icon: "target", title: tx("เลือกเกมและแพ็ก", "Pick a game and pack"), text: tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack"), chip: tx("ใช้เวลา ~1 นาที", "About 1 min") },
+    { icon: "link", title: tx("กรอกข้อมูลตามที่เกมถาม", "Fill in what the game asks"), text: tx("เกม UID: กรอก UID (บางเกมเลือกเซิร์ฟเวอร์ด้วย) ใต้ช่องมีบอกว่ากรอกอะไร · เกมลิงก์: วางลิงก์ Razer Gold หลังโอน", "UID games: your UID (and server for some games), with a hint under each box. Link games: paste a Razer Gold link after paying"), chip: tx("เกม UID ไม่ต้องให้รหัสเกม", "UID games: no password") },
     { icon: "qr", title: tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), text: tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in"), chip: tx("QR ใส่ยอดให้แล้ว", "Amount pre-filled") },
-    { icon: "link", title: tx("ส่งลิงค์ Razer Gold", "Send a Razer Gold link"), text: tx("สร้างลิงค์ในเว็บเติมทางการตามวิธีเติม แล้ววางส่ง", "Make the link on the official site and paste it"), chip: tx("ไม่ต้องให้รหัสเกม", "No game password") },
-    { icon: "rocket", title: tx("รับโทเคนใน 15 นาที", "Tokens within 15 min"), text: tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\""), chip: tx("ภารกิจสำเร็จ", "Mission complete") },
+    { icon: "rocket", title: tx("รับของใน 15 นาที", "Delivered within 15 min"), text: tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\""), chip: tx("ภารกิจสำเร็จ", "Mission complete") },
   ];
 
   return (

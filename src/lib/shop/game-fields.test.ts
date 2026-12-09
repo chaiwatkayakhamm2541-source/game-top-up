@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkFieldValues, fieldsToText, gameFields, parseFieldsText } from "./game-fields.ts";
+import {
+  checkFieldValues,
+  fieldProblem,
+  fieldProblemText,
+  fieldsToText,
+  gameFields,
+  normalizeFields,
+  parseFieldsText,
+  topupKind,
+  topupTypeOf,
+} from "./game-fields.ts";
 
 const server = { label: "Server", placeholder: "", options: ["A", "B"] };
 const uid = { label: "UID", placeholder: "123", options: [] };
@@ -24,4 +34,39 @@ test("round-trips the admin text", () => {
   const fields = [uid, server];
   assert.deepEqual(parseFieldsText(fieldsToText(fields)), fields);
   assert.deepEqual(parseFieldsText("\n  \nName"), [{ label: "Name", placeholder: "", options: [] }]);
+});
+
+const rovUid = { label: "UID", placeholder: "", options: [], hint: "กรอกเฉพาะตัวเลข", digits: { min: 12, max: 18 } };
+
+test("digit boxes: numbers only, 12-18 long, spaces removed", () => {
+  assert.deepEqual(checkFieldValues([rovUid], ["1234 5678 9012"]), ["123456789012"]);
+  assert.equal(checkFieldValues([rovUid], ["12345678901"]), null);
+  assert.equal(checkFieldValues([rovUid], ["1234567890123456789"]), null);
+  assert.equal(checkFieldValues([rovUid], ["12345678901a"]), null);
+  assert.equal(fieldProblem(rovUid, "12ab"), "digits");
+  assert.equal(fieldProblem(rovUid, "123"), "length");
+  assert.equal(fieldProblem(rovUid, ""), "");
+  assert.deepEqual(fieldProblemText(rovUid, "length"), ["ต้องมี 12–18 หลัก", "Must be 12–18 digits"]);
+});
+
+test("admin text keeps help line and digit rule", () => {
+  const soj = { label: "เซิร์ฟเวอร์", placeholder: "", options: ["SouthEast Asia (20501)"], hint: "ดูได้ในเกม" };
+  const fields = [rovUid, soj];
+  assert.equal(fieldsToText(fields), "UID |  |  | กรอกเฉพาะตัวเลข | ตัวเลข 12-18\nเซิร์ฟเวอร์ |  | SouthEast Asia (20501) | ดูได้ในเกม");
+  assert.deepEqual(parseFieldsText(fieldsToText(fields)), fields);
+  assert.deepEqual(parseFieldsText("PIN | | | | digits 6")[0].digits, { min: 6, max: 6 });
+});
+
+test("normalizeFields drops junk from the DB", () => {
+  assert.deepEqual(normalizeFields([{ label: " UID ", options: "x" }, null, { label: "" }, 5]), [
+    { label: "UID", placeholder: "", options: [] },
+  ]);
+  assert.deepEqual(normalizeFields("nope"), []);
+});
+
+test("top-up type and kind", () => {
+  assert.equal(topupTypeOf("idpass"), "idpass");
+  assert.equal(topupTypeOf("weird"), "uid");
+  assert.equal(topupKind({ topupUrl: "https://x", topupType: "uid" }), "link");
+  assert.equal(topupKind({ topupUrl: "", topupType: "idpass" }), "idpass");
 });

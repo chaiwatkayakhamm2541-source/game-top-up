@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
-import { parseFieldsText } from "./game-fields";
+import { parseFieldsText, topupTypeOf } from "./game-fields";
 import { packImage } from "./pack-display";
 import { normalizeTime } from "./shop-hours";
 import { DEFAULT_SETTINGS, type ShopSettings } from "./types";
@@ -145,6 +145,7 @@ export const adminSaveGame = createServerFn({ method: "POST" })
       topupUrl: /^https:\/\//i.test(str(row.topupUrl, 300)) ? str(row.topupUrl, 300) : "",
       guideImage: assetUrl(row.guideImage),
       category: str(row.category, 30).toUpperCase(),
+      topupType: topupTypeOf(row.topupType),
       active: row.active !== false,
       sort: int(row.sort, 0, 9999),
     };

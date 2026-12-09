@@ -12,6 +12,7 @@ import { ShopClosedNotice } from "@/components/shop-hours";
 import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
+import { GameFieldInput } from "./game-field-input";
 import { checkFieldValues, gameFields } from "@/lib/shop/game-fields";
 import { createOrder, submitSlip } from "@/lib/shop/orders";
 import { slipPayload } from "@/lib/shop/slip-upload";
@@ -195,8 +196,19 @@ export function UidOrder({
         <section className="card flow-card">
           <StepHead
             n={2}
-            title={tx("เติมแบบ UID / Player ID", "Top up by UID / Player ID")}
-            sub={tx("ร้านเติมเข้าไอดีที่กรอกเท่านั้น ไม่ต้องให้รหัสผ่านเกม", "We top up exactly this account. We never need your password.")}
+            title={
+              game.topupType === "idpass"
+                ? tx("เติมแบบ ID-PASS", "Top up by game login")
+                : tx("เติมแบบ UID / Player ID", "Top up by UID / Player ID")
+            }
+            sub={
+              game.topupType === "idpass"
+                ? tx(`กรอก ${fields.map((f) => f.label).join(" + ")}`, `Fill in ${fields.map((f) => f.label).join(" + ")}`)
+                : tx(
+                    `กรอก ${fields.map((f) => f.label).join(" + ")} ร้านเติมเข้าไอดีที่กรอกเท่านั้น ไม่ต้องให้รหัสผ่านเกม`,
+                    `Fill in ${fields.map((f) => f.label).join(" + ")}. We top up exactly this account and never need your password.`,
+                  )
+            }
           />
           {selected ? (
             <p className="uid-pack">
@@ -204,28 +216,7 @@ export function UidOrder({
             </p>
           ) : null}
           {fields.map((field, i) => (
-            <label key={`${field.label}-${i}`} className="field">
-              {field.label}
-              {field.options.length ? (
-                <select value={values[i]} onChange={(e) => setValue(i, e.target.value)}>
-                  <option value="">{tx("เลือก", "Choose")}…</option>
-                  {field.options.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  value={values[i]}
-                  onChange={(e) => setValue(i, e.target.value)}
-                  placeholder={field.placeholder}
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={64}
-                />
-              )}
-            </label>
+            <GameFieldInput key={`${field.label}-${i}`} field={field} value={values[i]} onChange={(v) => setValue(i, v)} />
           ))}
           <label className="confirm-check">
             <input type="checkbox" checked={confirmed} disabled={!valuesOk} onChange={(e) => setConfirmed(e.target.checked)} />

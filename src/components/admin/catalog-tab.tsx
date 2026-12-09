@@ -33,6 +33,7 @@ const NEW_GAME: Game = {
   topupUrl: "",
   guideImage: "",
   category: "",
+  topupType: "uid",
   active: true,
   sort: 0,
   packages: [],
@@ -171,15 +172,22 @@ function GameEditor({
         </label>
         <label className="field field-wide">
           {tx(
-            "ช่องที่ลูกค้ากรอก (บรรทัดละ 1 ช่อง: ชื่อช่อง | ตัวอย่าง | ตัวเลือก คั่นด้วย , ถ้าใส่ตัวเลือกจะเป็นช่องเลือก)",
-            "Boxes the customer fills in (one per line: label | example | options separated by , — options make it a dropdown)",
+            "ช่องที่ลูกค้ากรอก (บรรทัดละ 1 ช่อง: ชื่อช่อง | ตัวอย่าง | ตัวเลือก คั่นด้วย , | คำอธิบายใต้ช่อง | ตัวเลข 12-18) ใส่ตัวเลือก = ช่องเลือก, ใส่ \"ตัวเลข 12-18\" = รับเฉพาะตัวเลข 12 ถึง 18 หลัก",
+            "Boxes the customer fills in (one per line: label | example | options separated by , | help line | digits 12-18). Options make a dropdown; \"digits 12-18\" accepts numbers only, 12 to 18 long",
           )}
           <textarea
             rows={3}
             value={fieldsText}
             onChange={(e) => setFieldsText(e.target.value)}
-            placeholder={"UID | 1234567890\nเซิร์ฟเวอร์ | | Asia, America, Europe"}
+            placeholder={"UID | 1234567890 | | กรอกเฉพาะตัวเลข · UID มักมี 12–18 หลัก | ตัวเลข 12-18\nเซิร์ฟเวอร์ | | Asia, America, Europe | ดูได้ในเกม"}
           />
+        </label>
+        <label className="field">
+          {tx("ประเภทการเติม (ตัวกรองหน้าแรก)", "Top-up type (home page filter)")}
+          <select value={form.topupType} onChange={(e) => set("topupType", e.target.value === "idpass" ? "idpass" : "uid")}>
+            <option value="uid">{tx("เติมแบบ UID", "By UID")}</option>
+            <option value="idpass">{tx("เติมแบบ ID-PASS", "By ID + password")}</option>
+          </select>
         </label>
         <label className="field">
           {tx("หมวดหมู่ (หัวข้อบนหน้าแรก เช่น FPS, MOBA)", "Category (home page heading, e.g. FPS, MOBA)")}
