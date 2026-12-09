@@ -66,6 +66,9 @@ function GamePage() {
                           : pack.tag}
                     </span>
                   ) : null}
+                  {pack.image ? (
+                    <img className="package-art" src={pack.image} alt="" loading="lazy" decoding="async" width={200} height={150} />
+                  ) : null}
                   <span className="package-label">{pack.label}</span>
                   <span className="package-price">
                     <Baht value={pack.price} />

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150" width="400" height="300"><defs>
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#59c8ff" stop-opacity=".55"/>
+    <stop offset=".6" stop-color="#59c8ff" stop-opacity=".12"/>
+    <stop offset="1" stop-color="#59c8ff" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="floor" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#000" stop-opacity=".55"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <symbol id="spark" viewBox="-10 -10 20 20">
+    <path d="M0-10C1 -2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z" fill="#fff"/>
+  </symbol>
+
+  <linearGradient id="cpRim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#e6fbff"/><stop offset=".35" stop-color="#5fd0ff"/>
+    <stop offset=".7" stop-color="#1a6fd6"/><stop offset="1" stop-color="#9fe6ff"/>
+  </linearGradient>
+  <linearGradient id="cpFace" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#8fe3ff"/><stop offset=".5" stop-color="#2b8ff0"/>
+    <stop offset="1" stop-color="#1449b8"/>
+  </linearGradient>
+  <linearGradient id="cpGem" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bff0ff"/><stop offset="1" stop-color="#5cc4ff"/>
+  </linearGradient>
+  <linearGradient id="tkShine" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".6"/>
+    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <clipPath id="cpClip"><path d="M-13-21h26l3 3v36l-3 3h-26l-3-3v-36Z"/></clipPath>
+  <symbol id="card" viewBox="-17 -23 34 46" overflow="visible">
+    <path d="M-12.6-19.6h26l3 3v36l-3 3h-26l-3-3v-36Z" fill="#000" opacity=".35"/>
+    <path d="M-13-21h26l3 3v36l-3 3h-26l-3-3v-36Z" fill="url(#cpRim)"/>
+    <path d="M-11.6-19h23.2l2.4 2.4v33.2l-2.4 2.4h-23.2l-2.4-2.4v-33.2Z" fill="url(#cpFace)" stroke="#0d3a8f" stroke-width=".6"/>
+    <path d="M-10-16.6h20M-10 16.6h20" stroke="#d8f6ff" stroke-opacity=".7" stroke-width=".6"/>
+    <path d="M0-12.5 8 0 0 12.5-8 0Z" fill="#0d3a8f" opacity=".45"/>
+    <path d="M0-11 7 0 0 11-7 0Z" fill="url(#cpGem)" stroke="#e8fbff" stroke-width=".6"/>
+    <path d="M0-11 0 11M-7 0 7 0" stroke="#3aa8f0" stroke-width=".5" opacity=".8"/>
+    <path d="M0-5.5 3.5 0 0 5.5-3.5 0Z" fill="#2b8ff0" stroke="#fff" stroke-width=".5"/>
+    <g fill="#fff"><circle cx="-11" cy="0" r=".9"/><circle cx="11" cy="0" r=".9"/></g>
+    <g clip-path="url(#cpClip)"><rect x="-26" y="-30" width="10" height="70" fill="url(#tkShine)" transform="rotate(25)"/></g>
+  </symbol>
+
+  <linearGradient id="bagBody" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1f3f7a"/><stop offset=".55" stop-color="#13264d"/><stop offset="1" stop-color="#0a1430"/>
+  </linearGradient>
+  <linearGradient id="rope" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#7a4a0c"/><stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#7a4a0c"/>
+  </linearGradient>
+  <linearGradient id="chestWood" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#5a2f14"/><stop offset="1" stop-color="#2a140a"/>
+  </linearGradient>
+  <linearGradient id="chestGold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#d9a233"/><stop offset="1" stop-color="#7a4a0c"/>
+  </linearGradient>
+</defs><ellipse cx="100" cy="84" rx="92" ry="72" fill="url(#glow)"/><ellipse cx="100" cy="134" rx="70" ry="9" fill="url(#floor)"/><path d="M45.7 90.8 L52.8 50.7 Q100.0 36.5 147.2 50.7 L154.3 90.8 Z" fill="url(#chestWood)" stroke="#1a0d05" stroke-width="1.2"/><path d="M52.8 50.7 Q100.0 36.5 147.2 50.7" fill="none" stroke="url(#chestGold)" stroke-width="4.7"/><path d="M49.3 69.6 L150.7 69.6" stroke="url(#chestGold)" stroke-width="3.5"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(49.7 86.6) rotate(-48.8)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(68.9 87.4) rotate(-9.4)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(82.5 84.9) rotate(-24.1)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(98.8 84.2) rotate(5.4)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(116.0 87.3) rotate(19.0)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(132.4 84.7) rotate(19.1)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(147.7 86.7) rotate(26.3)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(59.7 73.5) rotate(-36.8)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(78.4 73.8) rotate(-16.4)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(91.2 70.5) rotate(-14.1)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(108.7 72.0) rotate(1.3)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(121.4 71.3) rotate(18.0)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(137.2 70.9) rotate(29.3)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(72.5 57.7) rotate(-33.2)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(92.4 56.9) rotate(-23.0)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(108.3 56.6) rotate(13.8)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(127.0 57.0) rotate(23.7)" opacity="1"/><use href="#card" x="-18.4" y="-24.8" width="36.7" height="49.7" transform="translate(101.0 46.5) rotate(3.5)" opacity="1"/><path d="M43.4 95.5 L156.6 95.5 L151.9 138.0 L48.1 138.0 Z" fill="url(#chestWood)" stroke="#1a0d05" stroke-width="1.2"/><path d="M43.4 95.5 L156.6 95.5" stroke="url(#chestGold)" stroke-width="5.3" stroke-linecap="round"/><path d="M45.7 130.9 L154.3 130.9" stroke="url(#chestGold)" stroke-width="3.5"/><path d="M59.9 95.5 L69.3 95.5 L69.3 138.0 L59.9 138.0 Z" fill="url(#chestGold)" opacity=".9"/><path d="M130.7 95.5 L140.1 95.5 L140.1 138.0 L130.7 138.0 Z" fill="url(#chestGold)" opacity=".9"/><rect x="91.7" y="102.6" width="16.5" height="18.9" rx="2.4" fill="url(#chestGold)" stroke="#5a3608" stroke-width=".8"/><path d="M100.0 108.5 v7.1" stroke="#3a2205" stroke-width="2.6" stroke-linecap="round"/><use href="#card" x="-17.0" y="-23.0" width="34.0" height="46.0" transform="translate(46.0 120.0) rotate(-70.0)" opacity="1"/><use href="#card" x="-17.0" y="-23.0" width="34.0" height="46.0" transform="translate(154.0 120.0) rotate(66.0)" opacity="1"/><use href="#spark" x="162.5" y="14.5" width="15.0" height="15.0" opacity="0.9"/><use href="#spark" x="24.5" y="20.5" width="11.0" height="11.0" opacity="0.9"/><use href="#spark" x="95.0" y="5.0" width="10.0" height="10.0" opacity="0.9"/><use href="#spark" x="182.0" y="66.0" width="8.0" height="8.0" opacity="0.9"/><use href="#spark" x="10.0" y="66.0" width="8.0" height="8.0" opacity="0.9"/></svg>

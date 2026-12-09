@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { parseFieldsText } from "./game-fields";
+import { packImage } from "./pack-display";
 import { normalizeTime } from "./shop-hours";
 import { DEFAULT_SETTINGS, type ShopSettings } from "./types";
 import { siteOrigin } from "@/lib/site-origin";
@@ -177,6 +178,7 @@ export const adminSavePackage = createServerFn({ method: "POST" })
       price: int(row.price, 0, 1_000_000),
       fullPrice,
       tag: str(row.tag, 20),
+      image: packImage(row.image),
       category: str(row.category, 40),
       usdValue: moneyOrNull(row.usdValue),
       cost: moneyOrNull(row.cost),

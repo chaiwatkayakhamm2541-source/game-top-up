@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150" width="400" height="300"><defs>
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#59c8ff" stop-opacity=".55"/>
+    <stop offset=".6" stop-color="#59c8ff" stop-opacity=".12"/>
+    <stop offset="1" stop-color="#59c8ff" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="floor" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#000" stop-opacity=".55"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <symbol id="spark" viewBox="-10 -10 20 20">
+    <path d="M0-10C1 -2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z" fill="#fff"/>
+  </symbol>
+
+  <linearGradient id="cpRim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#e6fbff"/><stop offset=".35" stop-color="#5fd0ff"/>
+    <stop offset=".7" stop-color="#1a6fd6"/><stop offset="1" stop-color="#9fe6ff"/>
+  </linearGradient>
+  <linearGradient id="cpFace" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#8fe3ff"/><stop offset=".5" stop-color="#2b8ff0"/>
+    <stop offset="1" stop-color="#1449b8"/>
+  </linearGradient>
+  <linearGradient id="cpGem" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bff0ff"/><stop offset="1" stop-color="#5cc4ff"/>
+  </linearGradient>
+  <linearGradient id="tkShine" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".6"/>
+    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <clipPath id="cpClip"><path d="M-13-21h26l3 3v36l-3 3h-26l-3-3v-36Z"/></clipPath>
+  <symbol id="card" viewBox="-17 -23 34 46" overflow="visible">
+    <path d="M-12.6-19.6h26l3 3v36l-3 3h-26l-3-3v-36Z" fill="#000" opacity=".35"/>
+    <path d="M-13-21h26l3 3v36l-3 3h-26l-3-3v-36Z" fill="url(#cpRim)"/>
+    <path d="M-11.6-19h23.2l2.4 2.4v33.2l-2.4 2.4h-23.2l-2.4-2.4v-33.2Z" fill="url(#cpFace)" stroke="#0d3a8f" stroke-width=".6"/>
+    <path d="M-10-16.6h20M-10 16.6h20" stroke="#d8f6ff" stroke-opacity=".7" stroke-width=".6"/>
+    <path d="M0-12.5 8 0 0 12.5-8 0Z" fill="#0d3a8f" opacity=".45"/>
+    <path d="M0-11 7 0 0 11-7 0Z" fill="url(#cpGem)" stroke="#e8fbff" stroke-width=".6"/>
+    <path d="M0-11 0 11M-7 0 7 0" stroke="#3aa8f0" stroke-width=".5" opacity=".8"/>
+    <path d="M0-5.5 3.5 0 0 5.5-3.5 0Z" fill="#2b8ff0" stroke="#fff" stroke-width=".5"/>
+    <g fill="#fff"><circle cx="-11" cy="0" r=".9"/><circle cx="11" cy="0" r=".9"/></g>
+    <g clip-path="url(#cpClip)"><rect x="-26" y="-30" width="10" height="70" fill="url(#tkShine)" transform="rotate(25)"/></g>
+  </symbol>
+
+  <linearGradient id="bagBody" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1f3f7a"/><stop offset=".55" stop-color="#13264d"/><stop offset="1" stop-color="#0a1430"/>
+  </linearGradient>
+  <linearGradient id="rope" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#7a4a0c"/><stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#7a4a0c"/>
+  </linearGradient>
+  <linearGradient id="chestWood" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#5a2f14"/><stop offset="1" stop-color="#2a140a"/>
+  </linearGradient>
+  <linearGradient id="chestGold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#d9a233"/><stop offset="1" stop-color="#7a4a0c"/>
+  </linearGradient>
+</defs><ellipse cx="100" cy="84" rx="92" ry="72" fill="url(#glow)"/><ellipse cx="100" cy="134" rx="70" ry="9" fill="url(#floor)"/><ellipse cx="100.0" cy="69.4" rx="27.0" ry="7.2" fill="#0b0614"/><use href="#card" x="-19.5" y="-26.4" width="39.1" height="52.9" transform="translate(79.3 63.0) rotate(-27.8)" opacity="1"/><use href="#card" x="-19.5" y="-26.4" width="39.1" height="52.9" transform="translate(93.1 57.5) rotate(-11.4)" opacity="1"/><use href="#card" x="-19.5" y="-26.4" width="39.1" height="52.9" transform="translate(106.9 56.9) rotate(14.0)" opacity="1"/><use href="#card" x="-19.5" y="-26.4" width="39.1" height="52.9" transform="translate(120.7 61.3) rotate(22.8)" opacity="1"/><path d="M73.0 69.4 Q100.0 78.4 127.0 69.4 C123.4 80.2 119.8 83.8 121.6 89.2 C146.8 100.0 150.4 132.4 134.2 136.0 L65.8 136.0 C49.6 132.4 53.2 100.0 78.4 89.2 C80.2 83.8 76.6 80.2 73.0 69.4 Z" fill="url(#bagBody)" stroke="#0b0614" stroke-width="1.1"/><path d="M72.1 69.4 Q100.0 79.3 127.9 69.4" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width="1.8" stroke-linecap="round"/><path d="M77.5 87.4 Q100.0 92.8 122.5 87.4" fill="none" stroke="url(#rope)" stroke-width="3.1" stroke-linecap="round"/><path d="M98.2 90.1 q-8.1 10.8 -4.5 21.6 M102.7 90.1 q8.1 10.8 5.4 21.6" fill="none" stroke="url(#rope)" stroke-width="2.0" stroke-linecap="round"/><circle cx="93.7" cy="112.6" r="2.3" fill="#ffe08a"/><circle cx="108.1" cy="112.6" r="2.3" fill="#ffe08a"/><path d="M69.4 101.8 C62.2 112.6 64.0 125.2 71.2 130.6" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="4.5" stroke-linecap="round"/><use href="#card" x="-17.9" y="-24.2" width="35.7" height="48.3" transform="translate(140.0 70.0) rotate(50.0)" opacity="1"/><use href="#card" x="-14.8" y="-20.1" width="29.7" height="40.2" transform="translate(150.0 128.4) rotate(-66.4)" opacity="1"/><use href="#spark" x="155.0" y="17.0" width="14.0" height="14.0" opacity="0.9"/><use href="#spark" x="33.0" y="23.0" width="10.0" height="10.0" opacity="0.9"/><use href="#spark" x="174.0" y="58.0" width="8.0" height="8.0" opacity="0.9"/><use href="#spark" x="18.5" y="72.5" width="7.0" height="7.0" opacity="0.9"/></svg>

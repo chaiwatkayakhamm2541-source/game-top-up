@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupPacks, saving, savingRange, splitLabel, tierOf } from "./pack-display.ts";
+import { groupPacks, packImage, saving, savingRange, splitLabel, tierOf } from "./pack-display.ts";
 
 test("splits the amount from the unit", () => {
   assert.deepEqual(splitLabel("1,296 โทเคน"), { amount: "1,296", unit: "โทเคน" });
@@ -34,4 +34,15 @@ test("groups packs by category in first-seen order", () => {
     { category: "Gems" },
   ]);
   assert.deepEqual(groups.map((g) => [g.category, g.packs.length]), [["Gems", 2], ["Pass", 1]]);
+});
+
+test("packImage keeps site paths and https URLs", () => {
+  assert.equal(packImage(" /packs/c9k-token-1-v1.svg "), "/packs/c9k-token-1-v1.svg");
+  assert.equal(packImage("https://cdn.example.com/a.webp"), "https://cdn.example.com/a.webp");
+});
+
+test("packImage drops anything else", () => {
+  for (const bad of ["", "//evil.com/a.png", "http://x.com/a.png", "javascript:alert(1)", '/a".png', "/a b.png", 3, null]) {
+    assert.equal(packImage(bad), "");
+  }
 });
