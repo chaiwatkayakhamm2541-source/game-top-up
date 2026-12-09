@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { notifyOrder } from "./admin-notify.server";
 import QRCode from "qrcode";
 import { getSql, type Sql } from "@/lib/db";
-import { checkFieldValues, splitSecrets } from "./game-fields";
+import { checkFieldValues, hasSecretField, splitSecrets } from "./game-fields";
 import { deleteSecrets, revealSecrets, saveSealed, sealSecrets, secretsAvailable, type SecretEntry } from "./order-secrets.server";
 import { formatOrderNumber, periodOf, type Channel } from "./order-number";
 import { promptPayPayload } from "./promptpay";
@@ -191,6 +191,8 @@ export async function payQr(price: number) {
 export async function packageQr(gameId: string, packageId: string) {
   const found = await findActivePackage(gameId, packageId);
   if (!found) return null;
+  // ID/PASS games: no QR (so no money) unless the password can be stored safely.
+  if (hasSecretField(found.game.fields) && !secretsAvailable()) return null;
   const payment = await getPaymentSettings();
   return { qr: await payQr(found.pack.price), payeeName: payment.promptPayName || null, price: found.pack.price };
 }
@@ -246,7 +248,11 @@ async function insertWebOrder(userId: string, input: OrderInput, order: Prepared
   return id;
 }
 
-/** Seal and store the order's passwords; if that fails the order is removed, so no order waits on a lost password. */
+/**
+ * Seal and store the order's passwords. The order itself is never removed here
+ * (with slips the customer has already paid): if storing fails, the order says so
+ * to the admins, who ask the customer in the chat.
+ */
 async function keepSecrets(sql: Sql, id: string, secrets: SecretEntry[]) {
   if (!secrets.length) return;
   try {
@@ -255,8 +261,9 @@ async function keepSecrets(sql: Sql, id: string, secrets: SecretEntry[]) {
     await saveSealed(sql, id, sealed);
   } catch (error) {
     console.error("[orders] could not store the password of", id, String((error as Error)?.message ?? "").slice(0, 80));
-    await sql`delete from orders where id = ${id} and status = 'pending'`;
-    throw new Error("Could not store the order safely");
+    await sql`
+      update orders set admin_note = ${"บันทึกรหัสผ่านเกมไม่สำเร็จ ทักแชทขอรหัสจากลูกค้า"}, updated_at = now() where id = ${id}
+    `.catch(() => undefined);
   }
 }
 

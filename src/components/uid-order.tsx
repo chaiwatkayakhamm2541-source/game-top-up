@@ -138,6 +138,8 @@ export function UidOrder({
       if (!result.ok) {
         if (result.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
         if (result.error === "closed") return setError(tx(CLOSED_TEXT.th, CLOSED_TEXT.en));
+        if (result.error === "secret")
+          return setError(tx("ตอนนี้รับรหัสผ่านเกมไม่ได้ ทักแชทแอดมินก่อนนะครับ", "We can't take game passwords right now. Please chat with us."));
         setError(tx("ส่งออเดอร์ไม่สำเร็จ ตรวจ UID แล้วลองอีกครั้ง", "Could not send the order. Check your UID and try again."));
         return;
       }

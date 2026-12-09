@@ -101,6 +101,8 @@ function CartPage() {
           ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
           : result.error === "closed"
           ? tx(CLOSED_TEXT.th, CLOSED_TEXT.en)
+          : result.error === "secret"
+          ? tx("ตอนนี้รับรหัสผ่านเกมไม่ได้ ทักแชทแอดมินก่อนนะครับ", "We can't take game passwords right now. Please chat with us.")
           : result.error === "player"
           ? tx("กรอกข้อมูลไอดีให้ครบทุกเกม", "Fill in the account details for every game")
           : result.error === "package"

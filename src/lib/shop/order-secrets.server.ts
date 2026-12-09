@@ -1,6 +1,6 @@
 import type { Sql } from "@/lib/db";
 import { SECRET_MASK } from "./game-fields";
-import { open, seal, secretKey } from "./secret-box";
+import { openAny, seal, secretKey, secretKeys } from "./secret-box";
 
 /**
  * Game passwords for ID/PASS games (owner 2026-12-09, chose "ID/PASS แบบเข้ารหัส"):
@@ -36,9 +36,8 @@ export async function saveSealed(sql: Sql, orderId: string, sealed: string) {
 /** The passwords of one order, or null when there are none (deleted, never had any, key changed). */
 export async function readSecrets(sql: Sql, orderId: string): Promise<SecretEntry[] | null> {
   const rows = await sql<{ sealed: string }>`select sealed from order_secrets where order_id = ${orderId}`;
-  const key = secretKey();
-  if (!rows[0] || !key) return null;
-  const text = open(key, orderId, rows[0].sealed);
+  if (!rows[0]) return null;
+  const text = openAny(secretKeys(), orderId, rows[0].sealed);
   if (text == null) {
     console.error("[order-secrets] could not open the password of", orderId);
     return null;

@@ -19,6 +19,8 @@ export function checkFieldValues(fields: GameField[], values: unknown): string[]
     const raw = typeof values[i] === "string" ? values[i] : "";
     const value = fields[i].secret ? raw.slice(0, 128) : raw.trim().slice(0, 64);
     if (!value.trim()) return null;
+    // The mask is only ever written by the server, never typed into a normal box.
+    if (!fields[i].secret && value.includes("•")) return null;
     if (fields[i].options.length && !fields[i].options.includes(value)) return null;
     out.push(value);
   }
@@ -27,6 +29,9 @@ export function checkFieldValues(fields: GameField[], values: unknown): string[]
 
 /** Shown instead of a password everywhere (order page, /admin, CSV, email, Discord). */
 export const SECRET_MASK = "••••••••";
+
+/** Labels that always mean a password box. */
+export const PASSWORD_LABEL = /รหัสผ่าน|password|passcode/i;
 
 export function hasSecretField(fields: GameField[]): boolean {
   return fields.some((f) => f.secret);
@@ -64,6 +69,7 @@ export function parseFieldsText(text: string): GameField[] {
         .map((o) => o.trim().slice(0, 40))
         .filter(Boolean)
         .slice(0, 60),
-      ...(/^(secret|password|รหัสผ่าน)$/i.test(parts[4] ?? "") ? { secret: true } : {}),
+      // A box named like a password is always a password box, so the flag can't be lost by editing.
+      ...(/^(secret|password|รหัสผ่าน)$/i.test(parts[4] ?? "") || PASSWORD_LABEL.test(parts[0]) ? { secret: true } : {}),
     }));
 }
