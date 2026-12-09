@@ -3,6 +3,7 @@ import { getSql } from "@/lib/db";
 import { notifyWallet } from "./admin-notify.server";
 import { periodOf } from "./order-number";
 import { payQr, requireAdmin, slipBytes } from "./orders.server";
+import type { SlipCheck } from "./slipok";
 import { getPaymentSettings } from "./store.server";
 import { formatTopupId, type AdminTopup, type WalletTopupStatus, type WalletTopupView } from "./wallet";
 
@@ -139,16 +140,22 @@ export async function attachWalletSlip(userId: string, id: string, imageHash: st
   `;
   if (!mine[0]) return { ok: false as const, error: "closed" as const };
   const price = num(mine[0].pay_amount) ?? Number(mine[0].amount);
+  const { claimSlip, isUniqueViolation } = await import("./slip-claims.server");
+  if (!(await claimSlip(sql, `hash:${imageHash}`, "topup", id))) return { ok: false as const, error: "duplicate" as const };
   const { verifySlipWithSlipOk } = await import("./slipok.server");
   const check = await verifySlipWithSlipOk(bytes, price, (await getPaymentSettings()).promptPayId);
   const transRef = check?.transRef ?? null;
-  if (check?.result === "duplicate") return { ok: false as const, error: "duplicate" as const };
+  // SlipOK alone saying "used before" (e.g. our first save failed) is kept for the
+  // admin to judge, since coins are only ever added by hand. Our own records
+  // finding the same transfer elsewhere is refused.
   if (transRef) {
     const sameTransfer = await sql<{ id: string }>`
       select id from wallet_topups where slip_trans_ref = ${transRef} and id <> ${id}
       union all select id from orders where slip_trans_ref = ${transRef}
     `;
-    if (sameTransfer.length) return { ok: false as const, error: "duplicate" as const };
+    if (sameTransfer.length || !(await claimSlip(sql, `ref:${transRef}`, "topup", id))) {
+      return { ok: false as const, error: "duplicate" as const };
+    }
   }
 
   let rows: { id: string }[];
@@ -161,8 +168,8 @@ export async function attachWalletSlip(userId: string, id: string, imageHash: st
     `;
   } catch (error) {
     // Unique slip_trans_ref: the same transfer was saved on another top-up a moment ago.
-    console.error("[wallet] slip save failed", error);
-    return { ok: false as const, error: "duplicate" as const };
+    if (isUniqueViolation(error)) return { ok: false as const, error: "duplicate" as const };
+    throw error;
   }
   if (!rows.length) return { ok: false as const, error: "closed" as const };
   await notifyWallet(id, "slip");
@@ -172,8 +179,8 @@ export async function attachWalletSlip(userId: string, id: string, imageHash: st
 export async function adminListTopups(userId: string, status: WalletTopupStatus | "all"): Promise<AdminTopup[]> {
   await requireAdmin(userId);
   const sql = await getSql();
-  const rows = await sql<Row & { user_name: string | null; user_email: string | null; has_slip: boolean }>`
-    select t.id, t.user_id, t.amount, t.pay_amount, t.paid_at, t.status, t.decided_by, t.created_at,
+  const rows = await sql<Row & { user_name: string | null; user_email: string | null; has_slip: boolean; slip_check: unknown }>`
+    select t.id, t.user_id, t.amount, t.pay_amount, t.paid_at, t.status, t.decided_by, t.created_at, t.slip_check,
       (t.slip_hash is not null) as has_slip, u.name as user_name, u.email as user_email
     from wallet_topups t left join "user" u on u.id = t.user_id
     where ${status} = 'all' or t.status = ${status}
@@ -191,6 +198,7 @@ export async function adminListTopups(userId: string, status: WalletTopupStatus 
     hasSlip: Boolean(row.has_slip),
     createdAt: iso(row.created_at) ?? "",
     decidedBy: row.decided_by,
+    slipCheck: (row.slip_check as SlipCheck | null) ?? null,
   }));
 }
 

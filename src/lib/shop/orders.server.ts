@@ -596,10 +596,12 @@ async function checkSlip(userId: string, id: string, imageHash: string, image: s
     `;
     if (used.length) {
       // Same image as another order: remember why, so the order page can say so.
-      const check = { ...unavailableCheck("same slip image as another order"), result: "duplicate" as const };
+      const check = { ...unavailableCheck("same slip image as another order or R coin top-up"), result: "duplicate" as const };
       await sql`update orders set slip_check = ${JSON.stringify(check)}::jsonb, updated_at = now() where id = ${id}`;
       return { ok: false as const, error: "duplicate" as const };
     }
+    const { claimSlip } = await import("./slip-claims.server");
+    if (!(await claimSlip(sql, `hash:${imageHash}`, "order", id))) return { ok: false as const, error: "duplicate" as const };
 
     // Automatic-payment orders show price + satang in the QR: that is what the slip should say.
     const price = num(row.pay_amount) ?? Number(row.price);
@@ -611,7 +613,9 @@ async function checkSlip(userId: string, id: string, imageHash: string, image: s
         select id from orders where slip_trans_ref = ${check.transRef} and id <> ${id}
         union all select id from wallet_topups where slip_trans_ref = ${check.transRef}
       `;
-      if (sameTransfer.length) check = { ...check, result: "duplicate" };
+      if (sameTransfer.length || !(await claimSlip(sql, `ref:${check.transRef}`, "order", id))) {
+        check = { ...check, result: "duplicate" };
+      }
     }
     if (check && check.result !== "unavailable") return await saveSlipOkResult(sql, id, imageHash, check);
 
@@ -668,11 +672,19 @@ async function saveSlipOkResult(sql: Sql, id: string, imageHash: string, check: 
     }
   }
   if (check.result === "amount") {
-    await sql`
-      update orders set slip_hash = ${imageHash}, slip_amount = ${check.amount}, slip_check = ${json}::jsonb,
-        updated_at = now()
-      where id = ${id}
-    `;
+    try {
+      // Keep the bank transfer ref too, so the same transfer can't be reused on an R coin top-up.
+      await sql`
+        update orders set slip_hash = ${imageHash}, slip_amount = ${check.amount}, slip_check = ${json}::jsonb,
+          slip_trans_ref = ${check.transRef}, updated_at = now()
+        where id = ${id}
+      `;
+    } catch (error) {
+      const { isUniqueViolation } = await import("./slip-claims.server");
+      if (!isUniqueViolation(error)) throw error;
+      await sql`update orders set slip_check = ${JSON.stringify({ ...check, result: "duplicate" })}::jsonb where id = ${id}`;
+      return { ok: false as const, error: "duplicate" as const };
+    }
     return { ok: false as const, error: "amount" as const, amount: check.amount };
   }
   await sql`update orders set slip_check = ${json}::jsonb, updated_at = now() where id = ${id}`;
