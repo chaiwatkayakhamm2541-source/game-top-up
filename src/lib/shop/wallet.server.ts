@@ -122,18 +122,48 @@ export async function listMyTopups(userId: string) {
 
 /** Slip for a top-up: kept for the admin, who checks the bank. */
 export async function attachWalletSlip(userId: string, id: string, imageHash: string, image: string) {
-  if (!slipBytes(image, imageHash)) return { ok: false as const, error: "invalid" as const };
+  const bytes = slipBytes(image, imageHash);
+  if (!bytes) return { ok: false as const, error: "invalid" as const };
   const sql = await getSql();
   const used = await sql<{ id: string }>`
     select id from wallet_topups where slip_hash = ${imageHash} and id <> ${id}
     union all select id from orders where slip_hash = ${imageHash}
   `;
   if (used.length) return { ok: false as const, error: "duplicate" as const };
-  const rows = await sql<{ id: string }>`
-    update wallet_topups set slip_image = ${image}, slip_hash = ${imageHash}, slip_at = now(), updated_at = now()
-    where id = ${id} and user_id = ${userId} and status = 'pending'
-    returning id
+
+  // Same SlipOK check as order slips (security review 2026-12-09): the bank's
+  // transaction reference may pay for one order OR one top-up, never both.
+  // SlipOK off or down = no reference; the admin still checks the bank by hand.
+  const mine = await sql<{ amount: string | number; pay_amount: string | number | null }>`
+    select amount, pay_amount from wallet_topups where id = ${id} and user_id = ${userId} and status = 'pending'
   `;
+  if (!mine[0]) return { ok: false as const, error: "closed" as const };
+  const price = num(mine[0].pay_amount) ?? Number(mine[0].amount);
+  const { verifySlipWithSlipOk } = await import("./slipok.server");
+  const check = await verifySlipWithSlipOk(bytes, price, (await getPaymentSettings()).promptPayId);
+  const transRef = check?.transRef ?? null;
+  if (check?.result === "duplicate") return { ok: false as const, error: "duplicate" as const };
+  if (transRef) {
+    const sameTransfer = await sql<{ id: string }>`
+      select id from wallet_topups where slip_trans_ref = ${transRef} and id <> ${id}
+      union all select id from orders where slip_trans_ref = ${transRef}
+    `;
+    if (sameTransfer.length) return { ok: false as const, error: "duplicate" as const };
+  }
+
+  let rows: { id: string }[];
+  try {
+    rows = await sql<{ id: string }>`
+      update wallet_topups set slip_image = ${image}, slip_hash = ${imageHash}, slip_at = now(),
+        slip_trans_ref = ${transRef}, slip_check = ${check ? JSON.stringify(check) : null}::jsonb, updated_at = now()
+      where id = ${id} and user_id = ${userId} and status = 'pending'
+      returning id
+    `;
+  } catch (error) {
+    // Unique slip_trans_ref: the same transfer was saved on another top-up a moment ago.
+    console.error("[wallet] slip save failed", error);
+    return { ok: false as const, error: "duplicate" as const };
+  }
   if (!rows.length) return { ok: false as const, error: "closed" as const };
   await notifyWallet(id, "slip");
   return { ok: true as const };

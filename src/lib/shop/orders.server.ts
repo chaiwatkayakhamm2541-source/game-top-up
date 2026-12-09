@@ -589,8 +589,12 @@ async function checkSlip(userId: string, id: string, imageHash: string, image: s
     const row = rows[0];
     if (!row) return { ok: false as const, error: "missing" as const };
     if (row.status !== "pending") return { ok: false as const, error: "closed" as const };
-    const used = await sql<{ id: string }>`select id from orders where slip_hash = ${imageHash}`;
-    if (used.length && used[0]?.id !== id) {
+    // Same image on another order or on an R coin top-up (security review 2026-12-09).
+    const used = await sql<{ id: string }>`
+      select id from orders where slip_hash = ${imageHash} and id <> ${id}
+      union all select id from wallet_topups where slip_hash = ${imageHash}
+    `;
+    if (used.length) {
       // Same image as another order: remember why, so the order page can say so.
       const check = { ...unavailableCheck("same slip image as another order"), result: "duplicate" as const };
       await sql`update orders set slip_check = ${JSON.stringify(check)}::jsonb, updated_at = now() where id = ${id}`;
@@ -605,6 +609,7 @@ async function checkSlip(userId: string, id: string, imageHash: string, image: s
     if (check?.transRef) {
       const sameTransfer = await sql<{ id: string }>`
         select id from orders where slip_trans_ref = ${check.transRef} and id <> ${id}
+        union all select id from wallet_topups where slip_trans_ref = ${check.transRef}
       `;
       if (sameTransfer.length) check = { ...check, result: "duplicate" };
     }
