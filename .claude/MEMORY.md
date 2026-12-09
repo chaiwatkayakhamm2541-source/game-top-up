@@ -30,6 +30,9 @@ likes and dislikes**. Read both before any work.
 ## Design and wording
 
 - (owner's design picks are recorded with dates in AGENTS.md; add new likes/dislikes here)
+- 2026-12-09: รูปแพ็ก (ถุง/หีบสมบัติ) ต้องดูเป็นงานโปรดักชัน ไม่เอาแบบวาดด้วยโค้ด/หน้าตา AI ทั่วไป ธีมสเปซแบบ SpaceX ล้ำๆ ทันสมัย มีมิติ ถุง/หีบใหญ่ โทเคน/คูปองเล็ก
+- 2026-12-09: งานดีไซน์ให้ทำตัวอย่างหลายแบบ (เคยขอ 10 แบบไม่ซ้ำกัน) ให้เลือกก่อนใส่เว็บ
+- 2026-12-09: รูปแพ็กเด้งนูน 2.5D ตอนชี้/แตะ และมีเงาจางๆ ตามขอบการ์ด
 
 ## Money and safety rules
 
