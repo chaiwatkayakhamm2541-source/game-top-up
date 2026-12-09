@@ -25,6 +25,7 @@ import { Route as GameGameIdRouteImport } from './routes/game.$gameId'
 import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
 import { Route as TopupTopupIdRouteImport } from './routes/topup.$topupId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCronDailyReportRouteImport } from './routes/api/cron/daily-report'
 import { Route as ApiCronSupplierOrdersRouteImport } from './routes/api/cron/supplier-orders'
 import { Route as ApiCronSupplierRateRouteImport } from './routes/api/cron/supplier-rate'
 
@@ -108,6 +109,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronDailyReportRoute = ApiCronDailyReportRouteImport.update({
+  id: '/api/cron/daily-report',
+  path: '/api/cron/daily-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronSupplierOrdersRoute = ApiCronSupplierOrdersRouteImport.update({
   id: '/api/cron/supplier-orders',
   path: '/api/cron/supplier-orders',
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/order/$orderId': typeof OrderOrderIdRoute
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/daily-report': typeof ApiCronDailyReportRoute
   '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/order/$orderId': typeof OrderOrderIdRoute
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/daily-report': typeof ApiCronDailyReportRoute
   '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
@@ -177,6 +185,7 @@ export interface FileRoutesById {
   '/order/$orderId': typeof OrderOrderIdRoute
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/daily-report': typeof ApiCronDailyReportRoute
   '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
@@ -199,6 +208,7 @@ export interface FileRouteTypes {
     | '/order/$orderId'
     | '/topup/$topupId'
     | '/api/auth/$'
+    | '/api/cron/daily-report'
     | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
   fileRoutesByTo: FileRoutesByTo
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/order/$orderId'
     | '/topup/$topupId'
     | '/api/auth/$'
+    | '/api/cron/daily-report'
     | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
   id:
@@ -239,6 +250,7 @@ export interface FileRouteTypes {
     | '/order/$orderId'
     | '/topup/$topupId'
     | '/api/auth/$'
+    | '/api/cron/daily-report'
     | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
   fileRoutesById: FileRoutesById
@@ -260,6 +272,7 @@ export interface RootRouteChildren {
   OrderOrderIdRoute: typeof OrderOrderIdRoute
   TopupTopupIdRoute: typeof TopupTopupIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronDailyReportRoute: typeof ApiCronDailyReportRoute
   ApiCronSupplierOrdersRoute: typeof ApiCronSupplierOrdersRoute
   ApiCronSupplierRateRoute: typeof ApiCronSupplierRateRoute
 }
@@ -378,6 +391,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/daily-report': {
+      id: '/api/cron/daily-report'
+      path: '/api/cron/daily-report'
+      fullPath: '/api/cron/daily-report'
+      preLoaderRoute: typeof ApiCronDailyReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/supplier-orders': {
       id: '/api/cron/supplier-orders'
       path: '/api/cron/supplier-orders'
@@ -412,6 +432,7 @@ const rootRouteChildren: RootRouteChildren = {
   OrderOrderIdRoute: OrderOrderIdRoute,
   TopupTopupIdRoute: TopupTopupIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronDailyReportRoute: ApiCronDailyReportRoute,
   ApiCronSupplierOrdersRoute: ApiCronSupplierOrdersRoute,
   ApiCronSupplierRateRoute: ApiCronSupplierRateRoute,
 }

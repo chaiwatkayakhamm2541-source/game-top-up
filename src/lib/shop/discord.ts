@@ -88,3 +88,60 @@ export function orderAlert(event: AlertEvent, order: AlertOrder, siteOrigin: str
     ],
   };
 }
+
+export type DailyTotals = { orders: number; sales: number; profit: number; missingCost: number };
+
+export type DailyReport = {
+  /** Bangkok date of "yesterday", e.g. "8/12/2026". */
+  date: string;
+  yesterday: DailyTotals;
+  month: DailyTotals;
+  /** Paid orders still waiting for an admin (status slip_ok). */
+  toTopUp: number;
+  /** Orders with a slip an admin has not checked yet. */
+  slipsToCheck: number;
+  /** R coin top-ups waiting for an admin. */
+  walletWaiting: number;
+  topPackages: { label: string; gameName: string; count: number }[];
+};
+
+const totalsText = (t: DailyTotals) =>
+  `${t.orders} ออเดอร์ · ขาย ${baht(t.sales)} · กำไร ${baht(t.profit)}` +
+  (t.missingCost ? `\n(${t.missingCost} ออเดอร์ไม่มีต้นทุน ไม่ได้นับกำไร)` : "");
+
+/** Morning summary for the admins' Discord channel (owner 2026-12-09). No customer data, only totals. */
+export function dailyReportAlert(report: DailyReport, siteOrigin: string) {
+  const waiting = report.toTopUp + report.slipsToCheck + report.walletWaiting;
+  const todo = waiting
+    ? [
+        report.toTopUp ? `• จ่ายแล้วรอเติม ${report.toTopUp} ออเดอร์` : "",
+        report.slipsToCheck ? `• สลิปรอตรวจ ${report.slipsToCheck} ออเดอร์` : "",
+        report.walletWaiting ? `• R coin รอเติม ${report.walletWaiting} รายการ` : "",
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : "ไม่มีงานค้าง ✅";
+  const top = report.topPackages.length
+    ? report.topPackages.map((p, i) => `${i + 1}. ${p.gameName} · ${p.label} (${p.count})`).join("\n")
+    : "-";
+  const adminUrl = siteOrigin ? `${siteOrigin}/admin` : "";
+  return {
+    username: "RTS SPACE TOPUP",
+    allowed_mentions: { parse: [] as string[] },
+    embeds: [
+      {
+        title: cut(`📊 สรุปยอดประจำวัน · ${report.date}`, 250),
+        url: adminUrl || undefined,
+        color: waiting ? 0xf59e0b : 0x22c55e,
+        fields: [
+          { name: "เมื่อวาน", value: cut(totalsText(report.yesterday), 1000) },
+          { name: "เดือนนี้", value: cut(totalsText(report.month), 1000) },
+          { name: "งานค้าง", value: cut(todo, 1000) },
+          { name: "แพ็กขายดี (ตั้งแต่เปิดร้าน)", value: cut(top, 1000) },
+        ],
+        footer: adminUrl ? { text: "รายละเอียดใน /admin → สรุปยอดขาย" } : undefined,
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}
