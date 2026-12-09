@@ -38,6 +38,7 @@ likes and dislikes**. Read both before any work.
 
 - Admin ticks "เงินเข้าแล้ว" before `done` stays the rule until the owner says otherwise.
 - Every change goes through a pull request; never push straight to `main`.
+- 2026-12-09: ดึงเรต SuperSix ผ่าน GitHub Actions ทุก 1 ชั่วโมง (repo เป็น private โควตานาทีจำกัด, เจ้าของเลือก A)
 - 2026-12-09: ปิดช่องโหว่อีเมลแอดมิน: ต้องยืนยันอีเมลก่อนใช้งาน และนับเป็นแอดมินเฉพาะอีเมลที่ยืนยันแล้ว (เจ้าของเลือก 1A)
 
 ## Things the owner said no to
