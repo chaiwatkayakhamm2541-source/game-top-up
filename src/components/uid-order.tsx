@@ -13,7 +13,7 @@ import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
 import { GameFieldInput } from "./game-field-input";
-import { checkFieldValues, gameFields } from "@/lib/shop/game-fields";
+import { SECRET_MASK, checkFieldValues, gameFields, hasSecretField } from "@/lib/shop/game-fields";
 import { createOrder, submitSlip } from "@/lib/shop/orders";
 import { slipPayload } from "@/lib/shop/slip-upload";
 import { TOPUP_MINUTES, type Game } from "@/lib/shop/types";
@@ -59,7 +59,8 @@ export function UidOrder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftName]);
   useEffect(() => {
-    if (restored.current) writeDraft(draftName, { values, confirmed });
+    // Passwords are never written to the browser's storage.
+    if (restored.current) writeDraft(draftName, { values: values.map((v, i) => (fields[i]?.secret ? "" : v)), confirmed });
   }, [draftName, values, confirmed]);
   const valuesOk = checkFieldValues(fields, values) !== null;
   const accountOk = valuesOk && confirmed;
@@ -123,7 +124,7 @@ export function UidOrder({
     event.preventDefault();
     setError("");
     if (!selected) return setError(tx("เลือกแพ็กก่อน", "Pick a pack first"));
-    if (!accountOk) return setError(tx("กรอก UID และติ๊กยืนยันในขั้นที่ 2", "Fill in your UID and tick the confirmation in step 2"));
+    if (!accountOk) return setError(tx("กรอกข้อมูลและติ๊กยืนยันในขั้นที่ 2", "Fill in your details and tick the confirmation in step 2"));
     if (!slip && !testSkip) return setError(tx("กด \"โอนเงินแล้ว\" แล้วแนบสลิปก่อน", "Tap \"I've paid\" and attach the slip first"));
     setBusy(true);
     try {
@@ -138,6 +139,8 @@ export function UidOrder({
       if (!result.ok) {
         if (result.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
         if (result.error === "closed") return setError(tx(CLOSED_TEXT.th, CLOSED_TEXT.en));
+        if (result.error === "secret")
+          return setError(tx("ตอนนี้รับรหัสผ่านเกมไม่ได้ ทักแชทแอดมินก่อนนะครับ", "We can't take game passwords right now. Please chat with us."));
         setError(tx("ส่งออเดอร์ไม่สำเร็จ ตรวจ UID แล้วลองอีกครั้ง", "Could not send the order. Check your UID and try again."));
         return;
       }
@@ -151,7 +154,9 @@ export function UidOrder({
     }
   }
 
-  const steps = [tx("เลือกแพ็ก", "Pack"), tx("กรอก UID", "Your UID"), tx("โอนเงิน", "Pay")];
+  const idpass = game.topupType === "idpass";
+  const fillLabel = idpass ? tx("กรอกข้อมูลบัญชี", "Your account") : tx("กรอก UID", "Your UID");
+  const steps = [tx("เลือกแพ็ก", "Pack"), fillLabel, tx("โอนเงิน", "Pay")];
 
   return (
     <form className="order-form" onSubmit={onSubmit}>
@@ -181,12 +186,16 @@ export function UidOrder({
           <StepHead
             n={1}
             title={tx("เลือกแพ็ก", "Choose a pack")}
-            sub={tx("แตะแพ็กที่ต้องการ แล้วไปหน้ากรอก UID อัตโนมัติ", "Tap a pack to go on to your UID")}
+            sub={
+              idpass
+                ? tx("แตะแพ็กที่ต้องการ แล้วไปหน้ากรอกข้อมูลบัญชีอัตโนมัติ", "Tap a pack to go on to your account details")
+                : tx("แตะแพ็กที่ต้องการ แล้วไปหน้ากรอก UID อัตโนมัติ", "Tap a pack to go on to your UID")
+            }
           />
           {game.packages.length ? packageGrid : <p className="flow-empty">{tx("เกมนี้ยังไม่มีแพ็ก", "No packs yet")}</p>}
           <StepNav
             next={selected ? () => go(2) : undefined}
-            nextLabel={tx("ถัดไป: กรอก UID", "Next: your UID")}
+            nextLabel={idpass ? tx("ถัดไป: กรอกข้อมูลบัญชี", "Next: your account") : tx("ถัดไป: กรอก UID", "Next: your UID")}
             summary={selected ? <PackSummary label={selected.label} price={selected.price} /> : undefined}
           />
         </section>
@@ -210,6 +219,17 @@ export function UidOrder({
                   )
             }
           />
+          {hasSecretField(fields) ? (
+            <div className="secret-notice">
+              <b>🔒 {tx("รหัสผ่านของคุณปลอดภัย", "How we keep your password")}</b>
+              <ul>
+                <li>{tx("เข้ารหัสก่อนเก็บ แอดมินเท่านั้นที่เปิดดูได้ตอนเติม", "Encrypted before it is stored; only an admin can open it to top up.")}</li>
+                <li>{tx("ลบทิ้งอัตโนมัติเมื่อเติมเสร็จหรือยกเลิก (ช้าสุด 3 วัน)", "Deleted automatically when the order is done or cancelled (3 days at most).")}</li>
+                <li>{tx("แนะนำให้เปลี่ยนรหัสผ่านหลังเติมเสร็จ", "We suggest changing your password after the top-up.")}</li>
+                <li>{tx("บัญชีที่ล็อกอินผ่าน Google / Apple / Facebook หรือเปิดยืนยันตัวตน 2 ชั้น ทักแอดมินก่อนสั่ง", "Accounts that sign in with Google / Apple / Facebook or use 2-step sign-in: chat with us before ordering.")}</li>
+              </ul>
+            </div>
+          ) : null}
           {selected ? (
             <p className="uid-pack">
               {tx("แพ็กที่เลือก", "Selected")}: <b>{selected.label}</b> · <Baht value={selected.price} />
@@ -279,7 +299,7 @@ export function UidOrder({
               {fields.map((field, i) => (
                 <div key={`${field.label}-${i}`}>
                   <dt>{field.label}</dt>
-                  <dd>{values[i] || "—"}</dd>
+                  <dd>{field.secret && values[i] ? SECRET_MASK : values[i] || "—"}</dd>
                 </div>
               ))}
               <div>

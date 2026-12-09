@@ -8,7 +8,7 @@ import { Baht, GameBadge, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { cart, cartCount, useCart } from "@/lib/shop/cart";
-import { checkFieldValues, gameFields } from "@/lib/shop/game-fields";
+import { checkFieldValues, gameFields, hasSecretField } from "@/lib/shop/game-fields";
 import { GameFieldInput } from "@/components/game-field-input";
 import { checkoutCart } from "@/lib/shop/orders";
 import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
@@ -45,8 +45,16 @@ function CartPage() {
     restored.current = true;
   }, []);
   useEffect(() => {
-    if (restored.current) writeDraft("cart", { values, confirmed });
-  }, [values, confirmed]);
+    if (!restored.current) return;
+    // Passwords (ID/PASS games) are never written to the browser's storage.
+    const safe = Object.fromEntries(
+      Object.entries(values).map(([gameId, list]) => {
+        const fields = games.find((g) => g.id === gameId)?.fields ?? [];
+        return [gameId, list.map((v, i) => (fields[i]?.secret ? "" : v))];
+      }),
+    );
+    writeDraft("cart", { values: safe, confirmed });
+  }, [values, confirmed, games]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -88,6 +96,8 @@ function CartPage() {
           ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
           : result.error === "closed"
           ? tx(CLOSED_TEXT.th, CLOSED_TEXT.en)
+          : result.error === "secret"
+          ? tx("ตอนนี้รับรหัสผ่านเกมไม่ได้ ทักแชทแอดมินก่อนนะครับ", "We can't take game passwords right now. Please chat with us.")
           : result.error === "player"
           ? tx("กรอกข้อมูลไอดีให้ครบทุกเกม", "Fill in the account details for every game")
           : result.error === "package"
@@ -161,6 +171,15 @@ function CartPage() {
                     </p>
                   ) : (
                     <div className="cart-fields">
+                      {hasSecretField(gameFields(game)) ? (
+                        <p className="hint">
+                          🔒{" "}
+                          {tx(
+                            "รหัสผ่านถูกเข้ารหัส แอดมินเท่านั้นที่ดูได้ และลบทิ้งเมื่อเติมเสร็จ แนะนำเปลี่ยนรหัสหลังเติม",
+                            "Your password is encrypted, only an admin can open it, and it is deleted after the top-up. We suggest changing it afterwards.",
+                          )}
+                        </p>
+                      ) : null}
                       {gameFields(game).map((field, i) => {
                         const set = (v: string) =>
                           setValues((all) => {

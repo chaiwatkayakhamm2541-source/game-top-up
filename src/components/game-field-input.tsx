@@ -38,9 +38,10 @@ export function GameFieldInput({
           onChange={(e) => onChange(field.digits ? e.target.value.replace(/[^\d\s-]/g, "") : e.target.value)}
           onBlur={() => setTouched(true)}
           placeholder={field.placeholder}
-          autoComplete="off"
+          type={field.secret ? "password" : "text"}
+          autoComplete={field.secret ? "new-password" : "off"}
           spellCheck={false}
-          maxLength={64}
+          maxLength={field.secret ? 128 : 64}
           inputMode={field.digits ? "numeric" : undefined}
           aria-invalid={problemText ? true : undefined}
         />

@@ -131,6 +131,8 @@ export type GameField = {
   hint?: string;
   /** Digits only, with this many digits (e.g. ROV UID 12-18). */
   digits?: { min: number; max: number };
+  /** A game password (ID/PASS games, owner 2026-12-09): encrypted in order_secrets, never shown or stored in plain text. */
+  secret?: boolean;
 };
 
 /** How a game is topped up, for the home page filter (owner 2026-12-09). Razer link games are "link". */

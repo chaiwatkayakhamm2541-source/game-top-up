@@ -12,6 +12,8 @@ import {
   type SupplierResult,
 } from "./fulfil";
 import { getSupplier } from "./suppliers/index.server";
+import { SECRET_MASK } from "./game-fields";
+import { readSecrets, unmask } from "./order-secrets.server";
 import type { CartLine } from "./types";
 
 /**
@@ -128,6 +130,8 @@ async function settle(sql: Sql, orderId: string, unitCount: number, by: string) 
       returning id
     `;
     if (finished.length) {
+      const { deleteSecrets } = await import("./order-secrets.server");
+      await deleteSecrets(sql, orderId);
       const { sendReceipt } = await import("./orders.server");
       await sendReceipt(sql, orderId);
       await notifyOrder(orderId, "auto_done");
@@ -141,11 +145,22 @@ async function settle(sql: Sql, orderId: string, unitCount: number, by: string) 
   return state;
 }
 
+/** The supplier's answer without anything that may echo the customer's login (ID/PASS games). */
+function scrubRaw(value: unknown, depth = 0): unknown {
+  if (depth > 6 || value == null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((v) => scrubRaw(v, depth + 1));
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([k, v]) =>
+      /pass|pwd|secret|account|login|credential|fields/i.test(k) ? [k, "[removed]"] : [k, scrubRaw(v, depth + 1)],
+    ),
+  );
+}
+
 async function saveResult(sql: Sql, attemptId: number, result: SupplierResult) {
   await sql`
     update supplier_orders set status = ${result.state}, supplier_ref = coalesce(${result.supplierRef ?? null}, supplier_ref),
       cost = coalesce(${result.cost ?? null}, cost), message = ${result.message?.slice(0, 300) ?? null},
-      response = ${result.raw === undefined ? null : JSON.stringify(result.raw).slice(0, 8000)}::jsonb,
+      response = ${result.raw === undefined ? null : JSON.stringify(scrubRaw(result.raw)).slice(0, 8000)}::jsonb,
       updated_at = now()
     where id = ${attemptId}
   `;
@@ -217,6 +232,23 @@ export async function runFulfil(orderId: string, trigger: "auto" | "admin", by: 
     return { ok: false, error: "credit" };
   }
 
+  // ID/PASS games: the real password comes from order_secrets, only for the supplier call.
+  const masked = todo.some((u) => u.target.kind === "uid" && u.target.fields.some((f) => f.value === SECRET_MASK));
+  const secrets = masked ? await readSecrets(sql, orderId) : null;
+  const unmasked = new Map<FulfilUnit, { label: string; value: string }[]>();
+  for (const u of todo) {
+    if (u.target.kind !== "uid") continue;
+    const fields = unmask(u.gameId, u.target.fields, secrets);
+    if (fields) unmasked.set(u, fields);
+  }
+  if (masked && (!secrets || unmasked.size < todo.filter((u) => u.target.kind === "uid").length)) {
+    await sql`update orders set fulfil_state = 'failed', updated_at = now() where id = ${orderId}`;
+    if (row.fulfil_state !== "failed") {
+      await notifyOrder(orderId, "auto_fail", { todo: "ไม่พบรหัสผ่านเกมของออเดอร์นี้ (ถูกลบแล้ว) ทักลูกค้าแล้วเติมเอง" });
+    }
+    return { ok: false, error: "target" };
+  }
+
   let sent = 0;
   for (const unit of todo) {
     // Claim the pack first. The partial unique index refuses a second live row,
@@ -238,7 +270,10 @@ export async function runFulfil(orderId: string, trigger: "auto" | "admin", by: 
       result = await supplier.placeOrder({
         ref: claim.request_ref,
         productCode: codes.get(unit.packageId) ?? "",
-        target: unit.target,
+        target:
+          unit.target.kind === "uid"
+            ? { kind: "uid", fields: unmasked.get(unit) ?? unit.target.fields }
+            : unit.target,
       });
     } catch (error) {
       console.error("[fulfil] place order failed", String((error as Error)?.message ?? error).slice(0, 200));
