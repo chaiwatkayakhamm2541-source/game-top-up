@@ -21,6 +21,19 @@ and other agents (Codex, Cursor) follow the same rules.
   admins) belongs in the database with an /admin editor, not in code.
 - Report progress with a percentage and the current step.
 
+## Memory and agent team
+
+- **`.claude/MEMORY.md`** holds the owner's preferences and corrections. Read it
+  with this file before any work. When the owner corrects you or states a
+  preference, add a dated line there in the same change (rules at its top).
+- Agents in `.claude/agents/` (Claude Code picks them up automatically):
+  - `qa-reviewer`: runs the checks and tries the flow before work is called done.
+  - `security-reviewer`: before merging anything touching payments, slips,
+    wallet, SuperSix, orders, admin, auth, cron or env.
+  - `content-writer`: Thai captions, promotions, notice bar text.
+- Workflow for a change: build → `qa-reviewer` → `security-reviewer` when money
+  or access is touched → pull request for the owner.
+
 ## Stack
 
 - TanStack Start (React 19, file routes in `src/routes/`), Vite, Tailwind v4.

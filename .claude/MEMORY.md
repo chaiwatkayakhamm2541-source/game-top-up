@@ -1,0 +1,41 @@
+# Owner memory (ความจำของร้าน)
+
+Things the owner corrected or asked for, so no agent has to be told twice.
+`AGENTS.md` says **how the shop is built**; this file says **what the owner
+likes and dislikes**. Read both before any work.
+
+## How to use this file
+
+- When the owner corrects your work or states a preference, add one line under
+  the right heading **in the same change**: `- YYYY-MM-DD: what to do (why, if said)`.
+- One fact per line, short, in the owner's words where possible (Thai is fine).
+- If a new line contradicts an old one, replace the old one: the newest wins.
+- Never put secrets, keys, account numbers or customer data here (the repo is
+  readable by others).
+- Facts about code (files, tables, flows) go in `AGENTS.md`, not here.
+
+## Communication
+
+- 2026-12-09: ตอบเป็นภาษาไทยเท่านั้น
+- 2026-12-09: รายงานความคืบหน้าเป็น % และบอกขั้นตอนที่กำลังทำ
+- 2026-12-09: อธิบายแบบคนไม่ใช่โปรแกรมเมอร์ บอกสิ่งที่เจ้าของต้องกดเองให้ชัดเป็นข้อๆ
+
+## Business goals
+
+- 2026-12-09: อยากให้ร้านทำงานเองให้มากที่สุด เจ้าของดูแลน้อยที่สุด
+- 2026-12-09: การส่งของอัตโนมัติรอ API key จาก SuperSix (โค้ดเตรียมไว้แล้ว)
+- 2026-12-09: ช่องทางรับเงิน: เลขบัญชีธนาคาร, PromptPay, TrueMoney
+- 2026-12-09: เพิ่มเกมใหม่เรื่อยๆ
+
+## Design and wording
+
+- (owner's design picks are recorded with dates in AGENTS.md; add new likes/dislikes here)
+
+## Money and safety rules
+
+- Admin ticks "เงินเข้าแล้ว" before `done` stays the rule until the owner says otherwise.
+- Every change goes through a pull request; never push straight to `main`.
+
+## Things the owner said no to
+
+- No CAPTCHA / "are you human" checks (2026-12-07).
