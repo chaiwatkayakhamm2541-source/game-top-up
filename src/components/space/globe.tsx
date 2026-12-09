@@ -1,4 +1,3 @@
-import rCoinUrl from "@/assets/r-coin.svg?inline";
 import { useEffect, useRef } from "react";
 
 /**
@@ -140,6 +139,9 @@ export function Meteors() {
 /** The shop's R coin (2.5D gold R with two bars). */
 // Imported (not /public) so Vite inlines it as a data URL: the coin shows with
 // the first HTML, with no extra request (owner: it did not show on a slow load).
+/** R coin icon: the owner's own coin art (2026-12-09), background removed. Versioned file: add -v2, don't overwrite. */
+const rCoinUrl = "/brand/rcoin-v1-128.webp";
+
 export function RCoin({ size = 30, className = "" }: { size?: number; className?: string }) {
-  return <img src={rCoinUrl} alt="R coin" width={size} height={size} className={`r-coin ${className}`} />;
+  return <img src={rCoinUrl} alt="R coin" width={size} height={size} className={`r-coin ${className}`} decoding="async" />;
 }

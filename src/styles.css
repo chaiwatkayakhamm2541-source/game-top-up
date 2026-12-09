@@ -2111,11 +2111,17 @@ body { background: none; }
 
 /* ---- Pack card pictures (owner 2026-12-08): token / coupon art, more cards as the price rises ---- */
 .package-art { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; margin: -.25rem 0 .1rem;
-  transition: transform .2s ease; pointer-events: none; }
-.package:hover .package-art, .package.is-selected .package-art { transform: translateY(-2px) scale(1.04); }
+  pointer-events: none; transform-origin: 50% 80%;
+  filter: drop-shadow(0 6px 10px #000a) drop-shadow(0 0 14px #9fd8ff14);
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1.2), filter .25s ease; }
+/* Owner 2026-12-09: picture pops out in 2.5D on hover / tap, faint soft shadow round the card edges */
+.package:has(.package-art) { box-shadow: inset 0 0 22px #0000008c, inset 0 0 0 1px #ffffff0a; perspective: 600px; }
+.package:hover .package-art, .package:active .package-art, .package.is-selected .package-art {
+  transform: translateY(-6px) scale(1.09) rotateX(10deg);
+  filter: drop-shadow(0 14px 14px #000c) drop-shadow(0 0 18px #9fd8ff33); }
 .package-image-cell { display: flex; align-items: center; gap: .35rem; min-width: 0; }
 .package-image-cell img { width: 40px; height: 30px; object-fit: contain; flex: none; background: #0b0f19; border-radius: 4px; }
-@media (prefers-reduced-motion: reduce) { .package-art { transition: none; } .package:hover .package-art, .package.is-selected .package-art { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .package-art { transition: none; } .package:hover .package-art, .package:active .package-art, .package.is-selected .package-art { transform: none; } }
 
 /* ===== R coin amount (owner 2026-12-09): coin as tall as the digits, smaller header + balance cards, long amounts end in "…" ===== */
 .rcoin { display: inline-flex; align-items: center; gap: .2em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 0; max-width: 100%; }
