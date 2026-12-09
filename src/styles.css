@@ -2145,3 +2145,56 @@ a.wallet { min-width: 0; }
 /* the "1 R = 1 บาท" note moves under the balance instead of squeezing a long amount */
 .wallet-balance.balance-card { flex-wrap: wrap; row-gap: .4rem; }
 .wallet-balance.balance-card .wallet-rate { white-space: nowrap; }
+
+/* ===== Layout tidy (owner 2026-12-09: "เมนูเบียดกันเกินไป ... จัดระเบียบให้ดูมาตรฐาน") =====
+   One container for the header, home sections, pages and footer, so every left
+   and right edge lines up. Header: logo + tabs on the left, tools on the right in
+   groups split by thin lines, Facebook at the far right, nothing cut to "…". */
+:root { --gutter: clamp(1rem, 3vw, 2.5rem); --shell-max: 1600px; --shell-w: min(var(--shell-max), 100% - 2 * var(--gutter)); }
+.topbar-inner, .page-inner, .page:not(.page-wide):not(:has(.chat-tab)) { width: var(--shell-w); }
+.space-hero { padding-inline: max(var(--gutter), (100% - var(--shell-max)) / 2); }
+
+.topbar-inner { min-height: 68px; padding: .5rem 0; gap: clamp(.75rem, 1.6vw, 1.75rem); flex-wrap: nowrap; }
+.topbar .brand { flex: none; margin-right: clamp(0rem, .6vw, .5rem); }
+.brand-logo-full { height: 54px; margin: 0; }
+.topnav { flex: 0 1 auto; min-width: 0; gap: .35rem; }
+.topnav a { min-height: 40px; padding-inline: .9rem; }
+.topbar-tools { margin-left: auto; flex: none; gap: .6rem; }
+.topbar-tools > * { flex-shrink: 0; }
+.tool-sep { width: 1px; height: 24px; background: #ffffff24; }
+.topbar a.wallet { min-width: max-content; }
+.topbar .wallet .rcoin { max-width: none; }
+.topbar .wallet .rcoin .amount { overflow: visible; }
+.topbar .account-chip { gap: .55rem; }
+.topbar .account-name { max-width: 9rem; }
+.topbar .account-out { padding: 0; font-size: .9rem; }
+.topbar .lang-btn { min-width: 36px; height: 32px; padding: 0 .45rem; }
+.topbar .fb-btn { width: 36px; height: 36px; }
+.topbar .fb-btn svg { width: 18px; height: 18px; }
+
+/* Tighter widths: drop the account name, then the tab icons, then the dividers. */
+@media (width < 1360px) { .topbar .account-name { display: none; } }
+@media (width < 1240px) { .topnav-ico { display: none; } .topnav a { padding-inline: .75rem; } }
+@media (width < 1060px) { .tool-sep:not(.tool-sep-fb) { display: none; } .topbar-tools { gap: .45rem; } .topnav a { padding-inline: .6rem; font-size: .88rem; } }
+/* Tablets: logo + tools on the first row, the tabs on a second row that scrolls sideways. */
+@media (760px <= width < 1000px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: .45rem; padding-bottom: .55rem; }
+  .topnav { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; margin: 0; }
+  .topnav a { flex: none; }
+}
+@media (width < 760px) {
+  .topbar-inner { min-height: 58px; gap: .5rem; }
+  .brand-logo-full { height: 42px; }
+  .tool-sep { display: none; }
+  .topbar-tools { gap: .4rem; }
+}
+
+/* Footer: same container as the rest, links in one even row. */
+.footer { padding: 1.4rem var(--gutter); gap: .6rem 1.5rem; }
+@media (width < 400px) {
+  .topbar-inner { gap: .35rem; }
+  .topbar-tools { gap: .3rem; }
+  .brand-logo-full { height: 36px; }
+  .topbar .fb-btn { width: 32px; height: 32px; }
+  .topbar .lang-btn { min-width: 30px; height: 30px; padding: 0 .3rem; font-size: .75rem; }
+}

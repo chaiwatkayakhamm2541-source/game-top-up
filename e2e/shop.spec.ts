@@ -41,7 +41,7 @@ test.describe("หน้าร้าน (ดูอย่างเดียว �
     await expect(uid).toBeVisible();
     await uid.fill("123456789012");
     await page.locator(".confirm-check input").check();
-    const closed = page.locator(".order-form").getByText("ร้านปิด");
+    const closed = page.locator(".order-form").getByText("ร้านปิด").first();
     test.skip(await closed.isVisible(), "shop is closed right now (23:00-02:00 Bangkok)");
     await page.getByRole("button", { name: /ถัดไป: โอนเงิน/ }).click();
     await expect(page.getByText("เข้าสู่ระบบก่อนโอน")).toBeVisible();
@@ -114,7 +114,7 @@ test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพ
     await page.locator(".package").first().click();
     await page.locator(".order-form .field input").first().fill("123456789012");
     await page.locator(".confirm-check input").check();
-    test.skip(await page.locator(".order-form").getByText("ร้านปิด").isVisible(), "shop is closed right now");
+    test.skip(await page.locator(".order-form").getByText("ร้านปิด").first().isVisible(), "shop is closed right now");
     await page.getByRole("button", { name: /ถัดไป: โอนเงิน/ }).click();
     // Pay step: the PromptPay QR for the pack price (made-up PromptPay number, nothing is paid).
     await expect(page.locator(".pay-qr-card img").first()).toBeVisible();
