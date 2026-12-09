@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { LoginLink } from "@/components/login-link";
 import { ShopShell } from "@/components/shop-shell";
 import { RCoin } from "@/components/space/globe";
+import { RCoinAmount } from "@/components/rcoin-amount";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { BUSY_TEXT } from "@/lib/rate-limit";
@@ -80,11 +81,10 @@ function WalletPage() {
     <ShopShell>
       <h1 className="section-title">{tx("เติม R coin", "Top up R coin")}</h1>
       <form className="card wallet-card" onSubmit={onSubmit}>
-        <div className="wallet-balance">
-          <RCoin size={44} />
+        <div className="wallet-balance balance-card">
           <span>
             <small className="muted">{tx("ยอดคงเหลือ", "Balance")}</small>
-            <b>{money(wallet?.balance ?? 0)}</b>
+            <RCoinAmount>{money(wallet?.balance ?? 0)}</RCoinAmount>
           </span>
           <small className="muted wallet-rate">{tx("1 R = 1 บาท", "1 R = 1 baht")}</small>
         </div>

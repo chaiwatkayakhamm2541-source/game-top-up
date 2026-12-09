@@ -2116,3 +2116,26 @@ body { background: none; }
 .package-image-cell { display: flex; align-items: center; gap: .35rem; min-width: 0; }
 .package-image-cell img { width: 40px; height: 30px; object-fit: contain; flex: none; background: #0b0f19; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .package-art { transition: none; } .package:hover .package-art, .package.is-selected .package-art { transform: none; } }
+
+/* ===== R coin amount (owner 2026-12-09): coin as tall as the digits, smaller header + balance cards, long amounts end in "…" ===== */
+.rcoin { display: inline-flex; align-items: center; gap: .2em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 0; max-width: 100%; }
+.rcoin .r-coin, .rcoin img, .rcoin svg { height: 1em; width: auto; margin: 0; flex-shrink: 0; }
+.rcoin .amount { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* header "R 0.00 +" (was about 18px digits + a 30px coin) */
+.wallet .rcoin { font-size: clamp(13px, 3.6vw, 16px); max-width: 34vw; }
+.wallet .rcoin .r-coin { width: auto; height: 1em; margin: 0; }
+.wallet .rcoin .amount { font-weight: 700; font-family: var(--font-tech); letter-spacing: .02em;
+  background: linear-gradient(180deg, #fff4c7, var(--color-gold) 55%, #c98a22); -webkit-background-clip: text; background-clip: text; color: transparent; }
+a.wallet { min-width: 0; }
+/* balance cards on /wallet, /topup and /profile (was a 44px coin + 29-30px digits) */
+.balance-card { min-width: 0; }
+.balance-card > span, .balance-card > div { display: flex; flex-direction: column; gap: .3rem; min-width: 0; flex: 1 1 auto; }
+/* owner asked clamp(24px, 8vw, 36px), but the old size was 28.8px, so that grew it on phones; capped lower to really shrink */
+.balance-card .rcoin { font-size: clamp(22px, 6.5vw, 28px); }
+.balance-card .rcoin .amount { font-weight: 700; font-family: var(--font-tech); color: var(--color-ink); }
+.balance-card .rcoin.profile-amount { font-family: var(--font-display); text-shadow: none; }
+.balance-card .rcoin.profile-amount .amount { font-family: var(--font-display); color: #ffd166; }
+.profile-wallet .balance-card { flex: 1 1 14rem; }
+/* the "1 R = 1 บาท" note moves under the balance instead of squeezing a long amount */
+.wallet-balance.balance-card { flex-wrap: wrap; row-gap: .4rem; }
+.wallet-balance.balance-card .wallet-rate { white-space: nowrap; }

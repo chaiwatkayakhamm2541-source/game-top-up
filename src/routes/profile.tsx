@@ -5,7 +5,7 @@ import { ShopShell } from "@/components/shop-shell";
 import { LoginLink } from "@/components/login-link";
 import { PasswordField } from "@/components/auth-panel";
 import { NumberTicker } from "@/components/magic/number-ticker";
-import { RCoin } from "@/components/space/globe";
+import { RCoinAmount } from "@/components/rcoin-amount";
 import { authClient } from "@/lib/auth/client";
 import { SignOutButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -603,11 +603,12 @@ function WalletCard() {
   const balance = useWalletBalance();
   return (
     <section className="card profile-card profile-wallet">
-      <div className="profile-balance">
-        <RCoin size={44} />
+      <div className="profile-balance balance-card">
         <div>
           <small className="muted">{tx("ยอด R coin", "R coin balance")}</small>
-          <NumberTicker value={balance} className="profile-amount" />
+          <RCoinAmount className="profile-amount">
+            <NumberTicker value={balance} />
+          </RCoinAmount>
         </div>
       </div>
       <Link to="/wallet" className="btn btn-primary">

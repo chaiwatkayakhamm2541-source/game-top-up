@@ -4,7 +4,7 @@ import { LoginLink } from "@/components/login-link";
 import { RocketCountdown } from "@/components/magic/rocket-countdown";
 import { NotFoundPage } from "@/components/not-found";
 import { ShopShell } from "@/components/shop-shell";
-import { RCoin } from "@/components/space/globe";
+import { RCoinAmount } from "@/components/rcoin-amount";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { BUSY_TEXT } from "@/lib/rate-limit";
@@ -115,11 +115,10 @@ function TopupBody() {
     <>
       <h1 className="section-title">{tx("บัญชี R coin", "R coin account")}</h1>
       <section className="card wallet-card">
-        <div className="wallet-balance">
-          <RCoin size={44} />
+        <div className="wallet-balance balance-card">
           <span>
             <small className="muted">{tx("ยอดคงเหลือ", "Balance")}</small>
-            <b>{money(view.balance)}</b>
+            <RCoinAmount>{money(view.balance)}</RCoinAmount>
           </span>
           <small className="muted wallet-rate">{view.id}</small>
         </div>
