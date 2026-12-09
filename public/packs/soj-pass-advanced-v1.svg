@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150" width="400" height="300"><defs>
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#3ee08a" stop-opacity=".5"/>
+    <stop offset=".6" stop-color="#3ee08a" stop-opacity=".1"/>
+    <stop offset="1" stop-color="#3ee08a" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="floor" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#000" stop-opacity=".55"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <symbol id="spark" viewBox="-10 -10 20 20">
+    <path d="M0-10C1 -2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z" fill="#fff"/>
+  </symbol>
+  <radialGradient id="jdTop" cx="34%" cy="26%" r="80%">
+    <stop offset="0" stop-color="#eafff0"/><stop offset=".22" stop-color="#8ff0b6"/>
+    <stop offset=".55" stop-color="#26b870"/><stop offset="1" stop-color="#0a6136"/>
+  </radialGradient>
+  <linearGradient id="jdSide" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#06401f"/><stop offset=".45" stop-color="#14864f"/><stop offset="1" stop-color="#063a1d"/>
+  </linearGradient>
+  <linearGradient id="jdHole" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#021a0c"/><stop offset=".6" stop-color="#0b4f2c"/><stop offset="1" stop-color="#3fcf86"/>
+  </linearGradient>
+  <linearGradient id="jdGold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#e0aa3e"/><stop offset="1" stop-color="#8a5a12"/>
+  </linearGradient>
+  <symbol id="jade" viewBox="-22 -16 44 32" overflow="visible">
+    <ellipse cx="0" cy="4.2" rx="20" ry="11" fill="#000" opacity=".28"/>
+    <ellipse cx="0" cy="3.4" rx="20" ry="11" fill="url(#jdSide)"/>
+    <ellipse cx="0" cy="0" rx="20" ry="11" fill="url(#jdTop)" stroke="url(#jdGold)" stroke-width=".7"/>
+    <ellipse cx="0" cy=".5" rx="14.6" ry="7.9" fill="none" stroke="#dcffe8" stroke-opacity=".35" stroke-width=".7"/>
+    <ellipse cx="0" cy="0" rx="14.6" ry="7.9" fill="none" stroke="#07502b" stroke-opacity=".55" stroke-width="1.1"/>
+    <circle cx="17.40" cy="0.00" r=".75" fill="#06482a" opacity=".55"/><circle cx="15.68" cy="4.12" r=".75" fill="#06482a" opacity=".55"/><circle cx="10.85" cy="7.43" r=".75" fill="#06482a" opacity=".55"/><circle cx="3.87" cy="9.26" r=".75" fill="#06482a" opacity=".55"/><circle cx="-3.87" cy="9.26" r=".75" fill="#06482a" opacity=".55"/><circle cx="-10.85" cy="7.43" r=".75" fill="#06482a" opacity=".55"/><circle cx="-15.68" cy="4.12" r=".75" fill="#06482a" opacity=".55"/><circle cx="-17.40" cy="0.00" r=".75" fill="#06482a" opacity=".55"/><circle cx="-15.68" cy="-4.12" r=".75" fill="#06482a" opacity=".55"/><circle cx="-10.85" cy="-7.43" r=".75" fill="#06482a" opacity=".55"/><circle cx="-3.87" cy="-9.26" r=".75" fill="#06482a" opacity=".55"/><circle cx="3.87" cy="-9.26" r=".75" fill="#06482a" opacity=".55"/><circle cx="10.85" cy="-7.43" r=".75" fill="#06482a" opacity=".55"/><circle cx="15.68" cy="-4.12" r=".75" fill="#06482a" opacity=".55"/>
+    <ellipse cx="0" cy="0" rx="5.8" ry="3.1" fill="url(#jdHole)" stroke="url(#jdGold)" stroke-width=".6"/>
+    <path d="M-16.5-3.2A18.5 9.6 0 0 1 2-10.4" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M9.5 7.6A17 9 0 0 0 16.8 3" fill="none" stroke="#c8ffdc" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>
+  </symbol>
+
+  <linearGradient id="pFaceJade" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1f8a5a"/><stop offset=".55" stop-color="#0d4f33"/><stop offset="1" stop-color="#062b1c"/>
+  </linearGradient>
+  <linearGradient id="pFaceSteel" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#5d7387"/><stop offset=".55" stop-color="#2a3a4c"/><stop offset="1" stop-color="#141d28"/>
+  </linearGradient>
+  <linearGradient id="pFaceGold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#5a3d0e"/><stop offset=".5" stop-color="#2a1a06"/><stop offset="1" stop-color="#120a02"/>
+  </linearGradient>
+  <linearGradient id="pRimSteel" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#f4f8ff"/><stop offset=".45" stop-color="#9fb2c6"/><stop offset="1" stop-color="#4b5c70"/>
+  </linearGradient>
+  <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/>
+    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <clipPath id="pClip"><rect x="-26" y="-36" width="52" height="72" rx="5"/></clipPath>
+  <symbol id="sword" viewBox="-6 -30 12 60" overflow="visible">
+    <path d="M0-28 2.4-22V12H-2.4V-22Z" fill="#eef6ff" stroke="#6b7f94" stroke-width=".5"/>
+    <path d="M0-26V11" stroke="#9fb2c6" stroke-width=".6"/>
+    <path d="M-8 12H8L7 15H-7Z" fill="url(#jdGold)"/>
+    <rect x="-1.6" y="15" width="3.2" height="9" fill="#3a2410"/>
+    <circle cx="0" cy="26" r="2.4" fill="url(#jdGold)"/>
+  </symbol>
+</defs><ellipse cx="100" cy="78" rx="80" ry="60" fill="url(#glow)"/><ellipse cx="100" cy="134" rx="70" ry="9" fill="url(#floor)"/><g transform="translate(78 80) rotate(-14) scale(1.0)"><rect x="-27" y="-37" width="54" height="76" rx="6" fill="#000" opacity=".35" transform="translate(1.5 2)"/><rect x="-27" y="-37" width="54" height="76" rx="6" fill="url(#pRimSteel)"/><rect x="-24.5" y="-34.5" width="49" height="71" rx="4.5" fill="url(#pFaceSteel)"/><rect x="-21.5" y="-31.5" width="43" height="65" rx="3" fill="none" stroke="url(#pRimSteel)" stroke-opacity=".7" stroke-width=".7"/><circle cx="0" cy="-4" r="17" fill="none" stroke="#bfd0e2" stroke-opacity=".5" stroke-width=".8"/><use href="#sword" x="-6" y="-30" width="12" height="52" transform="translate(0 -4) scale(.95)"/><text x="0" y="29" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="6.5" letter-spacing="1" fill="#e6eef8">PASS</text><g clip-path="url(#pClip)"><rect x="-40" y="-50" width="14" height="110" fill="url(#shine)" transform="rotate(24)"/></g></g><g transform="translate(112 74) rotate(6) scale(1.18)"><rect x="-27" y="-37" width="54" height="76" rx="6" fill="#000" opacity=".35" transform="translate(1.5 2)"/><rect x="-27" y="-37" width="54" height="76" rx="6" fill="url(#jdGold)"/><rect x="-24.5" y="-34.5" width="49" height="71" rx="4.5" fill="url(#pFaceGold)"/><rect x="-21.5" y="-31.5" width="43" height="65" rx="3" fill="none" stroke="url(#jdGold)" stroke-opacity=".7" stroke-width=".7"/><circle cx="0" cy="-4" r="18" fill="#0d4f33" stroke="url(#jdGold)" stroke-width="1.2"/><use href="#sword" x="-6" y="-30" width="12" height="52" transform="translate(0 -4) rotate(-35) scale(.9)"/><use href="#sword" x="-6" y="-30" width="12" height="52" transform="translate(0 -4) rotate(35) scale(.9)"/><path d="M-7-27-4-33 0-28 4-33 7-27Z" fill="url(#jdGold)"/><text x="0" y="29" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="6.5" letter-spacing="1" fill="#ffe39a">PASS+</text><g clip-path="url(#pClip)"><rect x="-40" y="-50" width="14" height="110" fill="url(#shine)" transform="rotate(24)"/></g></g><use href="#jade" x="-18.0" y="-13.1" width="36.0" height="26.2" transform="translate(152.0 118.0) rotate(12)"/><use href="#spark" x="160" y="20" width="13" height="13" opacity=".9"/><use href="#spark" x="36" y="34" width="9" height="9" opacity=".9"/><use href="#spark" x="150" y="60" width="6" height="6" opacity=".9"/></svg>
