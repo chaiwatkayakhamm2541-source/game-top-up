@@ -1,4 +1,6 @@
-# Checks the SuperSix supplier rate every 15 minutes by calling the live site.
+# Checks the SuperSix supplier rate every hour by calling the live site.
+# Hourly, not every 15 min (owner 2026-12-09): a private repo gets 2,000 free
+# Actions minutes a month and every 15 min would use about 2,900.
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
 #   SITE_URL     e.g. https://game-top-up-eosin.vercel.app
 #   CRON_SECRET  the same value as CRON_SECRET in Vercel's environment variables
@@ -6,7 +8,7 @@ name: Supplier rate sync
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
 
 permissions: {}

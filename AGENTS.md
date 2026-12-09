@@ -113,7 +113,7 @@ Costs never reach customers or the public catalog.
 
 Supplier rate: `/api/cron/supplier-rate` (Bearer `CRON_SECRET`) reads SuperSix
 `reseller_rate` (baht per Razer Gold, treated as baht per USD) and writes
-`usdRate`. Runs every 15 min from GitHub Actions and daily from Vercel Cron.
+`usdRate`. Runs every hour from GitHub Actions (owner 2026-12-09: hourly to stay inside the private repo's free Actions minutes) and daily from Vercel Cron.
 Changes over 15% wait for an admin; a rate an admin types stays until the
 supplier changes again. Every change is logged in `supplier_rate_changes` and
 shown as a banner in /admin until acknowledged.
