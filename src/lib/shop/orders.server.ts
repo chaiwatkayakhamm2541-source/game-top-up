@@ -118,19 +118,37 @@ function hideCosts(order: Order): Order {
   });
 }
 
-async function userEmail(userId: string) {
+/**
+ * The caller's email, but only once it is confirmed (Google sign-ins are, email
+ * + password accounts after the confirmation link). Security review 2026-12-09:
+ * admin rights go by email, so an unconfirmed address must never count, or
+ * anyone could register an admin's email before the admin does.
+ * Local dev without SMTP and off Vercel production has no way to confirm, so
+ * there any account counts as before.
+ */
+async function adminCandidateEmail(userId: string) {
   const sql = await getSql();
-  const rows = await sql<{ email: string }>`select email from "user" where id = ${userId}`;
-  return rows[0]?.email ?? null;
+  const rows = await sql<{ email: string; emailVerified: boolean }>`
+    select email, "emailVerified" from "user" where id = ${userId}
+  `;
+  const row = rows[0];
+  if (!row) return null;
+  if (row.emailVerified || !mustConfirmAdminEmail()) return row.email;
+  return null;
 }
 
-/** Admins: ADMIN_EMAILS in .env plus emails added in /admin. */
+function mustConfirmAdminEmail() {
+  const smtp = Boolean(process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim());
+  return smtp || process.env.VERCEL_ENV === "production";
+}
+
+/** Admins: ADMIN_EMAILS in .env plus emails added in /admin, confirmed emails only. */
 export async function isAdminUser(userId: string) {
-  return isAdminEmail(await userEmail(userId));
+  return isAdminEmail(await adminCandidateEmail(userId));
 }
 
 export async function requireAdmin(userId: string) {
-  const email = await userEmail(userId);
+  const email = await adminCandidateEmail(userId);
   if (!(await isAdminEmail(email))) throw new Error("Forbidden");
   return email as string;
 }

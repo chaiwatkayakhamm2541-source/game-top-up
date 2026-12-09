@@ -96,7 +96,35 @@ export async function sendPasswordResetEmail(to: string, name: string | null, ur
   await getTransport().sendMail({ ...envelope(shop), to, subject, text, html: htmlPage(subject, html) });
 }
 
-export type ReceiptLine = { label: string; detail: { label: string; value: string; link?: boolean }[]; price: number };
+/**
+ * "Confirm your email" link (security review 2026-12-09). Sent after sign-up,
+ * and again when an unconfirmed account tries to sign in. Admin rights only
+ * count for confirmed emails, so nobody can register an admin's address.
+ */
+export async function sendVerificationEmail(to: string, name: string | null, url: string): Promise<void> {
+  if (!mailConfigured()) throw new Error("Email sender is not configured (SMTP_USER / SMTP_PASS)");
+  const shop = await shopName();
+  const hello = name ? `สวัสดีคุณ ${name}` : "สวัสดีครับ";
+  const text = [
+    hello,
+    "",
+    `กดลิงก์นี้เพื่อยืนยันอีเมลของบัญชี ${shop} แล้วเข้าสู่ระบบได้เลย:`,
+    url,
+    "",
+    "ถ้าคุณไม่ได้สมัคร ไม่ต้องทำอะไร",
+  ].join("\n");
+  const html = `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;background:#1a1c20;color:#fff;border-radius:12px">
+<h2 style="margin:0 0 12px;color:#fff">${escapeHtml(shop)}</h2>
+<p>${escapeHtml(hello)}</p>
+<p>กดปุ่มด้านล่างเพื่อยืนยันอีเมล แล้วเข้าสู่ระบบได้เลย</p>
+<p style="text-align:center;margin:24px 0"><a href="${escapeHtml(url)}" style="background:#dc2638;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold">ยืนยันอีเมล</a></p>
+<p style="color:#babdc4;font-size:13px">ถ้าคุณไม่ได้สมัคร ไม่ต้องทำอะไร</p>
+</div>`;
+  const subject = `ยืนยันอีเมล · ${shop}`;
+  await getTransport().sendMail({ ...envelope(shop), to, subject, text, html: htmlPage(subject, html) });
+}
+
+export type ReceiptLine ={ label: string; detail: { label: string; value: string; link?: boolean }[]; price: number };
 
 const baht = (n: number) => `฿${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 

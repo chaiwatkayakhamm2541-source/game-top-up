@@ -38,7 +38,7 @@ import { Pool } from "pg";
 import { ensureDbReady, getPglite } from "../db";
 import { createResilientPool } from "../pg-pool.server";
 import { emailAndPasswordEnabled } from "./email-password";
-import { sendPasswordResetEmail } from "./mailer.server";
+import { mailConfigured, sendPasswordResetEmail, sendVerificationEmail } from "./mailer.server";
 import { GATE_PROVIDER_ID, gateIdentitySessions } from "./gate-session.server";
 import { GROK_PROVIDERS } from "./providers";
 import { pgliteDialect } from "./pglite-dialect";
@@ -254,9 +254,10 @@ export const auth = betterAuth({
         "google",
         GATE_PROVIDER_ID,
       ],
-      // X's synthetic email is never "verified", so don't gate linking on the
-      // local user's email-verified state.
-      requireLocalEmailVerified: false,
+      // Security review 2026-12-09: only link a Google sign-in into an account
+      // whose email was confirmed. Otherwise someone could register a
+      // customer's email with a password first and later share their account.
+      requireLocalEmailVerified: true,
     },
   },
 
@@ -280,9 +281,32 @@ export const auth = betterAuth({
     ? {
         emailAndPassword: {
           enabled: true,
+          // Security review 2026-12-09: new email/password accounts must click
+          // the link in a confirmation email before they can sign in. Only when
+          // SMTP is set (Vercel); local dev / e2e without SMTP stays open.
+          requireEmailVerification: mailConfigured(),
           resetPasswordTokenExpiresIn: 60 * 60,
+          // A new password signs out every other device (security review 2026-12-09).
+          revokeSessionsOnPasswordReset: true,
           sendResetPassword: async ({ user, url }: { user: { email: string; name?: string | null }; url: string }) => {
             await sendPasswordResetEmail(user.email, user.name ?? null, url);
+          },
+        },
+      }
+    : {}),
+
+  // Confirmation email for email/password accounts (see `requireEmailVerification`).
+  // Sent on sign-up, and again when an unconfirmed account tries to sign in, so
+  // customers who registered before this change can confirm on their next visit.
+  ...(emailAndPasswordEnabled && mailConfigured()
+    ? {
+        emailVerification: {
+          sendOnSignUp: true,
+          sendOnSignIn: true,
+          autoSignInAfterVerification: true,
+          expiresIn: 60 * 60 * 24,
+          sendVerificationEmail: async ({ user, url }: { user: { email: string; name?: string | null }; url: string }) => {
+            await sendVerificationEmail(user.email, user.name ?? null, url);
           },
         },
       }
@@ -304,6 +328,7 @@ export const auth = betterAuth({
       "/sign-up/email": { window: 900, max: 5 },
       // Each one sends a Gmail email (Gmail allows ~500 a day).
       "/request-password-reset": { window: 900, max: 3 },
+      "/send-verification-email": { window: 900, max: 3 },
       "/reset-password": { window: 600, max: 10 },
     },
   },

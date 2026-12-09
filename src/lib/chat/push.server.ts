@@ -80,12 +80,17 @@ async function send(rows: SubRow[], message: PushMessage) {
 export async function pushToAdmins(message: PushMessage) {
   if (!configured()) return { sent: 0, failed: 0 };
   const sql = await getSql();
-  const rows = await sql<SubRow & { email: string | null }>`
-    select s.endpoint, s.p256dh, s.auth, u.email from push_subscriptions s join "user" u on u."id" = s.user_id
+  const rows = await sql<SubRow & { user_id: string }>`
+    select s.endpoint, s.p256dh, s.auth, s.user_id from push_subscriptions s
   `;
-  const { isAdminEmail } = await import("@/lib/shop/store.server");
+  // Same admin rule as everywhere else (confirmed emails only, security review 2026-12-09).
+  const { isAdminUser } = await import("@/lib/shop/orders.server");
   const allowed: SubRow[] = [];
-  for (const row of rows) if (await isAdminEmail(row.email)) allowed.push(row);
+  const isAdmin = new Map<string, boolean>();
+  for (const row of rows) {
+    if (!isAdmin.has(row.user_id)) isAdmin.set(row.user_id, await isAdminUser(row.user_id));
+    if (isAdmin.get(row.user_id)) allowed.push(row);
+  }
   return send(allowed, message);
 }
 
