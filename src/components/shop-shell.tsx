@@ -7,7 +7,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import { useIsAdmin } from "@/lib/shop/use-admin";
-import { RCoin } from "@/components/space/globe";
+import { RCoinAmount } from "@/components/rcoin-amount";
 import { CartButton } from "@/components/cart-button";
 import { MobileTabBar } from "@/components/mobile-tabbar";
 import { NumberTicker } from "@/components/magic/number-ticker";
@@ -168,10 +168,9 @@ function WalletButton() {
   const balance = useWalletBalance();
   return (
     <Link to="/wallet" className="wallet" aria-label={tx(`R coin ${balance.toFixed(2)} · เติมเครดิต`, `R coin ${balance.toFixed(2)} · top up`)}>
-      <RCoin size={30} />
-      <b>
+      <RCoinAmount>
         <NumberTicker value={balance} />
-      </b>
+      </RCoinAmount>
       <span className="wallet-plus" aria-hidden="true">
         +
       </span>
