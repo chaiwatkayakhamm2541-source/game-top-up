@@ -31,6 +31,9 @@ and other agents (Codex, Cursor) follow the same rules.
   - `security-reviewer`: before merging anything touching payments, slips,
     wallet, SuperSix, orders, admin, auth, cron or env.
   - `content-writer`: Thai captions, promotions, notice bar text.
+- Skills in `.claude/skills/` (owner types the slash command):
+  `/add-game` new game + packs, `/set-price` prices from cost, `/promo` posts
+  and notices, `/shop-check` read-only health check of the live shop.
 - Workflow for a change: build → `qa-reviewer` → `security-reviewer` when money
   or access is touched → pull request for the owner.
 
