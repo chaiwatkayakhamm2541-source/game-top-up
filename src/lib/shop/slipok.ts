@@ -88,7 +88,10 @@ export function interpretSlipOk(body: unknown, price: number, promptPayId: strin
     sender: partyName(data.sender as Party | undefined),
     receiver: partyName(receiver),
     receiverAccount,
-    receiverMatch: receiverMatches(text(receiver?.proxy?.value), promptPayId),
+    // PromptPay transfers show the proxy (phone / ID); bank transfers only the account number.
+    receiverMatch:
+      receiverMatches(text(receiver?.proxy?.value), promptPayId) ??
+      receiverMatches(text(receiver?.account?.value), promptPayId),
     transferredAt: text(data.transTimestamp) ?? joinDate(data.transDate, data.transTime),
     checkedAt: now.toISOString(),
   };
@@ -97,6 +100,13 @@ export function interpretSlipOk(body: unknown, price: number, promptPayId: strin
   if (ok) {
     if (base.amount == null || Math.abs(base.amount - price) >= 0.005) return { ...base, result: "amount" };
     if (base.receiverMatch === false) return { ...base, result: "receiver" };
+    // "verified" lets the shop send the top-up with no person looking, so the
+    // money must be shown going to the shop. A real slip to any other account
+    // (e.g. the customer's own second account) must not pass: when the receiver
+    // can't be compared, an admin checks the bank by hand instead.
+    if (base.receiverMatch !== true) {
+      return { ...base, result: "unavailable", message: "SlipOK: receiver not shown, admin checks the bank" };
+    }
     return { ...base, result: "verified" };
   }
   if (code === 1012) return { ...base, result: "duplicate" };
