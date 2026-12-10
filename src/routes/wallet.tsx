@@ -79,6 +79,7 @@ function WalletPage() {
 
   return (
     <ShopShell>
+      <div className="wallet-page">
       <h1 className="section-title">{tx("เติม R coin", "Top up R coin")}</h1>
       <form className="card wallet-card" onSubmit={onSubmit}>
         <div className="wallet-balance balance-card">
@@ -170,6 +171,7 @@ function WalletPage() {
           </ul>
         </section>
       ) : null}
+      </div>
     </ShopShell>
   );
 }
