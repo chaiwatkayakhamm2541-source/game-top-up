@@ -11,6 +11,7 @@ import type { ReceiptLine } from "../auth/mailer.server";
 import type { CreatedTopup } from "./plernpay";
 import { unavailableCheck, type SlipCheck } from "./slipok";
 import type { OrderFulfilState } from "./fulfil";
+import { buildDashboard, type DashLine, type DashOrder, type Dashboard, type DashRange } from "./dashboard";
 import type { CartLine, Order, OrderStatus, OrderView } from "./types";
 
 /** Supplier auto top-up after payment / link (fulfil.server.ts). Never throws. */
@@ -1047,6 +1048,49 @@ export async function salesSummary(): Promise<SalesSummary> {
     months: [...months.entries()].sort(([a], [b]) => (a < b ? 1 : -1)).map(([period, list]) => ({ period, totals: add(list) })),
     topPackages: [...packs.values()].sort((a, b) => b.count - a.count).slice(0, 10),
   };
+}
+
+// ---- dashboard (/admin → แดชบอร์ด) ------------------------------------------
+
+/** Who bought, so repeat buyers can be told apart: the account for web orders, the contact for LINE/Discord. */
+function dashCustomer(row: Row) {
+  if ((row.channel ?? "W") === "W") return row.user_id ? `u:${row.user_id}` : null;
+  const who = (row.customer_contact || row.customer_name || "").trim().toLowerCase();
+  return who ? `${row.channel}:${who}` : null;
+}
+
+function dashLines(o: Order): DashLine[] {
+  if (o.items?.length)
+    return o.items.map((line) => ({
+      gameId: line.gameId,
+      gameName: line.gameName,
+      packageId: line.packageId,
+      packageLabel: line.packageLabel,
+      qty: line.qty,
+      sales: line.qty * line.unitPrice,
+      cost: line.unitCost == null ? null : line.qty * line.unitCost,
+    }));
+  return [
+    { gameId: o.gameId, gameName: o.gameName ?? o.gameId, packageId: o.packageId, packageLabel: o.packageLabel, qty: o.quantity, sales: o.price, cost: o.cost },
+  ];
+}
+
+export async function adminDashboard(userId: string, range: DashRange): Promise<Dashboard> {
+  await requireAdmin(userId);
+  const sql = await getSql();
+  const rows = await sql<Row>`select * from orders where status = 'done' and is_test = false order by created_at`;
+  const orders: DashOrder[] = rows.map((row) => {
+    const o = toOrder(row);
+    return { createdAt: o.createdAt, price: o.price, cost: o.cost, customer: dashCustomer(row), lines: dashLines(o) };
+  });
+  const coins = await sql<{ created_at: string | Date; delta: string; ref: string }>`
+    select created_at, delta, ref from wallet_ledger`;
+  return buildDashboard(
+    orders,
+    coins.map((m) => ({ createdAt: new Date(m.created_at).toISOString(), delta: Number(m.delta), ref: m.ref })),
+    range,
+    new Date(),
+  );
 }
 
 // ---- CSV export (columns match the sheet tab "บันทึกการขาย (เว็บ)") -------------
