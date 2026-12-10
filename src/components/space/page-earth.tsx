@@ -108,14 +108,14 @@ const EARTH_FRAG = /* glsl */ `
     col += vec3(1.0, 0.93, 0.8) * glint * 0.6 * (1.0 - cloud);
     col = mix(col, vec3(0.97) * (0.05 + 1.05 * max(dg, 0.0)), cloud * 0.65);
 
-    vec3 lights = vec3(1.0, 0.76, 0.42) * max(lightsL - 0.012, 0.0) * 7.0 * (1.0 - cloud * 0.75);
-    vec3 nightCol = lights + day * vec3(0.02, 0.025, 0.04) + vec3(0.5, 0.55, 0.7) * cloud * 0.025;
+    vec3 lights = vec3(1.0, 0.76, 0.42) * max(lightsL - 0.029, 0.0) * 14.0 * (1.0 - cloud * 0.75);
+    vec3 nightCol = lights + day * vec3(0.010, 0.013, 0.022) + vec3(0.5, 0.55, 0.7) * cloud * 0.008;
     col = mix(nightCol, col, dayMix);
 
     float twilight = exp(-pow(dg * 5.5, 2.0));
     col += vec3(1.0, 0.42, 0.16) * twilight * 0.1;
     float fres = pow(1.0 - max(dot(g, v), 0.0), 4.0);
-    col += vec3(0.32, 0.6, 1.0) * fres * (0.14 + 0.85 * dayMix);
+    col += vec3(0.32, 0.6, 1.0) * fres * (0.06 + 0.92 * dayMix);
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -129,7 +129,7 @@ const AIR_FRAG = /* glsl */ `
     vec3 n = normalize(vN);
     float rim = pow(clamp(0.72 + dot(n, normalize(vView)), 0.0, 1.0), 5.0);
     float s = dot(n, sunW);
-    float lit = 0.22 + 0.78 * smoothstep(-0.35, 0.5, s);
+    float lit = 0.06 + 0.94 * smoothstep(-0.35, 0.5, s);
     vec3 tint = mix(vec3(1.0, 0.5, 0.25), vec3(0.35, 0.62, 1.0), smoothstep(-0.1, 0.35, s));
     vec3 c = tint * rim * lit * 1.6;
     gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0));
