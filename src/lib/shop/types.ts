@@ -219,8 +219,8 @@ export type ShopData = {
 export const DEFAULT_SETTINGS: ShopSettings = {
   nameTh: "RTS SPACE TOPUP",
   nameEn: "RTS SPACE TOPUP",
-  taglineTh: "เติมเกมราคาถูก ได้ของไว ปลอดภัย",
-  taglineEn: "Cheap, fast and safe game top-ups",
+  taglineTh: "เติมเกมไว ราคาถูก *สั่งเหมือนส่งยานขึ้นวงโคจร*",
+  taglineEn: "Fast, cheap game top-ups *like launching into orbit*",
   contactUrl: "",
   facebookUrl: "",
   noticeTh: "",
