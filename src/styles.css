@@ -2362,3 +2362,15 @@ a.wallet { min-width: 0; }
 .ls-hero-mix .space-globe canvas { will-change: transform; }
 .ls-hero-mix { min-height: min(860px, calc(100svh - 40px)); }
 @media (width < 760px) { .ls-hero-mix { min-height: 0; padding-bottom: 17rem; } }
+
+/* Earth behind the whole home page (owner 2026-12-10: "เลื่อนลงแล้วลูกโลกไม่ลงมาตาม"):
+   PageGlobe (page-earth.tsx) is fixed on <body> behind the whole home page. 
+   hero and the cover strip let it show through. 100lvh = the tallest phone
+   screen, so the box never resizes while the address bar slides away. */
+.page-earth { position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
+.page-earth canvas { position: absolute; left: 0; opacity: 0; transition: opacity 1s; will-change: transform; }
+.page-earth canvas.is-ready { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .page-earth canvas { transition: none; } }
+.ls-hero-page { background: radial-gradient(60% 50% at 50% 0%, #12305e55, transparent 70%); }
+.ls-hero-page::after { display: none; }
+.ls-hero-page + .ls-strip { background: #06080e99; }

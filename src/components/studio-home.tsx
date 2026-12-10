@@ -8,12 +8,13 @@ import { useShop } from "@/lib/shop/use-shop";
  * Home page "studio" layout (owner 2026-12-10 picked sample 3 mixed with the old Earth + meteors,
  * "แบบ 4"). Headline = the tagline from /admin → ตั้งค่าร้าน; *words* in it become the gradient line.
  */
-export function StudioHero({ globe = true }: { globe?: boolean }) {
+/** pageGlobe: the Earth is drawn by `PageGlobe` behind the whole page instead of inside the hero. */
+export function StudioHero({ globe = true, pageGlobe = false }: { globe?: boolean; pageGlobe?: boolean }) {
   const { tx } = useLang();
   const { settings } = useShop();
   return (
-    <section className={globe ? "ls-hero ls-hero-mix" : "ls-hero"}>
-      {globe && <SpaceGlobe placement="bottom" />}
+    <section className={globe ? `ls-hero ls-hero-mix${pageGlobe ? " ls-hero-page" : ""}` : "ls-hero"}>
+      {globe && !pageGlobe && <SpaceGlobe placement="bottom" />}
       {globe && <Meteors />}
       <div className="ls-grid-bg" aria-hidden="true" />
       <p className="ls-chip">
