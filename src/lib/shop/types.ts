@@ -155,6 +155,8 @@ export type Game = {
   topupUrl: string;
   /** Picture that shows how to make the Razer Gold link. */
   guideImage: string;
+  /** 1200x630 picture shown when the game page link is shared; empty = the shop's card. */
+  shareImage: string;
   /** Heading the game sits under on the home page (FPS, MOBA...); empty = "other". */
   category: string;
   /** "uid" = customer types UID (+ server), "idpass" = game login + password (form not built yet). */

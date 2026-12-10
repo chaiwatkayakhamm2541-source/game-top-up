@@ -10,6 +10,7 @@ import { EARLY_VIEW_SCRIPT, MOBILE_VIEWPORT } from "@/lib/desktop-view";
 import { getShopData } from "@/lib/shop/store";
 import { ShopDataProvider } from "@/lib/shop/use-shop";
 import { DEFAULT_SETTINGS } from "@/lib/shop/types";
+import { shareMeta } from "@/lib/share-meta";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -25,19 +26,15 @@ export const Route = createRootRoute({
       ...(chatApp ? [] : [{ title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh }]),
       { name: "description", content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", "") },
       ...(chatApp ? [] : [{ name: "theme-color", content: "#0a0f2c" }]),
-      // Link-share card (LINE, Facebook, Discord): public/brand/og-v1.png, 1200x630 (owner's logo).
-      { property: "og:type", content: "website" },
-      { property: "og:site_name", content: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
-      { property: "og:title", content: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh },
-      {
-        property: "og:description",
-        content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", ""),
-      },
-      { property: "og:image", content: `${loaderData?.siteOrigin ?? ""}/brand/og-v1.png` },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: `${loaderData?.siteOrigin ?? ""}/brand/og-v1.png` },
+      // Link-share card (LINE, Facebook, Discord): public/brand/og-v2.jpg, 1200x630 (owner's logo +
+      // slogan). Game pages put their own picture over it (game.$gameId.tsx). Absolute URLs.
+      ...shareMeta({
+        origin: loaderData?.siteOrigin ?? "",
+        siteName: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh,
+        title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh,
+        description: loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh,
+        path: matches[matches.length - 1]?.pathname ?? "/",
+      }),
     ],
     links: [
       { rel: "icon", type: "image/png", href: "/brand/icon-v1-64.png" },

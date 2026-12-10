@@ -12,6 +12,11 @@ import { useLang, usePageTitle } from "@/lib/i18n";
 import { groupPacks } from "@/lib/shop/pack-display";
 import { AUTO_BADGE_TEXT, soldText } from "@/lib/shop/pack-sales";
 import { useShop } from "@/lib/shop/use-shop";
+import { shareMeta } from "@/lib/share-meta";
+import { DEFAULT_SETTINGS } from "@/lib/shop/types";
+import type { getShopData } from "@/lib/shop/store";
+
+type RootData = Awaited<ReturnType<typeof getShopData>>;
 
 export const Route = createFileRoute("/game/$gameId")({
   // pack = chosen pack; step = wizard step to reopen (set when coming back from /login).
@@ -21,6 +26,28 @@ export const Route = createFileRoute("/game/$gameId")({
     const step = Number(search.step);
     if (Number.isInteger(step) && step >= 2 && step <= 4) out.step = step;
     return out;
+  },
+  // Link-share card for this game (Discord, Facebook, LINE): its own 1200x630 picture
+  // (games.share_image, /admin → เกมและราคา), else the shop's card. Overrides the root's tags.
+  head: ({ matches, params }) => {
+    const shop = matches[0]?.loaderData as RootData | undefined;
+    const game = shop?.games.find((g) => g.id === params.gameId && g.active);
+    if (!shop || !game) return {};
+    const siteName = shop.settings.nameTh || DEFAULT_SETTINGS.nameTh;
+    const title = `เติม ${game.name} - ${siteName}`;
+    return {
+      meta: [
+        { title },
+        ...shareMeta({
+          origin: shop.siteOrigin ?? "",
+          siteName,
+          title,
+          description: `เติม ${game.name} ราคาถูก ได้ของไว ที่ ${siteName}`,
+          image: game.shareImage,
+          path: `/game/${game.id}`,
+        }),
+      ],
+    };
   },
   component: GamePage,
 });
