@@ -53,3 +53,4 @@ likes and dislikes**. Read both before any work.
 - 2026-12-10: home hero has no "mission log" card (owner: show the globe clearly); the globe follows the scroll down and turns with it (off for reduced motion).
 - 2026-12-10: the home globe must stay on screen while scrolling the whole page (fixed behind content), not only inside the hero. Check every scroll level (hero, game picker, วิธีเติม, footer) on desktop + phone.
 - 2026-12-10: owner wants the home globe to look like the real Earth (NASA pictures, city lights); keep text readable over it.
+- 2026-12-10: home Earth shows real day/night by the current Thai time, and must NEVER make the site lag or stutter: cut or shrink anything that looks the same without it (owner: "ห้ามทำให้คนที่เข้ามาใช้บริการแลคหรือกระตุกเด็ดขาด").
