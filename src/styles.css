@@ -2349,3 +2349,10 @@ a.wallet { min-width: 0; }
 .page-inner .ls-stats { margin: 2.5rem 0 1rem; }
 .ls-coin { text-decoration: none; color: inherit; }
 .ls-coin:hover { border-color: #f5b82e99; }
+/* Thai marks on the gradient line (owner 2026-12-10: "สั่ง" lost its ไม้เอก, "ขึ้น" its ไม้โท): a gradient clipped to the
+   text is cut at the line box, so stacked marks above ั / ึ need room; pieces never break inside a word. */
+.ls-hero h1 { line-height: 1.25; }
+.ls-hero h1 .hl { line-height: 1.5; padding: .12em .05em .06em; margin-top: -.05em; }
+.ls-hero h1 .hl > span { padding-top: .12em; }
+.ls-hero h1 .hl-piece { white-space: nowrap; }
+@media (width >= 760px) { .ls-hero h1 .hl > span { background: none; padding-top: 0; } }

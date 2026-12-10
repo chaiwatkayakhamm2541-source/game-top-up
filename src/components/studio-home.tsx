@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Meteors, RCoin, SpaceGlobe } from "@/components/space/globe";
-import { Highlighted } from "@/components/shop-shell";
+import { Fragment } from "react";
 import { useLang } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 
@@ -17,10 +17,11 @@ export function StudioHero({ globe = true }: { globe?: boolean }) {
       {globe && <Meteors />}
       <div className="ls-grid-bg" aria-hidden="true" />
       <p className="ls-chip">
-        <i /> {tx("ระบบเติมเกมออนไลน์", "Online game top-up")} · {tx(settings.nameTh, settings.nameEn)}
+        <i /> {tx("ระบบเติมเกมออนไลน์", "Online game top-up")} ·{" "}
+        {tx(settings.nameTh, settings.nameEn)}
       </p>
       <h1>
-        <Highlighted text={tx(settings.taglineTh, settings.taglineEn)} />
+        <HeroTitle text={tx(settings.taglineTh, settings.taglineEn)} />
       </h1>
       <p className="ls-sub">
         {tx(
@@ -42,7 +43,12 @@ export function StudioHero({ globe = true }: { globe?: boolean }) {
         </div>
         <ol>
           <li className="ok">{tx("เลือกเกมและแพ็ก", "Pick a game and pack")}</li>
-          <li className="ok">{tx("จ่าย QR PromptPay · ยืนยันยอดอัตโนมัติ", "Pay by PromptPay QR · checked automatically")}</li>
+          <li className="ok">
+            {tx(
+              "จ่าย QR PromptPay · ยืนยันยอดอัตโนมัติ",
+              "Pay by PromptPay QR · checked automatically",
+            )}
+          </li>
           <li className="run">
             {tx("กำลังเติมเข้าเกม UID 1234••••5678", "Topping up UID 1234••••5678")} <em>03:12</em>
           </li>
@@ -50,6 +56,35 @@ export function StudioHero({ globe = true }: { globe?: boolean }) {
         </ol>
       </div>
     </section>
+  );
+}
+
+/**
+ * Headline: *words* = gradient line. Inside that line a space marks where a phone may wrap
+ * ("สั่งเหมือนส่งยาน ขึ้นวงโคจร"): each piece stays whole and the space itself isn't shown,
+ * so Thai words never split mid-word (owner 2026-12-10: "วงโคจร" broke onto its own line).
+ */
+const pieces = (text: string) => text.split(/\s+/).filter(Boolean);
+
+function HeroTitle({ text }: { text: string }) {
+  return (
+    <>
+      {text.split("*").map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="hl">
+            {pieces(part).map((piece, j, all) => (
+              <Fragment key={j}>
+                {j > 0 && <wbr />}
+                {/* one piece alone may still wrap anywhere, so a long line never runs off a phone */}
+                <span className={all.length > 1 ? "hl-piece" : undefined}>{piece}</span>
+              </Fragment>
+            ))}
+          </span>
+        ) : (
+          <Fragment key={i}>{part}</Fragment>
+        ),
+      )}
+    </>
   );
 }
 
@@ -64,8 +99,20 @@ export function GameStrip() {
       <p>{tx("เกมที่เติมได้ในร้าน", "Games you can top up")}</p>
       <div className="ls-strip-row">
         {[...covers, ...covers].map((g, i) => (
-          <Link key={`${g.id}-${i}`} to="/game/$gameId" params={{ gameId: g.id }} tabIndex={i < covers.length ? 0 : -1} aria-hidden={i >= covers.length}>
-            <img src={g.image} alt={i < covers.length ? g.name : ""} loading="lazy" width={92} height={122} />
+          <Link
+            key={`${g.id}-${i}`}
+            to="/game/$gameId"
+            params={{ gameId: g.id }}
+            tabIndex={i < covers.length ? 0 : -1}
+            aria-hidden={i >= covers.length}
+          >
+            <img
+              src={g.image}
+              alt={i < covers.length ? g.name : ""}
+              loading="lazy"
+              width={92}
+              height={122}
+            />
           </Link>
         ))}
       </div>
