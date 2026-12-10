@@ -37,24 +37,6 @@ export function StudioHero({ globe = true }: { globe?: boolean }) {
           {tx("ติดตามคำสั่งซื้อ", "Track order")}
         </Link>
       </div>
-      <div className="ls-console cut" aria-hidden="true">
-        <div className="ls-console-bar">
-          <i /> <i /> <i /> <span>{settings.nameEn || settings.nameTh} · mission log</span>
-        </div>
-        <ol>
-          <li className="ok">{tx("เลือกเกมและแพ็ก", "Pick a game and pack")}</li>
-          <li className="ok">
-            {tx(
-              "จ่าย QR PromptPay · ยืนยันยอดอัตโนมัติ",
-              "Pay by PromptPay QR · checked automatically",
-            )}
-          </li>
-          <li className="run">
-            {tx("กำลังเติมเข้าเกม UID 1234••••5678", "Topping up UID 1234••••5678")} <em>03:12</em>
-          </li>
-          <li>{tx("ส่งใบเสร็จทางอีเมล", "Receipt by email")}</li>
-        </ol>
-      </div>
     </section>
   );
 }
