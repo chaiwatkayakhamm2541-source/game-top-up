@@ -17,6 +17,9 @@ const str = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
 /** PromptPay QR for a package price, shown before the order exists. */
+/** A typed box, untrimmed (password boxes keep their spaces); checkFieldValues trims the others. */
+const fieldValue = (v: unknown) => (typeof v === "string" ? v.slice(0, 128) : "");
+
 export const getPayQr = createServerFn({ method: "GET" })
   .validator((data: unknown) => {
     const row = (data ?? {}) as Record<string, unknown>;
@@ -38,7 +41,7 @@ export const createOrder = createServerFn({ method: "POST" })
     return {
       gameId: str(row.gameId, 64),
       packageId: str(row.packageId, 64),
-      fields: Array.isArray(row.fields) ? row.fields.slice(0, 5).map((v) => str(v, 64)) : [],
+      fields: Array.isArray(row.fields) ? row.fields.slice(0, 5).map(fieldValue) : [],
       razerLink: razerLinkOf(row.razerLink),
       /** Admin test order: paying skipped (checked server-side). */
       test: row.test === true,
@@ -88,7 +91,7 @@ const orderInput = (data: unknown) => {
   return {
     gameId: str(row.gameId, 64),
     packageId: str(row.packageId, 64),
-    fields: Array.isArray(row.fields) ? row.fields.slice(0, 5).map((v) => str(v, 64)) : [],
+    fields: Array.isArray(row.fields) ? row.fields.slice(0, 5).map(fieldValue) : [],
     razerLink: razerLinkOf(row.razerLink),
   };
 };
@@ -132,7 +135,7 @@ export const checkoutCart = createServerFn({ method: "POST" })
     const fields: Record<string, string[]> = {};
     const rawFields = row.fields && typeof row.fields === "object" ? (row.fields as Record<string, unknown>) : {};
     for (const [gameId, values] of Object.entries(rawFields).slice(0, 50)) {
-      if (Array.isArray(values)) fields[str(gameId, 64)] = values.slice(0, 5).map((v) => str(v, 64));
+      if (Array.isArray(values)) fields[str(gameId, 64)] = values.slice(0, 5).map(fieldValue);
     }
     return { lines, fields };
   })
@@ -315,4 +318,13 @@ export const adminSlipImage = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { adminSlipImage: load } = await import("./orders.server");
     return load(context.userId, data.id);
+  });
+
+/** /admin → ออเดอร์ → "ดูรหัสผ่าน" (ID/PASS games). POST so the answer is never cached. */
+export const adminRevealSecrets = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))
+  .handler(async ({ data, context }) => {
+    const { adminRevealSecrets: reveal } = await import("./orders.server");
+    return reveal(context.userId, data.id);
   });

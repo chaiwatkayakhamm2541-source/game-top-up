@@ -121,6 +121,15 @@ export function ManualOrderForm({ onCreated }: { onCreated: () => void }) {
           {tx("ไอดีผู้เล่น", "Player ID")}
           <input value={form.playerId} onChange={(e) => set({ playerId: e.target.value })} />
         </label>
+        {game?.fields.some((f) => f.secret) ? (
+          <p className="hint">
+            🔒{" "}
+            {tx(
+              "เกมนี้ต้องใช้รหัสผ่าน: อย่าพิมพ์รหัสผ่านลงช่องในฟอร์มนี้ (จะถูกเก็บแบบไม่เข้ารหัส) ให้ลูกค้าสั่งผ่านเว็บ หรือคุยรหัสในแชทแล้วเติมเอง",
+              "This game needs a password: never type it in this form (it would be stored unencrypted). Have the customer order on the website.",
+            )}
+          </p>
+        ) : null}
         <label className="field">
           {tx("ชื่อลูกค้า", "Customer name")}
           <input value={form.customerName} onChange={(e) => set({ customerName: e.target.value })} />

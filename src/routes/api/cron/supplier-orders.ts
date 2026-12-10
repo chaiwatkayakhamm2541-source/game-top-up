@@ -14,8 +14,20 @@ function authorized(request: Request) {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
+/** Game passwords of finished or old orders are deleted (order-secrets.server.ts). Never blocks the job. */
+async function purgeOldSecrets() {
+  try {
+    const { getSql } = await import("@/lib/db");
+    const { purgeSecrets } = await import("@/lib/shop/order-secrets.server");
+    await purgeSecrets(await getSql());
+  } catch (error) {
+    console.error("[cron] password clean-up failed", String((error as Error)?.message ?? error).slice(0, 120));
+  }
+}
+
 async function run(request: Request) {
   if (!authorized(request)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  await purgeOldSecrets();
   const { getSupplier } = await import("@/lib/shop/suppliers/index.server");
   if (!getSupplier().ready()) return Response.json({ ok: true, checked: 0, note: "supplier not connected" });
   const { refreshOpenFulfils } = await import("@/lib/shop/fulfil.server");

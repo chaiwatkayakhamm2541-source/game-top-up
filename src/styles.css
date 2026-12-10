@@ -2199,6 +2199,15 @@ a.wallet { min-width: 0; }
   .topbar .lang-btn { min-width: 30px; height: 30px; padding: 0 .3rem; font-size: .75rem; }
 }
 
+/* ID/PASS games (Genshin, owner 2026-12-09): password notice on the order form + admin "ดูรหัสผ่าน" */
+.secret-notice { margin: .25rem 0 1rem; padding: .8rem 1rem; border: 1px solid #9fd8ff55; border-left: 3px solid #9fd8ff; background: #9fd8ff12; border-radius: .4rem; font-size: .9rem; }
+.secret-notice ul { margin: .4rem 0 0; padding-left: 1.2rem; list-style: disc; }
+.secret-notice li { margin: .15rem 0; }
+.secret-btn { margin-top: .35rem; }
+.secret-box { margin-top: .35rem; padding: .4rem .5rem; border: 1px dashed #f59e0b; border-radius: .4rem; }
+.secret-box .btn { margin: .2rem .2rem 0 0; }
+.secret-value { user-select: all; }
+.secret-note { font-size: .8rem; margin-top: .3rem; }
 /* ---- Top-up type filter + UID box hints (owner 2026-12-09: "เติมแบบ UID / ID-PASS") ---- */
 .kind-filter { margin-bottom: .7rem; }
 .cat-filter.kind-filter + .cat-filter, .kind-empty + .cat-filter { margin-top: 0; }
@@ -2319,3 +2328,14 @@ a.wallet { min-width: 0; }
 .ls-hero-mix::after { content: ""; position: absolute; inset: auto 0 0; height: 90px; z-index: -1; pointer-events: none; background: linear-gradient(transparent, #06080e); }
 .ls-hero-mix .ls-console { position: relative; background: #070b14e6; backdrop-filter: none; }
 @media (width < 760px) { .ls-hero-mix { min-height: 0; padding-bottom: 9rem; } }
+/* ===== Desktop view on phones (owner 2026-12-10: "ดูแบบเดสก์ท็อป") =====
+   src/lib/desktop-view.ts sets the viewport to 1280px wide; the phone zooms
+   out, so the back pill is drawn ~3x larger to read like a normal button. */
+.footer .view-switch { display: none; }
+@media (pointer: coarse) { .footer .view-switch { display: inline; } }
+.force-desktop .footer .view-switch { display: inline; }
+.view-back { position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: .5em; padding: .55em 1.2em; font-size: 40px; font-weight: 700;
+  color: #05070c; background: #fff; border: 0; border-radius: 999px; box-shadow: 0 16px 40px -10px #000, 0 0 0 4px #9fd8ff66; cursor: pointer;
+  white-space: nowrap; font-family: inherit; }
+@media (pointer: fine) { .view-back { font-size: 16px; bottom: 16px; } }

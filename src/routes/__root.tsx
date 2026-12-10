@@ -5,6 +5,8 @@ import { LegalFooter } from "@/components/legal-footer";
 import { MagicEffects } from "@/components/magic/magic-effects";
 import { NotFoundPage } from "@/components/not-found";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { DesktopViewDock } from "@/components/desktop-view";
+import { EARLY_VIEW_SCRIPT, MOBILE_VIEWPORT } from "@/lib/desktop-view";
 import { getShopData } from "@/lib/shop/store";
 import { ShopDataProvider } from "@/lib/shop/use-shop";
 import { DEFAULT_SETTINGS } from "@/lib/shop/types";
@@ -19,7 +21,7 @@ export const Route = createRootRoute({
     return {
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: MOBILE_VIEWPORT },
       ...(chatApp ? [] : [{ title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh }]),
       { name: "description", content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", "") },
       ...(chatApp ? [] : [{ name: "theme-color", content: "#0a0f2c" }]),
@@ -67,6 +69,8 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body>
+        {/* "ดูแบบเดสก์ท็อป" saved on this phone: widen the viewport before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_VIEW_SCRIPT }} />
         {/* Drifting star background (styles.css "Background stars drift again"). */}
         <div className="starfield" aria-hidden="true">
           <i className="sf-far" />
@@ -79,6 +83,7 @@ function RootComponent() {
               <Outlet />
               <LegalFooter />
               <MagicEffects />
+              <DesktopViewDock />
             </LanguageProvider>
           </ShopDataProvider>
         </AuthProvider>

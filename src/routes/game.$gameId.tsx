@@ -107,7 +107,12 @@ function GamePage() {
                 "โอนเงิน → ส่งลิงค์ Razer Gold → แอดมินเติมให้ภายใน 15 นาที",
                 "Pay → send a Razer Gold link → topped up within 15 minutes",
               )
-            : tx(
+            : game.topupType === "idpass"
+              ? tx(
+                  "เลือกแพ็ก → กรอกข้อมูลบัญชี → โอนเงิน → แอดมินล็อกอินเติมให้",
+                  "Pick a pack → enter your account → pay → we sign in and top up",
+                )
+              : tx(
                 "เลือกแพ็ก → กรอก UID → โอนเงิน → แอดมินเติมเข้าไอดีให้",
                 "Pick a pack → enter your UID → pay → we top up your account",
               )}

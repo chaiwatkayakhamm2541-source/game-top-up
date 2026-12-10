@@ -1,3 +1,4 @@
+import { useDesktopView } from "@/components/desktop-view";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ContactAdmin } from "@/components/contact-admin";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -621,6 +622,7 @@ function WalletCard() {
 function ProfileMenu({ signedIn, admin }: { signedIn: boolean; admin: boolean }) {
   const { tx, lang, setLang } = useLang();
   const { settings } = useShop();
+  const view = useDesktopView();
   return (
     <nav className="card profile-card profile-menu" aria-label={tx("เมนูโปรไฟล์", "Profile menu")}>
       {signedIn ? (
@@ -640,6 +642,13 @@ function ProfileMenu({ signedIn, admin }: { signedIn: boolean; admin: boolean })
         onClick={() => setLang(lang === "th" ? "en" : "th")}
       >
         <Row icon="🌐" text={tx("ภาษา", "Language")} end={lang === "th" ? "ไทย" : "English"} />
+      </button>
+      <button type="button" className="profile-link" onClick={view.toggle}>
+        <Row
+          icon="🖥️"
+          text={tx("ดูแบบเดสก์ท็อป", "Desktop view")}
+          end={view.desktop ? tx("เปิด", "On") : tx("ปิด", "Off")}
+        />
       </button>
       <ContactAdmin className="profile-link" href={settings.contactUrl}>
         <Row icon="💬" text={tx("แชทกับแอดมิน", "Chat with us")} />

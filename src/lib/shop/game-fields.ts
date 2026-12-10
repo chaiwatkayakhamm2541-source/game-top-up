@@ -35,14 +35,17 @@ export function normalizeFields(raw: unknown): GameField[] {
       if (hint) field.hint = hint;
       const digits = digitsRule(f.digits);
       if (digits) field.digits = digits;
+      // A box named like a password is always a password box, so the flag can't be lost by editing.
+      if (f.secret === true || PASSWORD_LABEL.test(field.label)) field.secret = true;
       return field;
     })
     .filter((f) => f.label)
     .slice(0, 5);
 }
 
-/** Clean one typed value: trimmed, and for digit boxes every space or dash removed. */
+/** Clean one typed value: trimmed, and for digit boxes every space or dash removed. Passwords stay as typed. */
 export function cleanFieldValue(field: GameField, value: unknown): string {
+  if (field.secret) return typeof value === "string" && value.trim() ? value.slice(0, 128) : "";
   const raw = typeof value === "string" ? value.trim().slice(0, 64) : "";
   return field.digits ? raw.replace(/[\s-]/g, "") : raw;
 }
@@ -51,6 +54,8 @@ export function cleanFieldValue(field: GameField, value: unknown): string {
 export function fieldProblem(field: GameField, value: string): "" | "digits" | "length" | "option" {
   const v = cleanFieldValue(field, value);
   if (!v) return "";
+  // The mask is only ever written by the server, never typed into a normal box.
+  if (!field.secret && v.includes("•")) return "option";
   if (field.options.length && !field.options.includes(v)) return "option";
   if (field.digits) {
     if (!/^\d+$/.test(v)) return "digits";
@@ -85,7 +90,31 @@ export function checkFieldValues(fields: GameField[], values: unknown): string[]
 
 const DIGITS_WORD = /ตัวเลข|digits?|numbers?/i;
 
-function ruleToText(digits: GameField["digits"]): string {
+/** Labels that always mean a password box. */
+export const PASSWORD_LABEL = /รหัสผ่าน|password|passcode/i;
+const SECRET_WORD = /^(secret|password|รหัสผ่าน)$/i;
+
+/** Shown instead of a password everywhere (order page, /admin, CSV, email, Discord). */
+export const SECRET_MASK = "••••••••";
+
+export function hasSecretField(fields: GameField[]): boolean {
+  return fields.some((f) => f.secret);
+}
+
+/**
+ * Split typed values into what may be stored as text (passwords replaced by
+ * SECRET_MASK) and the passwords themselves (stored encrypted only).
+ */
+export function splitSecrets(fields: GameField[], values: string[]) {
+  const shown = fields.map((f, i) => ({ label: f.label, value: f.secret ? SECRET_MASK : values[i] }));
+  const secrets = fields.flatMap((f, i) => (f.secret ? [{ label: f.label, value: values[i] }] : []));
+  const plain = fields.flatMap((f, i) => (f.secret ? [] : [values[i]]));
+  return { shown, secrets, plain };
+}
+
+function ruleToText(field: GameField): string {
+  if (field.secret) return "secret";
+  const digits = field.digits;
   if (!digits) return "";
   return `ตัวเลข ${digits.min === digits.max ? digits.min : `${digits.min}-${digits.max}`}`;
 }
@@ -100,12 +129,12 @@ function parseRule(text: string): GameField["digits"] {
 
 /**
  * Admin text box <-> fields. One line per field:
- * label | example | option1, option2 | help line | rule ("ตัวเลข 12-18" = digits only, 12 to 18 long)
+ * label | example | option1, option2 | help line | rule ("ตัวเลข 12-18" = digits only, 12 to 18 long; "secret" = password box)
  */
 export function fieldsToText(fields: GameField[]): string {
   return fields
     .map((f) =>
-      [f.label, f.placeholder, f.options.join(", "), f.hint ?? "", ruleToText(f.digits)].join(" | ").replace(/( \| )+$/, ""),
+      [f.label, f.placeholder, f.options.join(", "), f.hint ?? "", ruleToText(f)].join(" | ").replace(/( \| )+$/, ""),
     )
     .join("\n");
 }
@@ -122,6 +151,7 @@ export function parseFieldsText(text: string): GameField[] {
         options: (parts[2] ?? "").split(","),
         hint: parts[3] ?? "",
         digits: parseRule(parts[4] ?? ""),
+        secret: SECRET_WORD.test(parts[4] ?? ""),
       })),
   );
 }

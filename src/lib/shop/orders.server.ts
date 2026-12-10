@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { notifyOrder } from "./admin-notify.server";
 import QRCode from "qrcode";
 import { getSql, type Sql } from "@/lib/db";
-import { checkFieldValues } from "./game-fields";
+import { checkFieldValues, hasSecretField, splitSecrets } from "./game-fields";
+import { deleteSecrets, revealSecrets, saveSealed, sealSecrets, secretsAvailable, type SecretEntry } from "./order-secrets.server";
 import { formatOrderNumber, periodOf, type Channel } from "./order-number";
 import { promptPayPayload } from "./promptpay";
 import { findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } from "./store.server";
@@ -190,6 +191,8 @@ export async function payQr(price: number) {
 export async function packageQr(gameId: string, packageId: string) {
   const found = await findActivePackage(gameId, packageId);
   if (!found) return null;
+  // ID/PASS games: no QR (so no money) unless the password can be stored safely.
+  if (hasSecretField(found.game.fields) && !secretsAvailable()) return null;
   const payment = await getPaymentSettings();
   return { qr: await payQr(found.pack.price), payeeName: payment.promptPayName || null, price: found.pack.price };
 }
@@ -205,16 +208,21 @@ async function prepareOrder(input: OrderInput, linkRequired: boolean) {
   let playerId = "-";
   let serverId: string | null = null;
   let accountInfo: { label: string; value: string }[] | null = null;
+  let secrets: SecretEntry[] = [];
   if (found.game.linkFlow) {
     if (!input.razerLink && linkRequired) return { ok: false as const, error: "link" as const };
   } else {
     const values = checkFieldValues(found.game.fields, input.fields);
     if (!values) return { ok: false as const, error: "player" as const };
-    accountInfo = found.game.fields.map((f, i) => ({ label: f.label, value: values[i] }));
-    playerId = values[0];
-    serverId = values.length > 1 ? values.slice(1).join(" · ") : null;
+    // Passwords never go into the order's text columns, only sealed into order_secrets.
+    const split = splitSecrets(found.game.fields, values);
+    if (split.secrets.length && !secretsAvailable()) return { ok: false as const, error: "secret" as const };
+    accountInfo = split.shown;
+    secrets = split.secrets.map((x) => ({ gameId: found.game.id, ...x }));
+    playerId = split.plain[0] ?? "-";
+    serverId = split.plain.length > 1 ? split.plain.slice(1).join(" · ") : null;
   }
-  return { ok: true as const, found, playerId, serverId, accountInfo };
+  return { ok: true as const, found, playerId, serverId, accountInfo, secrets };
 }
 
 type Prepared = Extract<Awaited<ReturnType<typeof prepareOrder>>, { ok: true }>;
@@ -236,7 +244,34 @@ async function insertWebOrder(userId: string, input: OrderInput, order: Prepared
             1, ${found.pack.price}, ${found.pack.price}, ${unitCost},
             ${pay?.ref ?? null}, ${pay?.amount ?? null}, ${pay?.qr ?? null}, ${pay?.expiresAt ?? null})
   `;
+  await keepSecrets(sql, id, order.secrets);
   return id;
+}
+
+/**
+ * Seal and store the order's passwords. The order itself is never removed here
+ * (with slips the customer has already paid): if storing fails, the order says so
+ * to the admins, who ask the customer in the chat.
+ */
+async function keepSecrets(sql: Sql, id: string, secrets: SecretEntry[]) {
+  if (!secrets.length) return;
+  try {
+    const sealed = sealSecrets(id, secrets);
+    if (!sealed) throw new Error("no key");
+    await saveSealed(sql, id, sealed);
+  } catch (error) {
+    console.error("[orders] could not store the password of", id, String((error as Error)?.message ?? "").slice(0, 80));
+    await sql`
+      update orders set admin_note = ${"บันทึกรหัสผ่านเกมไม่สำเร็จ ทักแชทขอรหัสจากลูกค้า"}, updated_at = now() where id = ${id}
+    `.catch(() => undefined);
+  }
+}
+
+/** /admin → ออเดอร์ → "ดูรหัสผ่าน": the order's passwords, admins only, each look counted. */
+export async function adminRevealSecrets(userId: string, id: string) {
+  const email = await requireAdmin(userId);
+  const sql = await getSql();
+  return revealSecrets(sql, id, email);
 }
 
 export async function createOrder(userId: string, input: OrderInput, test = false) {
@@ -293,6 +328,7 @@ export async function adminCreateTestOrder(userId: string, gameId: string, packa
     playerId: found.game.linkFlow ? "-" : "TEST",
     serverId: null,
     accountInfo: accountInfo && accountInfo.length ? accountInfo : null,
+    secrets: [],
   };
   const input: OrderInput = { gameId, packageId, fields: [], razerLink: "" };
   const id = await insertWebOrder(userId, input, prepared, null);
@@ -405,6 +441,7 @@ export async function createCartOrder(userId: string, input: CartInput) {
   const lines: CartLine[] = [];
   let total = 0;
   let cost: number | null = 0;
+  const secrets: SecretEntry[] = [];
   for (const want of input.lines) {
     const found = await findActivePackage(want.gameId, want.packageId);
     if (!found) return { ok: false as const, error: "package" as const, gameId: want.gameId };
@@ -412,7 +449,10 @@ export async function createCartOrder(userId: string, input: CartInput) {
     if (!found.game.linkFlow) {
       const values = checkFieldValues(found.game.fields, input.fields[found.game.id]);
       if (!values) return { ok: false as const, error: "player" as const, gameId: found.game.id };
-      fields = found.game.fields.map((f, i) => ({ label: f.label, value: values[i] }));
+      const split = splitSecrets(found.game.fields, values);
+      if (split.secrets.length && !secretsAvailable()) return { ok: false as const, error: "secret" as const, gameId: found.game.id };
+      fields = split.shown;
+      if (!secrets.some((x) => x.gameId === found.game.id)) secrets.push(...split.secrets.map((x) => ({ gameId: found.game.id, ...x })));
     }
     const unitCost = await unitCostOf(found.pack);
     const same = lines.find((l) => l.gameId === found.game.id && l.packageId === found.pack.id);
@@ -467,6 +507,7 @@ export async function createCartOrder(userId: string, input: CartInput) {
             1, ${total}, ${total}, ${cost == null ? null : Math.round(cost * 100) / 100},
             ${pay?.ref ?? null}, ${pay?.amount ?? null}, ${pay?.qr ?? null}, ${pay?.expiresAt ?? null})
   `;
+  await keepSecrets(sql, id, secrets);
   return { ok: true as const, id };
 }
 
@@ -753,6 +794,8 @@ export async function adminSetStatus(
       fulfilled_by = case when ${status} = 'done' then coalesce(fulfilled_by, ${email}) else fulfilled_by end
     where id = ${id}
   `;
+  // Finished either way: the game password is not needed any more.
+  if (status === "done" || status === "rejected") await deleteSecrets(sql, id);
   const emailed = status === "done" ? await sendReceipt(sql, id) : false;
   return { ok: true as const, emailed };
 }
