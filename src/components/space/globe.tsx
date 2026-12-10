@@ -45,7 +45,10 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
     let cancelled = false;
     let destroy = () => {};
 
-    void import("cobe").then(({ default: createGlobe }) => {
+    // The home page uses the photo-real Earth (three.js + NASA pictures,
+    // owner 2026-12-10); the preview samples keep the dotted cobe globe.
+    const realEarth = placement === "page";
+    void Promise.all([realEarth ? null : import("cobe"), realEarth ? import("./real-earth") : null]).then(([cobe, real]) => {
       if (cancelled) return;
       const small = window.innerWidth < 760;
       const dpr = Math.min(window.devicePixelRatio || 1, small ? 1.25 : 1.5);
@@ -59,15 +62,25 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
           width: `${size}px`,
           height: `${size}px`,
           left: `${bottom ? bw * 0.5 : bw * (small ? 0.36 : 0.62)}px`,
-          top: `${placement === "page" ? bh - size * (small ? 0.44 : 0.3) : bottom ? bh - size * (small ? 0.42 : 0.3) : bh * (small ? 0.62 : 0.4)}px`,
+          top: `${placement === "page" ? bh - size * (small ? 0.33 : 0.26) : bottom ? bh - size * (small ? 0.42 : 0.3) : bh * (small ? 0.62 : 0.4)}px`,
         });
         return size;
       };
       let size = layout();
       let phi = 2.96; // Thailand on the visible cap
-      let globe: ReturnType<typeof createGlobe>;
+      let gdpr = dpr;
+      let globe: { update(o: { phi?: number; width?: number; height?: number }): void; destroy(): void };
       try {
-        globe = createGlobe(canvas, {
+        if (real) {
+          // Keep the drawing buffer under ~2400 px a side on big screens.
+          gdpr = Math.min(dpr, 2400 / size);
+          const earth = real.createRealEarth(canvas, { dpr: gdpr, small, phi, size });
+          globe = earth;
+          void earth.ready.then(
+            () => !cancelled && canvas.classList.add("is-ready"),
+            () => undefined, // pictures failed to load: stay hidden, stars only
+          );
+        } else if (cobe) globe = cobe.default(canvas, {
           devicePixelRatio: dpr,
           width: size * dpr,
           height: size * dpr,
@@ -86,7 +99,7 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
       } catch {
         return; // no WebGL: the hero keeps its stars only
       }
-      canvas.classList.add("is-ready");
+      if (!real) canvas.classList.add("is-ready");
 
       let visible = true;
       let last = 0;
@@ -146,7 +159,7 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
         if (page && window.innerWidth === lastWidth) return;
         lastWidth = window.innerWidth;
         size = layout();
-        globe.update({ width: size * dpr, height: size * dpr });
+        globe.update({ width: size * gdpr, height: size * gdpr });
       };
       window.addEventListener("resize", onResize);
       destroy = () => {

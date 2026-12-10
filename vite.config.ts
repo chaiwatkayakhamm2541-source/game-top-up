@@ -204,7 +204,7 @@ export default defineConfig(({ command, isPreview }) => ({
                 },
               },
               ...Object.fromEntries(
-                ["/games/**", "/guides/**", "/packs/**", "/brand/**", "/og/**", "/chat/**", "/logo.webp", "/mascot.webp", "/stars.svg", "/og.png"].map((path) => [
+                ["/games/**", "/guides/**", "/packs/**", "/brand/**", "/og/**", "/earth/**", "/chat/**", "/logo.webp", "/mascot.webp", "/stars.svg", "/og.png"].map((path) => [
                   path,
                   { headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" } },
                 ]),
