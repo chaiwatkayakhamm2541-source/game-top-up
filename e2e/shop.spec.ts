@@ -3,7 +3,7 @@ import { localOnly, open, snap, watchErrors } from "./helpers";
 
 /** First game on the home page that has packs ("พร้อมเติม"), by its /game/… link. */
 async function firstGameLink(page: import("@playwright/test").Page) {
-  const links = page.locator('a[href^="/game/"]');
+  const links = page.locator('#games a[href^="/game/"]');
   await expect(links.first()).toBeVisible();
   return links;
 }
