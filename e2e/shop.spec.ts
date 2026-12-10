@@ -151,4 +151,11 @@ test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพ
     await snap(page, "rcoin-not-enough");
     expect(errors).toEqual([]);
   });
+
+  test("เกมลิงก์ Razer: ขั้นที่ 3 มีวิธีสร้างลิงก์ใต้ช่องใส่ลิงก์ และขั้นที่ 4 คือเสร็จสิ้น", async ({ page }) => {
+    await open(page, "/game/conquest-nine-kingdoms");
+    await expect(page.locator(".flow-bar li").nth(2)).toContainText("ส่งลิงค์");
+    await expect(page.locator(".flow-bar li").nth(3)).toContainText("เสร็จสิ้น");
+    await expect(page.locator(".flow-bar li button").nth(3)).toBeDisabled();
+  });
 });

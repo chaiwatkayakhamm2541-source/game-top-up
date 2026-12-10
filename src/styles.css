@@ -2437,3 +2437,11 @@ a.wallet { min-width: 0; }
 .cart-total .paymethod-option small { font-size: .75rem; }
 .cart-total .coinpay { padding: .8rem .6rem; }
 .cart-total .coinpay-btn { min-width: 0; width: 100%; }
+
+/* Razer link how-to inside step 3, under the link box (owner 2026-12-11) */
+.flow-card .guide { margin-top: .25rem; padding-top: 1rem; border-top: 1px dashed color-mix(in srgb, var(--color-line) 80%, transparent); }
+.guide-title { margin: 0; font-size: 1.1rem; font-weight: 700; }
+@media (width >= 860px) { .flow-card .guide-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } }
+.sent-order { display: grid; gap: .8rem; justify-items: center; text-align: center; }
+.sent-order .topup-status { width: 100%; margin: 0; }
+.sent-order-id { margin: 0; }
