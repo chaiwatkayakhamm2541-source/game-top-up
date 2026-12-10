@@ -2356,3 +2356,9 @@ a.wallet { min-width: 0; }
 .ls-hero h1 .hl > span { padding-top: .12em; }
 .ls-hero h1 .hl-piece { white-space: nowrap; }
 @media (width >= 760px) { .ls-hero h1 .hl > span { background: none; padding-top: 0; } }
+
+/* Home hero without the mission log (owner 2026-12-10: "ลบตรงนี้ออกจะได้เห็นลูกโลกชัดเจน"):
+   the room under the buttons belongs to the Earth, which follows the scroll (globe.tsx). */
+.ls-hero-mix .space-globe canvas { will-change: transform; }
+.ls-hero-mix { min-height: min(860px, calc(100svh - 40px)); }
+@media (width < 760px) { .ls-hero-mix { min-height: 0; padding-bottom: 17rem; } }

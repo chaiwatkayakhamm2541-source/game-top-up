@@ -25,6 +25,10 @@ const CITIES: [number, number, number][] = [
   [41.01, 28.98, 0.05], [55.75, 37.62, 0.05], [51.51, -0.13, 0.05], [48.86, 2.35, 0.05],
 ];
 
+/** Scroll follow: the globe moves down this share of the scroll, and turns this many radians per px. */
+const FOLLOW = 0.4;
+const SPIN_PER_PX = 0.0012;
+
 /** placement "bottom" = Earth rises from the bottom centre (studio layout sample, owner 2026-12-10). */
 export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bottom" } = {}) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -51,7 +55,7 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
           width: `${size}px`,
           height: `${size}px`,
           left: `${bottom ? bw * 0.5 : bw * (small ? 0.36 : 0.62)}px`,
-          top: `${bottom ? bh - size * (small ? 0.3 : 0.3) : bh * (small ? 0.62 : 0.4)}px`,
+          top: `${bottom ? bh - size * (small ? 0.42 : 0.3) : bh * (small ? 0.62 : 0.4)}px`,
         });
         return size;
       };
@@ -88,10 +92,34 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
         visible = entry.isIntersecting;
       });
       seen.observe(box);
+      // Scroll follow (owner 2026-12-10, "bottom" only): as the page scrolls
+      // down the Earth slides down with it (slower than the page, so it stays
+      // in view longer) and turns with the scroll. Transform only, set once per
+      // frame from a passive listener; off for reduced motion.
+      const follow = placement === "bottom" && !still;
+      let scrolled = 0; // px the hero has moved up past the top of the screen
+      let shownPhi = phi;
+      let moveFrame = 0;
+      const place = () => {
+        moveFrame = 0;
+        const top = box.getBoundingClientRect().top;
+        scrolled = Math.max(0, Math.min(-top, box.clientHeight));
+        canvas.style.transform = `translate3d(-50%, ${(scrolled * FOLLOW).toFixed(1)}px, 0)`;
+      };
+      const onScroll = () => {
+        if (!moveFrame) moveFrame = requestAnimationFrame(place);
+      };
+      if (follow) {
+        place();
+        window.addEventListener("scroll", onScroll, { passive: true });
+      }
       const tick = (t: number) => {
         if (visible && !document.hidden && t - last > 33) {
           phi += 0.0009;
-          globe.update({ phi });
+          // Ease towards the scroll-driven angle so a fast flick still turns smoothly.
+          const target = phi + scrolled * SPIN_PER_PX;
+          shownPhi += (target - shownPhi) * 0.25;
+          globe.update({ phi: shownPhi });
           last = t;
         }
         frame = requestAnimationFrame(tick);
@@ -104,6 +132,8 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
       window.addEventListener("resize", onResize);
       destroy = () => {
         cancelAnimationFrame(frame);
+        cancelAnimationFrame(moveFrame);
+        window.removeEventListener("scroll", onScroll);
         seen.disconnect();
         window.removeEventListener("resize", onResize);
         globe.destroy();
