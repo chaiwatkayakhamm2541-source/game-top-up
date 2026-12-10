@@ -2339,3 +2339,13 @@ a.wallet { min-width: 0; }
   color: #05070c; background: #fff; border: 0; border-radius: 999px; box-shadow: 0 16px 40px -10px #000, 0 0 0 4px #9fd8ff66; cursor: pointer;
   white-space: nowrap; font-family: inherit; }
 @media (pointer: fine) { .view-back { font-size: 16px; bottom: 16px; } }
+/* Home page = studio layout + Earth (owner 2026-12-10 picked "แบบ 4"). Tagline *words* = gradient second line. */
+.ls-hero h1 .hl { display: block; color: transparent; -webkit-text-fill-color: transparent; animation: none;
+  background: linear-gradient(90deg, #fff, var(--ls-ice) 45%, #ff5a6b); -webkit-background-clip: text; background-clip: text; }
+.ls-strip-row a { display: block; flex: none; }
+.ls-strip-row a:hover img { filter: none; border-color: #9fd8ff88; }
+.ls-strip:hover .ls-strip-row { animation-play-state: paused; }
+.page-inner .ls-bento, .page-inner .ls-stats { width: auto; }
+.page-inner .ls-stats { margin: 2.5rem 0 1rem; }
+.ls-coin { text-decoration: none; color: inherit; }
+.ls-coin:hover { border-color: #f5b82e99; }

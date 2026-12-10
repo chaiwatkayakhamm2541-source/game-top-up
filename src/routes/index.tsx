@@ -3,8 +3,8 @@ import { ContactAdmin } from "@/components/contact-admin";
 import { ROCKET_PATH } from "@/components/space/icons";
 import { useState, type FormEvent } from "react";
 import { blurFade } from "@/components/magic/blur-fade";
-import { Meteors, SpaceGlobe } from "@/components/space/globe";
-import { GameBadge, Highlighted, ShopShell } from "@/components/shop-shell";
+import { GameBadge, ShopShell } from "@/components/shop-shell";
+import { GameStrip, StudioBento, StudioHero, StudioStats } from "@/components/studio-home";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import type { Game } from "@/lib/shop/types";
@@ -13,52 +13,28 @@ import { topupKind, type TopupKind } from "@/lib/shop/game-fields";
 export const Route = createFileRoute("/")({ component: HomePage });
 
 function HomePage() {
-  const { tx } = useLang();
   const { settings, games } = useShop();
   usePageTitle(settings.nameTh, settings.nameEn);
 
   return (
     <ShopShell wide>
-      <section className="space-hero">
-        <Meteors />
-        <SpaceGlobe />
-        <span className="hero-orb" aria-hidden="true">
-          <img src="/brand/mascot-thumbs-v1.webp" alt="" width={900} height={878} />
-        </span>
-        <div className="brief cut mu-blur-fade">
-          <p className="brief-kick">
-            MISSION 01 <em>· {tx("ภารกิจเติมเกม", "game top-up mission")}</em>
-          </p>
-          <h1>
-            <Highlighted text={tx(settings.taglineTh, settings.taglineEn)} />
-          </h1>
-          <p className="brief-sub">
-            {tx(
-              "เลือกแพ็ก โอนผ่าน QR ส่ง UID หรือลิงค์ Razer Gold แอดมินเติมให้ภายใน 15 นาที ไม่ต้องให้รหัสเกม",
-              "Pick a pack, pay by QR, send your UID or a Razer Gold link. We top up within 15 minutes. No password needed.",
-            )}
-          </p>
-          <ul className="brief-obj">
-            <li>{tx("ไม่ต้องให้รหัสเกม ใช้แค่ UID หรือ Razer link", "No game password: just your UID or Razer link")}</li>
-            <li>{tx("ยิ่งเติมเยอะยิ่งถูก 8–10%", "The more you top up, the cheaper: 8–10%")}</li>
-          </ul>
-          <div className="brief-actions">
-            <a href="#games" className="btn-space go cut">
-              {tx("เลือกเกม", "Choose a game")}
-            </a>
-            <Link to="/orders" className="btn-space cut">
-              {tx("ติดตามคำสั่งซื้อ", "Track order")}
-            </Link>
-          </div>
-        </div>
-      </section>
+      <div className="lab-studio">
+        <StudioHero />
+        <GameStrip />
+      </div>
 
       <PromoStrip />
 
       <div className="page-inner">
         <TrackBar />
         <GameGrid games={games} />
+        <div className="lab-studio">
+          <StudioBento />
+        </div>
         <HowTo />
+        <div className="lab-studio">
+          <StudioStats />
+        </div>
       </div>
     </ShopShell>
   );
