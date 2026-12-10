@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CrystalMoonScene, TokenRiftScene } from "@/components/space/lab-scenes";
-import { Meteors, RCoin } from "@/components/space/globe";
+import { Meteors, RCoin, SpaceGlobe } from "@/components/space/globe";
 import { Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
@@ -9,12 +9,12 @@ import { useShop } from "@/lib/shop/use-shop";
  * Background samples for the owner to pick from (2026-12-09). Not linked from the shop and
  * not indexed; the live pages stay as they are until the owner chooses one.
  */
-type Style = 1 | 2 | 3;
+type Style = 1 | 2 | 3 | 4;
 
 export const Route = createFileRoute("/preview/space")({
   validateSearch: (s: Record<string, unknown>): { style?: Style } => {
     const n = Number(s.style);
-    return n === 1 || n === 2 || n === 3 ? { style: n } : {};
+    return n === 1 || n === 2 || n === 3 || n === 4 ? { style: n } : {};
   },
   head: () => ({ meta: [{ title: "ตัวอย่างพื้นหลัง" }, { name: "robots", content: "noindex" }] }),
   component: PreviewPage,
@@ -24,6 +24,7 @@ const STYLES: [Style, string, string][] = [
   [1, "แบบ 1 · ดวงจันทร์คริสตัล", "หน้าแรก"],
   [2, "แบบ 2 · รอยแยก + วงแหวนเหรียญ", "หน้าล็อกอิน / R coin"],
   [3, "แบบ 3 · จัดวางแบบสตูดิโอ", "โครงหน้าแรก"],
+  [4, "แบบ 4 · สตูดิโอ + โลก + ดาวตก", "แบบ 3 ผสมพื้นหลังเดิม"],
 ];
 
 function PreviewPage() {
@@ -46,6 +47,7 @@ function PreviewPage() {
       {style === 1 && <CrystalHero />}
       {style === 2 && <RiftLogin />}
       {style === 3 && <StudioLayout />}
+      {style === 4 && <StudioLayout mix />}
     </ShopShell>
   );
 }
@@ -124,12 +126,14 @@ function RiftLogin() {
 }
 
 /* 3 — tech-studio style section layout for the home page */
-function StudioLayout() {
+function StudioLayout({ mix = false }: { mix?: boolean }) {
   const { games, settings } = useShop();
   const covers = games.filter((g) => g.image).slice(0, 10);
   return (
     <div className="lab-studio">
-      <section className="ls-hero">
+      <section className={mix ? "ls-hero ls-hero-mix" : "ls-hero"}>
+        {mix && <SpaceGlobe placement="bottom" />}
+        {mix && <Meteors />}
         <div className="ls-grid-bg" aria-hidden="true" />
         <p className="ls-chip">
           <i /> ระบบเติมเกมออนไลน์ · RTS SPACE TOPUP

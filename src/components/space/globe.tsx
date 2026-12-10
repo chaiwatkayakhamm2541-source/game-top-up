@@ -25,7 +25,8 @@ const CITIES: [number, number, number][] = [
   [41.01, 28.98, 0.05], [55.75, 37.62, 0.05], [51.51, -0.13, 0.05], [48.86, 2.35, 0.05],
 ];
 
-export function SpaceGlobe() {
+/** placement "bottom" = Earth rises from the bottom centre (studio layout sample, owner 2026-12-10). */
+export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bottom" } = {}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -44,12 +45,13 @@ export function SpaceGlobe() {
       const layout = () => {
         const bw = box.clientWidth;
         const bh = box.clientHeight;
-        const size = Math.min(bw * (small ? 2.1 : 1.3), 2100);
+        const bottom = placement === "bottom";
+        const size = bottom ? Math.min(bw * (small ? 2.2 : 1.15), 1800) : Math.min(bw * (small ? 2.1 : 1.3), 2100);
         Object.assign(canvas.style, {
           width: `${size}px`,
           height: `${size}px`,
-          left: `${bw * (small ? 0.36 : 0.62)}px`,
-          top: `${bh * (small ? 0.62 : 0.4)}px`,
+          left: `${bottom ? bw * 0.5 : bw * (small ? 0.36 : 0.62)}px`,
+          top: `${bottom ? bh - size * (small ? 0.3 : 0.3) : bh * (small ? 0.62 : 0.4)}px`,
         });
         return size;
       };
@@ -112,7 +114,7 @@ export function SpaceGlobe() {
       cancelled = true;
       destroy();
     };
-  }, []);
+  }, [placement]);
 
   return (
     <div ref={boxRef} className="space-globe" aria-hidden="true">
