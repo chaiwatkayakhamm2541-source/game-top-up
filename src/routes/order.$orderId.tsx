@@ -412,7 +412,9 @@ function TopupStatus({ view }: { view: OrderView }) {
         <li className="is-done">{tx("ส่งออเดอร์", "Order sent")}</li>
         <li className={slipChecked ? "is-done" : "is-current"}>
           {slipChecked
-            ? tx("ยอดสลิปตรง", "Slip matches")
+            ? order.slipCheck?.provider === "rcoin"
+              ? tx("จ่ายด้วย R coin แล้ว", "Paid with R coin")
+              : tx("ยอดสลิปตรง", "Slip matches")
             : tx("แอดมินตรวจยอดเงิน", "Checking payment")}
         </li>
         <li className={slipChecked ? "is-current" : ""}>{tx("แอดมินเติม", "Topping up")}</li>

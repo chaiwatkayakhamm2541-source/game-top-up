@@ -6,8 +6,9 @@ import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
 import { AdminSkip, AutoPayStep, QrCard, SlipFallback } from "@/components/auto-pay";
+import { PayMethodPicker, type PayMethod } from "@/components/coin-pay";
 import { useIsAdmin } from "@/lib/shop/use-admin";
-import { createOrder, getPayQr, setOrderLink, submitSlip } from "@/lib/shop/orders";
+import { createOrder, getPayQr, payWithCoins, setOrderLink, submitSlip } from "@/lib/shop/orders";
 import { useAutoOrder } from "@/lib/shop/use-auto-order";
 import { useShopHours } from "@/lib/shop/use-shop-hours";
 import { ShopClosedNotice } from "@/components/shop-hours";
@@ -44,6 +45,9 @@ export function RazerLinkOrder({
   const [busy, setBusy] = useState(false);
   // Admin skipped paying (no PlernPay): the order is sent as a test order.
   const [testSkip, setTestSkip] = useState(false);
+  // Pay with the QR (default) or R coin (owner 2026-12-11); coinOrder = the order paid with coins.
+  const [method, setMethod] = useState<PayMethod>("qr");
+  const [coinOrder, setCoinOrder] = useState<string | null>(null);
   const linkOk = razerLinkOf(link) !== "";
   const auto = useAutoOrder(game.id, selected?.id ?? null, [], Boolean(user));
 
@@ -56,7 +60,7 @@ export function RazerLinkOrder({
 
   // One step per screen. A step opens only when the ones before it are done.
   const [step, setStep] = useState(1);
-  const payDone = auto.on ? auto.paid : Boolean(slip) || testSkip;
+  const payDone = Boolean(coinOrder) || (auto.on ? auto.paid : Boolean(slip) || testSkip);
   // Outside open hours: choose packs only. An order already started keeps going.
   const hours = useShopHours();
   const locked = (!hours.open || auto.closed) && !auto.orderId && !payDone;
@@ -64,11 +68,11 @@ export function RazerLinkOrder({
   const doneSteps = [Boolean(selected), payDone, linkOk, false];
   // Money seen in the bank (or an admin skipped paying): go on to sending the link by itself.
   useEffect(() => {
-    if ((auto.paid || testSkip) && step === 2) {
+    if ((auto.paid || testSkip || coinOrder) && step === 2) {
       setStep(3);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
-  }, [auto.paid, testSkip, step]);
+  }, [auto.paid, testSkip, coinOrder, step]);
   function go(n: number) {
     setError("");
     setStep(Math.max(1, Math.min(n, maxStep)));
@@ -127,12 +131,13 @@ export function RazerLinkOrder({
         ),
       );
     setBusy(true);
-    if (auto.on && auto.orderId) {
-      const saved = await setOrderLink({ data: { id: auto.orderId, link } }).catch(() => null);
+    const paidOrder = coinOrder ?? (auto.on ? auto.orderId : null);
+    if (paidOrder) {
+      const saved = await setOrderLink({ data: { id: paidOrder, link } }).catch(() => null);
       setBusy(false);
       if (saved?.ok === false && saved.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
       if (!saved?.ok) return setError(tx("ส่งลิงค์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the link. Try again."));
-      await navigate({ to: "/order/$orderId", params: { orderId: auto.orderId } });
+      await navigate({ to: "/order/$orderId", params: { orderId: paidOrder } });
       return;
     }
     if (!slip && !testSkip) return setBusy(false);
@@ -165,7 +170,7 @@ export function RazerLinkOrder({
 
   const steps = [
     tx("เลือกแพ็ก", "Pack"),
-    tx("โอนเงิน", "Pay"),
+    tx("ชำระเงิน", "Pay"),
     tx("ส่งลิงค์", "Send link"),
     tx("วิธีเติม", "How to"),
   ];
@@ -213,7 +218,7 @@ export function RazerLinkOrder({
           {locked ? <ShopClosedNotice {...hours} /> : null}
           <StepNav
             next={selected && !locked ? () => go(2) : undefined}
-            nextLabel={tx("ถัดไป: โอนเงิน", "Next: pay")}
+            nextLabel={tx("ถัดไป: ชำระเงิน", "Next: pay")}
             waiting={locked ? tx("ร้านปิด ชำระได้เมื่อร้านเปิด", "Closed: pay when we open") : undefined}
             summary={selected ? <PackSummary label={selected.label} price={selected.price} /> : undefined}
           />
@@ -224,10 +229,10 @@ export function RazerLinkOrder({
         <section className="card flow-card">
           <StepHead
             n={2}
-            title={tx("โอนเงินผ่าน QR", "Pay with the QR")}
+            title={tx("ชำระเงิน", "Pay")}
             sub={tx(
-              "ยอดใน QR ตรงกับแพ็กที่เลือก สแกนจากแอปธนาคารไหนก็ได้",
-              "The amount is built in. Scan with any bank app.",
+              "สแกน QR จากแอปธนาคารไหนก็ได้ หรือจ่ายด้วย R coin ในบัญชี",
+              "Scan the QR with any bank app, or pay with your R coin.",
             )}
           />
           {!user ? (
@@ -251,9 +256,26 @@ export function RazerLinkOrder({
                 "Pick a pack in step 1 to get the QR.",
               )}
             </p>
-          ) : auto.on || auto.loading ? (
-            <AutoPayStep auto={auto} />
+          ) : coinOrder ? (
+            <p className="flow-empty">✓ {tx(`จ่ายด้วย R coin แล้ว (ออเดอร์ ${coinOrder}) ไปขั้นต่อไปเพื่อส่งลิงค์`, `Paid with R coin (${coinOrder}). Go on to send the link.`)}</p>
           ) : (
+            <>
+              <PayMethodPicker
+                price={selected.price}
+                method={method}
+                onMethod={setMethod}
+                disabled={locked}
+                onPay={async () => {
+                  const r = await payWithCoins({
+                    data: { gameId: game.id, packageId: selected.id, fields: [], razerLink: "", orderId: auto.orderId ?? "" },
+                  });
+                  if (r.ok) setCoinOrder(r.id);
+                  return r.ok ? { ok: true, id: r.id } : { ok: false, error: r.error, balance: "balance" in r ? r.balance : null };
+                }}
+              />
+              {method === "rcoin" ? null : auto.on || auto.loading ? (
+                <AutoPayStep auto={auto} />
+              ) : (
             <PayBox
               gameId={game.id}
               pack={selected}
@@ -263,6 +285,8 @@ export function RazerLinkOrder({
               onSkip={() => setTestSkip(true)}
               skipped={testSkip && !slip}
             />
+              )}
+            </>
           )}
           <StepNav
             back={() => go(1)}
@@ -326,13 +350,15 @@ export function RazerLinkOrder({
                 <dd>{selected?.label ?? "—"}</dd>
               </div>
               <div>
-                <dt>{tx("ยอดโอน", "Paid")}</dt>
+                <dt>{tx("ยอดชำระ", "Paid")}</dt>
                 <dd className="total">{selected ? <Baht value={selected.price} /> : "—"}</dd>
               </div>
               <div>
-                <dt>{auto.on ? tx("การชำระ", "Payment") : tx("สลิป", "Slip")}</dt>
+                <dt>{auto.on || coinOrder ? tx("การชำระ", "Payment") : tx("สลิป", "Slip")}</dt>
                 <dd>
-                  {auto.on
+                  {coinOrder
+                    ? "✓ " + tx("จ่ายด้วย R coin", "paid with R coin")
+                    : auto.on
                     ? auto.paid
                       ? "✓ " + tx("ชำระแล้ว", "paid")
                       : tx("ยังไม่เข้า", "not yet")

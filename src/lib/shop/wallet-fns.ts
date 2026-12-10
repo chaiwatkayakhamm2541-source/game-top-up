@@ -10,9 +10,13 @@ const obj = (data: unknown) => (data && typeof data === "object" ? (data as Reco
 export const getMyWallet = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-    const { walletBalance, listMyTopups } = await import("./wallet.server");
-    const [balance, topups] = await Promise.all([walletBalance(context.userId), listMyTopups(context.userId)]);
-    return { balance, topups };
+    const { walletBalance, listMyTopups, listMyLedger } = await import("./wallet.server");
+    const [balance, topups, ledger] = await Promise.all([
+      walletBalance(context.userId),
+      listMyTopups(context.userId),
+      listMyLedger(context.userId),
+    ]);
+    return { balance, topups, ledger };
   });
 
 export const createWalletTopup = createServerFn({ method: "POST" })
@@ -80,9 +84,10 @@ export const adminDecideTopup = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => {
     const row = obj(data);
-    return { id: str(row.id, 32), approve: row.approve === true, bankConfirmed: row.bankConfirmed === true };
+    const amount = typeof row.amount === "number" && Number.isFinite(row.amount) ? row.amount : null;
+    return { id: str(row.id, 32), approve: row.approve === true, bankConfirmed: row.bankConfirmed === true, amount };
   })
   .handler(async ({ data, context }) => {
     const { adminDecideTopup: decide } = await import("./wallet.server");
-    return decide(context.userId, data.id, data.approve, data.bankConfirmed);
+    return decide(context.userId, data.id, data.approve, data.bankConfirmed, data.amount);
   });

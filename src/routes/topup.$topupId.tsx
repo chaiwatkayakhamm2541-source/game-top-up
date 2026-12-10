@@ -128,7 +128,7 @@ function TopupBody() {
         {view.status === "credited" ? (
           <div className="wallet-done mu-pop">
             <span aria-hidden="true">🎉</span>
-            <strong>{tx(`เติม ${view.amount.toLocaleString("en-US")} R สำเร็จ`, `${view.amount.toLocaleString("en-US")} R added`)}</strong>
+            <strong>{tx(`เติม ${(view.creditedAmount ?? view.amount).toLocaleString("en-US")} R สำเร็จ`, `${(view.creditedAmount ?? view.amount).toLocaleString("en-US")} R added`)}</strong>
             <Link to="/" hash="games" className="btn btn-primary">
               {tx("ไปเลือกเกม", "Choose a game")}
             </Link>

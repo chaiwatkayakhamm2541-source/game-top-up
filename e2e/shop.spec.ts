@@ -43,7 +43,7 @@ test.describe("หน้าร้าน (ดูอย่างเดียว �
     await page.locator(".confirm-check input").check();
     const closed = page.locator(".order-form").getByText("ร้านปิด").first();
     test.skip(await closed.isVisible(), "shop is closed right now (23:00-02:00 Bangkok)");
-    await page.getByRole("button", { name: /ถัดไป: โอนเงิน/ }).click();
+    await page.getByRole("button", { name: /ถัดไป: ชำระเงิน/ }).click();
     await expect(page.getByText("เข้าสู่ระบบก่อนโอน")).toBeVisible();
     await expect(page.locator('.order-form a[href^="/login"]')).toBeVisible();
     await snap(page, "uid-pay-signed-out");
@@ -115,12 +115,40 @@ test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพ
     await page.locator(".order-form .field input").first().fill("123456789012");
     await page.locator(".confirm-check input").check();
     test.skip(await page.locator(".order-form").getByText("ร้านปิด").first().isVisible(), "shop is closed right now");
-    await page.getByRole("button", { name: /ถัดไป: โอนเงิน/ }).click();
+    await page.getByRole("button", { name: /ถัดไป: ชำระเงิน/ }).click();
     // Pay step: the PromptPay QR for the pack price (made-up PromptPay number, nothing is paid).
     await expect(page.locator(".pay-qr-card img").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /โอนเงินแล้ว/ })).toBeEnabled();
     await expect(page.locator(".flow-summary .total")).toContainText("฿");
     await snap(page, "uid-pay-signed-in");
+    expect(errors).toEqual([]);
+  });
+
+  test("ขั้นจ่ายเงินเลือกจ่ายด้วย R coin ได้ (ยอดไม่พอ = ปุ่มเติม R coin)", async ({ page }, info) => {
+    localOnly();
+    const errors = watchErrors(page);
+    const email = `e2e-coin-${info.project.name}-${Date.now()}@example.com`;
+    await open(page, "/login");
+    await page.getByRole("tab", { name: "สมัครสมาชิก" }).click();
+    const name = page.locator("#auth-name");
+    if (await name.count()) await name.fill("ทดสอบ R coin");
+    await page.locator("#auth-email").fill(email);
+    await page.locator("#auth-password").fill("e2e-password-123");
+    await page.locator(".auth-submit").click();
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+
+    await open(page, "/game/rov");
+    await page.locator(".package").first().click();
+    await page.locator(".order-form .field input").first().fill("123456789012");
+    await page.locator(".confirm-check input").check();
+    test.skip(await page.locator(".order-form").getByText("ร้านปิด").first().isVisible(), "shop is closed right now");
+    await page.getByRole("button", { name: /ถัดไป: ชำระเงิน/ }).click();
+    await page.getByRole("radio", { name: /R coin/ }).click();
+    // A new account has 0 R: no pay button, a top-up link for the missing amount instead.
+    await expect(page.locator(".coinpay-short")).toContainText("R coin ไม่พอ");
+    await expect(page.getByRole("link", { name: /เติม R coin/ })).toHaveAttribute("href", /\/wallet\?amount=/);
+    await expect(page.getByRole("button", { name: /จ่ายด้วย R coin/ })).toHaveCount(0);
+    await snap(page, "rcoin-not-enough");
     expect(errors).toEqual([]);
   });
 });

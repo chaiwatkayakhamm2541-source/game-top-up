@@ -351,6 +351,62 @@ export async function startAutoOrder(userId: string, input: OrderInput) {
   return { ok: true as const, id: await insertWebOrder(userId, input, prepared, topup) };
 }
 
+/**
+ * Pay with R coin (owner 2026-12-11): the order is made and paid in one go, no
+ * QR and no slip. Link games send their Razer link next (setOrderLink), like
+ * after PlernPay. The balance is checked first so a short wallet makes no order.
+ */
+export async function startCoinOrder(userId: string, input: OrderInput) {
+  const prepared = await prepareOrder(input, false);
+  if (!prepared.ok) return prepared;
+  const { walletBalance } = await import("./coins.server");
+  const balance = await walletBalance(await getSql(), userId);
+  const price = prepared.found.pack.price;
+  if (balance < price) return { ok: false as const, error: "coins" as const, balance, price };
+  const id = await insertWebOrder(userId, input, prepared, null);
+  return finishCoinOrder(userId, id);
+}
+
+/** An order of this customer still waiting for money (e.g. a PlernPay QR on screen): pay it with R coin instead. */
+export async function payExistingWithCoins(userId: string, id: string) {
+  const sql = await getSql();
+  const rows = await sql<Row>`select * from orders where id = ${id} and user_id = ${userId}`;
+  const row = rows[0];
+  if (!row || row.status !== "pending" || row.paid_at || row.slip_hash) return { ok: false as const, error: "closed" as const };
+  // The money may have arrived by QR a moment ago: count that instead of taking coins too.
+  if (row.pay_ref) {
+    // Close the QR first, then look once more: money that arrived counts instead of coins.
+    const { cancelTopup, topupState } = await import("./plernpay.server");
+    await cancelTopup(row.pay_ref).catch(() => undefined);
+    if ((await topupState(row.pay_ref)) === "confirmed") {
+      await markPaid(sql, row);
+      return { ok: true as const, id, balance: null };
+    }
+    return finishCoinOrder(userId, id);
+  }
+  return finishCoinOrder(userId, id);
+}
+
+/** Take the coins for a just-made order; if that fails the order is closed so it never waits for money. */
+async function finishCoinOrder(userId: string, id: string) {
+  const sql = await getSql();
+  const { payOrderWithCoins } = await import("./coins.server");
+  const paid = await payOrderWithCoins(sql, userId, id);
+  if (!paid.ok) {
+    if (paid.error === "coins") {
+      await sql`
+        update orders set status = 'rejected', admin_note = ${"R coin ไม่พอตอนจ่าย (ยกเลิกเอง ไม่มีเงินเข้า)"}, updated_at = now()
+        where id = ${id} and status = 'pending' and paid_at is null and pay_ref is null and slip_hash is null
+      `;
+      await deleteSecrets(sql, id);
+    }
+    return { ok: false as const, error: paid.error, balance: paid.balance, price: paid.price };
+  }
+  await notifyOrder(id, "paid");
+  await autoFulfil(id);
+  return { ok: true as const, id, balance: paid.balance };
+}
+
 /** Link games on automatic payment: the customer adds the Razer link after paying. */
 export async function setOrderLink(userId: string, id: string, link: string) {
   if (!link) return { ok: false as const, error: "link" as const };
@@ -436,7 +492,7 @@ export type CartInput = {
  * filled now; link games send one Razer link per pack after paying
  * (setCartLinks). With PlernPay the QR is made now for the total.
  */
-export async function createCartOrder(userId: string, input: CartInput) {
+export async function createCartOrder(userId: string, input: CartInput, payWith: "qr" | "rcoin" = "qr") {
   if (!input.lines.length) return { ok: false as const, error: "empty" as const };
   const lines: CartLine[] = [];
   let total = 0;
@@ -480,7 +536,12 @@ export async function createCartOrder(userId: string, input: CartInput) {
 
   const { createTopup, plernPayConfigured } = await import("./plernpay.server");
   let pay: CreatedTopup | null = null;
-  if (plernPayConfigured()) {
+  if (payWith === "rcoin") {
+    // Paying with R coin: no QR. Check the balance first so a short wallet makes no order.
+    const { walletBalance } = await import("./coins.server");
+    const balance = await walletBalance(await getSql(), userId);
+    if (balance < total) return { ok: false as const, error: "coins" as const, balance, price: total };
+  } else if (plernPayConfigured()) {
     pay = await createTopup(total, `ตะกร้า ${lines.length} รายการ`);
     if (!pay) return { ok: false as const, error: "pay" as const };
   }
@@ -508,6 +569,7 @@ export async function createCartOrder(userId: string, input: CartInput) {
             ${pay?.ref ?? null}, ${pay?.amount ?? null}, ${pay?.qr ?? null}, ${pay?.expiresAt ?? null})
   `;
   await keepSecrets(sql, id, secrets);
+  if (payWith === "rcoin") return finishCoinOrder(userId, id);
   return { ok: true as const, id };
 }
 
@@ -633,7 +695,15 @@ export async function attachSlip(userId: string, id: string, imageHash: string, 
         on conflict (order_id) do update set image = excluded.image, created_at = now()
       `;
       await notifyOrder(id, "slip");
-      if (result.ok) await autoFulfil(id);
+      // A slip on an order that had a PlernPay QR, or with the amount of a transfer
+      // PlernPay already confirmed, waits for an admin (security review 2026-12-11).
+      if (result.ok) {
+        const order = await sql<{ pay_ref: string | null; slip_amount: string | null }>`
+          select pay_ref, slip_amount from orders where id = ${id}
+        `;
+        const { matchesPlernPayAmount } = await import("./coins.server");
+        if (!order[0]?.pay_ref && !(await matchesPlernPayAmount(sql, num(order[0]?.slip_amount ?? null)))) await autoFulfil(id);
+      }
     }
   }
   return result;
@@ -688,7 +758,7 @@ async function checkSlip(userId: string, id: string, imageHash: string, image: s
         update orders set slip_hash = ${imageHash},
           slip_check = ${JSON.stringify({ ...unavailableCheck("รอแอดมินตรวจสลิปเอง"), amount: null })}::jsonb,
           updated_at = now()
-        where id = ${id}
+        where id = ${id} and status = 'pending' and paid_at is null
       `;
       return { ok: false as const, error: "manual" as const };
     }
@@ -699,7 +769,7 @@ async function checkSlip(userId: string, id: string, imageHash: string, image: s
       update orders
       set slip_hash = ${imageHash}, slip_amount = ${amount},
           status = ${matches ? "slip_ok" : "pending"}, updated_at = now()
-      where id = ${id}
+      where id = ${id} and status = 'pending' and paid_at is null
     `;
     return matches
       ? { ok: true as const, amount }
@@ -720,7 +790,7 @@ async function saveSlipOkResult(sql: Sql, id: string, imageHash: string, check: 
         update orders
         set slip_hash = ${imageHash}, slip_amount = ${check.amount}, slip_check = ${json}::jsonb,
             slip_trans_ref = ${check.transRef}, status = 'slip_ok', updated_at = now()
-        where id = ${id}
+        where id = ${id} and status = 'pending' and paid_at is null
       `;
       return { ok: true as const, amount: check.amount ?? 0 };
     } catch (error) {
@@ -736,7 +806,7 @@ async function saveSlipOkResult(sql: Sql, id: string, imageHash: string, check: 
       await sql`
         update orders set slip_hash = ${imageHash}, slip_amount = ${check.amount}, slip_check = ${json}::jsonb,
           slip_trans_ref = ${check.transRef}, updated_at = now()
-        where id = ${id}
+        where id = ${id} and status = 'pending' and paid_at is null
       `;
     } catch (error) {
       const { isUniqueViolation } = await import("./slip-claims.server");
@@ -783,9 +853,27 @@ export async function adminSetStatus(
   const sql = await getSql();
   // Slips can be faked: "done" requires the admin to confirm the money is in the bank.
   // Test orders (no money) may skip that step.
+  const { coinPaid, coinRefunded, refundOrderCoins } = await import("./coins.server");
+  const coins = await coinPaid(sql, id);
+  // R coin orders: the coins were given back when it was cancelled, so it stays cancelled.
+  if (coins != null && status !== "rejected" && (await coinRefunded(sql, id))) {
+    return { ok: false as const, error: "refunded" as const };
+  }
+  // Cancelling a coin order gives the coins back, so never once the pack was (or may be) delivered.
+  if (coins != null && status === "rejected") {
+    const state = await sql<{ status: OrderStatus; live: boolean }>`
+      select status, exists (
+        select 1 from supplier_orders s where s.order_id = o.id and s.status in ('sending', 'processing', 'success', 'unknown')
+      ) as live
+      from orders o where o.id = ${id}
+    `;
+    if (state[0]?.status === "done") return { ok: false as const, error: "delivered" as const };
+    if (state[0]?.live) return { ok: false as const, error: "supplier" as const };
+  }
   if (status === "done" && !bankChecked) {
+    // Paid with R coin = the money reached the bank when the coins were topped up.
     const test = await sql<{ is_test: boolean }>`select is_test from orders where id = ${id}`;
-    if (!test[0]?.is_test) return { ok: false as const, error: "bank" as const };
+    if (!test[0]?.is_test && coins == null) return { ok: false as const, error: "bank" as const };
   }
   await sql`
     update orders set status = ${status}, admin_note = coalesce(${note || null}, admin_note), updated_at = now(),
@@ -796,8 +884,16 @@ export async function adminSetStatus(
   `;
   // Finished either way: the game password is not needed any more.
   if (status === "done" || status === "rejected") await deleteSecrets(sql, id);
+  // Cancelled after paying with R coin: the coins go back to the customer (once).
+  const refunded = status === "rejected" && coins != null ? await refundOrderCoins(sql, id, email) : 0;
+  if (refunded > 0) {
+    await sql`
+      update orders set admin_note = concat_ws(' · ', admin_note, ${`คืน ${refunded.toLocaleString("en-US")} R coin เข้าบัญชีแล้ว`}::text), updated_at = now()
+      where id = ${id}
+    `;
+  }
   const emailed = status === "done" ? await sendReceipt(sql, id) : false;
-  return { ok: true as const, emailed };
+  return { ok: true as const, emailed, refunded };
 }
 
 /** Public address of the shop for links in emails. */

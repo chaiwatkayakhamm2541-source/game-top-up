@@ -108,6 +108,23 @@ export const startAutoOrder = createServerFn({ method: "POST" })
     return start(context.userId, data);
   });
 
+/**
+ * Pay with R coin (owner 2026-12-11). With `orderId`: an order already on the
+ * pay step (PlernPay QR showing) is paid with coins instead. Without: the order
+ * is made and paid in one go. Same shop-hours / maintenance / rate rules as QR.
+ */
+export const payWithCoins = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ ...orderInput(data), orderId: str((data as { orderId?: unknown })?.orderId, 32) }))
+  .handler(async ({ data, context }) => {
+    const why = await blocked(context.userId);
+    if (why) return { ok: false as const, error: why };
+    if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
+    const { orderId, ...input } = data;
+    const { payExistingWithCoins, startCoinOrder } = await import("./orders.server");
+    return orderId ? payExistingWithCoins(context.userId, orderId) : startCoinOrder(context.userId, input);
+  });
+
 export const setOrderLink = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => {
@@ -137,14 +154,15 @@ export const checkoutCart = createServerFn({ method: "POST" })
     for (const [gameId, values] of Object.entries(rawFields).slice(0, 50)) {
       if (Array.isArray(values)) fields[str(gameId, 64)] = values.slice(0, 5).map(fieldValue);
     }
-    return { lines, fields };
+    return { lines, fields, payWith: row.payWith === "rcoin" ? ("rcoin" as const) : ("qr" as const) };
   })
   .handler(async ({ data, context }) => {
     const why = await blocked(context.userId);
     if (why) return { ok: false as const, error: why };
     if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
     const { createCartOrder } = await import("./orders.server");
-    return createCartOrder(context.userId, data);
+    const { payWith, ...input } = data;
+    return createCartOrder(context.userId, input, payWith);
   });
 
 /** Cart orders: the Razer links, one per pack of each link game (links[line][n]). */
