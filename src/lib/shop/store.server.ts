@@ -111,6 +111,7 @@ type GameRow = {
   image: string | null;
   topup_url: string | null;
   guide_image: string | null;
+  share_image: string | null;
   category: string | null;
   topup_type: string | null;
   active: boolean;
@@ -189,6 +190,7 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       image: row.image ?? "",
       topupUrl: row.topup_url ?? "",
       guideImage: row.guide_image ?? "",
+      shareImage: row.share_image ?? "",
       category: row.category ?? "",
       topupType: topupTypeOf(row.topup_type),
       active: row.active,
@@ -253,15 +255,15 @@ export async function upsertGame(input: GameInput) {
   const id = input.id || slug(input.name);
   await sql`
     insert into games (id, name, badge, color, player_id_label_th, player_id_label_en, needs_server,
-                       image, topup_url, guide_image, category, topup_type, active, sort, fields)
+                       image, topup_url, guide_image, share_image, category, topup_type, active, sort, fields)
     values (${id}, ${input.name}, ${input.badge}, ${input.color}, ${input.playerIdLabelTh},
             ${input.playerIdLabelEn}, ${input.needsServer}, ${input.image}, ${input.topupUrl},
-            ${input.guideImage}, ${input.category}, ${input.topupType}, ${input.active}, ${input.sort}, ${JSON.stringify(input.fields)}::jsonb)
+            ${input.guideImage}, ${input.shareImage}, ${input.category}, ${input.topupType}, ${input.active}, ${input.sort}, ${JSON.stringify(input.fields)}::jsonb)
     on conflict (id) do update set
       name = excluded.name, badge = excluded.badge, color = excluded.color,
       player_id_label_th = excluded.player_id_label_th, player_id_label_en = excluded.player_id_label_en,
       needs_server = excluded.needs_server, image = excluded.image, topup_url = excluded.topup_url,
-      guide_image = excluded.guide_image, category = excluded.category, topup_type = excluded.topup_type,
+      guide_image = excluded.guide_image, share_image = excluded.share_image, category = excluded.category, topup_type = excluded.topup_type,
       active = excluded.active, sort = excluded.sort, fields = excluded.fields
   `;
   return id;

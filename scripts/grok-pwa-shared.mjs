@@ -391,6 +391,12 @@ function stripGrokExtensionsScript(html) {
   );
 }
 
+/** True when the page already has its own og:image (the app's share card). */
+export function hasOwnShareCard(html) {
+  const head = String(html).split(/<\/head>/i)[0];
+  return /<meta\b[^>]*\bproperty\s*=\s*["']og:image["'][^>]*\bcontent\s*=\s*["'][^"']+["']/i.test(head);
+}
+
 export function stripShareMetaTags(html) {
   return String(html).replace(/<meta\b[^>]*>/gi, (tag) => {
     const attrs = [...tag.matchAll(/\b(?:property|name)\s*=\s*["']([^"']+)["']/gi)];
@@ -448,7 +454,11 @@ export function injectGrokPwaHead(html, ctx = {}) {
     host,
     documentTitle,
   );
-  let next = stripShareMetaTags(html);
+  // The shop's pages write their own share card (og:image etc. in
+  // src/routes/__root.tsx and game pages). Keep those: stripping them left
+  // Discord / Facebook / LINE with a bare "TopUp Shop" title and no picture.
+  const ownCard = hasOwnShareCard(html);
+  let next = ownCard ? html : stripShareMetaTags(html);
   if (!readGrokExtensionsEnabled()) next = stripGrokExtensionsScript(next);
 
   const missing = grokPwaHeadTags(appName)
@@ -459,10 +469,12 @@ export function injectGrokPwaHead(html, ctx = {}) {
     })
     .map(([, tag]) => tag);
 
-  next = insertAfterHeadOpen(
-    next,
-    grokOgHeadTags({ host, appName, site, documentTitle, cwd }).join(""),
-  );
+  if (!ownCard) {
+    next = insertAfterHeadOpen(
+      next,
+      grokOgHeadTags({ host, appName, site, documentTitle, cwd }).join(""),
+    );
+  }
 
   if (readGrokExtensionsEnabled() && !next.includes("/grok-app-builder/extensions.js")) {
     missing.push(...grokExtensionsHeadTags(projectId));

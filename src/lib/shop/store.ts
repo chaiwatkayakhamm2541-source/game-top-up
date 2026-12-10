@@ -144,6 +144,7 @@ export const adminSaveGame = createServerFn({ method: "POST" })
       image: assetUrl(row.image),
       topupUrl: /^https:\/\//i.test(str(row.topupUrl, 300)) ? str(row.topupUrl, 300) : "",
       guideImage: assetUrl(row.guideImage),
+      shareImage: assetUrl(row.shareImage),
       category: str(row.category, 30).toUpperCase(),
       topupType: topupTypeOf(row.topupType),
       active: row.active !== false,

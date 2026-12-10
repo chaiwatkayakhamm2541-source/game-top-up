@@ -8,7 +8,7 @@
  * the minute between a migration (run during the build) and the new deployment going
  * live kept the broken picture for a week (Sword of Justice, owner 2026-12-09).
  */
-const CACHED_ASSET = /^\/(games|guides|packs|brand|chat)\//;
+const CACHED_ASSET = /^\/(games|guides|packs|brand|og|chat)\//;
 
 interface AssetEvent {
   url: URL;

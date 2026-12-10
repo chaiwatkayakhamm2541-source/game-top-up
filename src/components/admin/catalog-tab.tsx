@@ -32,6 +32,7 @@ const NEW_GAME: Game = {
   image: "",
   topupUrl: "",
   guideImage: "",
+  shareImage: "",
   category: "",
   topupType: "uid",
   active: true,
@@ -217,6 +218,10 @@ function GameEditor({
         <label className="field field-wide">
           {tx("รูปวิธีสร้างลิงค์", "Link guide image")}
           <input value={form.guideImage} onChange={(e) => set("guideImage", e.target.value)} placeholder="/guides/…webp" />
+        </label>
+        <label className="field field-wide">
+          {tx("รูปตอนแชร์ลิงก์ (1200x630)", "Link-share image (1200x630)")}
+          <input value={form.shareImage} onChange={(e) => set("shareImage", e.target.value)} placeholder="/og/game-…-v1.jpg" />
         </label>
         <label className="check">
           <input type="checkbox" checked={form.needsServer} onChange={(e) => set("needsServer", e.target.checked)} />
