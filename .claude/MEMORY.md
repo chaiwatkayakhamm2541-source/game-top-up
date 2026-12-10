@@ -51,3 +51,4 @@ likes and dislikes**. Read both before any work.
 - 2026-12-09: Sword of Justice กลับมาขาย แพ็กใช้รูปหยกสีเขียวแทนโทเคน/คูปอง (3 แพ็กใหญ่ = ถุง/กล่องแบบ 7, 2, 6 ใส่หยก) พาสมีรูปของตัวเอง ราคาเริ่ม = ต้นทุน SuperSix +5% ปัดขึ้น เหมือน ROV
 - 2026-12-09: Genshin Impact ขายแบบ ID/PASS (SuperSix ขอรหัสเกม) เจ้าของรู้ความเสี่ยงแล้วเลือก "ID/PASS แบบเข้ารหัส": เข้ารหัสก่อนเก็บ แอดมินกดดูเท่านั้น ลบเองเมื่อเสร็จ ราคา = ต้นทุน SuperSix +5% ปัดขึ้น รูปแพ็ก = คริสตัลจากรูป SuperSix
 - 2026-12-10: home hero has no "mission log" card (owner: show the globe clearly); the globe follows the scroll down and turns with it (off for reduced motion).
+- 2026-12-10: the home globe must stay on screen while scrolling the whole page (fixed behind content), not only inside the hero. Check every scroll level (hero, game picker, วิธีเติม, footer) on desktop + phone.

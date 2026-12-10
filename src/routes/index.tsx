@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { blurFade } from "@/components/magic/blur-fade";
 import { GameBadge, ShopShell } from "@/components/shop-shell";
 import { GameStrip, StudioBento, StudioHero, StudioStats } from "@/components/studio-home";
+import { PageGlobe } from "@/components/space/globe";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import type { Game } from "@/lib/shop/types";
@@ -18,8 +19,9 @@ function HomePage() {
 
   return (
     <ShopShell wide>
+      <PageGlobe />
       <div className="lab-studio">
-        <StudioHero />
+        <StudioHero pageGlobe />
         <GameStrip />
       </div>
 

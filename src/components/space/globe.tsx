@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Night Earth behind the home hero (owner 2026-12-07): city lights, slow spin,
@@ -28,9 +29,12 @@ const CITIES: [number, number, number][] = [
 /** Scroll follow: the globe moves down this share of the scroll, and turns this many radians per px. */
 const FOLLOW = 0.4;
 const SPIN_PER_PX = 0.0012;
+/** Page globe: rises this share of the scroll, at most this share of the screen height. */
+const PAGE_LIFT = 0.12;
+const PAGE_LIFT_MAX = 0.16;
 
 /** placement "bottom" = Earth rises from the bottom centre (studio layout sample, owner 2026-12-10). */
-export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bottom" } = {}) {
+export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bottom" | "page" } = {}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -49,13 +53,13 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
       const layout = () => {
         const bw = box.clientWidth;
         const bh = box.clientHeight;
-        const bottom = placement === "bottom";
+        const bottom = placement !== "right";
         const size = bottom ? Math.min(bw * (small ? 2.2 : 1.15), 1800) : Math.min(bw * (small ? 2.1 : 1.3), 2100);
         Object.assign(canvas.style, {
           width: `${size}px`,
           height: `${size}px`,
           left: `${bottom ? bw * 0.5 : bw * (small ? 0.36 : 0.62)}px`,
-          top: `${bottom ? bh - size * (small ? 0.42 : 0.3) : bh * (small ? 0.62 : 0.4)}px`,
+          top: `${placement === "page" ? bh - size * (small ? 0.44 : 0.3) : bottom ? bh - size * (small ? 0.42 : 0.3) : bh * (small ? 0.62 : 0.4)}px`,
         });
         return size;
       };
@@ -96,12 +100,22 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
       // down the Earth slides down with it (slower than the page, so it stays
       // in view longer) and turns with the scroll. Transform only, set once per
       // frame from a passive listener; off for reduced motion.
-      const follow = placement === "bottom" && !still;
+      // "page" (owner 2026-12-10, "เลื่อนลงแล้วลูกโลกไม่ลงมาตาม"): the globe is
+      // fixed behind the whole home page, so it stays on screen all the way
+      // down; it rises a little and keeps turning with the scroll.
+      const page = placement === "page";
+      const follow = placement !== "right" && !still;
       let scrolled = 0; // px the hero has moved up past the top of the screen
       let shownPhi = phi;
       let moveFrame = 0;
       const place = () => {
         moveFrame = 0;
+        if (page) {
+          scrolled = Math.max(0, window.scrollY);
+          const lift = Math.min(scrolled * PAGE_LIFT, box.clientHeight * PAGE_LIFT_MAX);
+          canvas.style.transform = `translate3d(-50%, ${(-lift).toFixed(1)}px, 0)`;
+          return;
+        }
         const top = box.getBoundingClientRect().top;
         scrolled = Math.max(0, Math.min(-top, box.clientHeight));
         canvas.style.transform = `translate3d(-50%, ${(scrolled * FOLLOW).toFixed(1)}px, 0)`;
@@ -125,7 +139,12 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
         frame = requestAnimationFrame(tick);
       };
       if (!still) frame = requestAnimationFrame(tick);
+      let lastWidth = window.innerWidth;
       const onResize = () => {
+        // Phones resize on every scroll as the address bar hides: only a new
+        // width needs a new globe size (the page box uses 100lvh, so it stays).
+        if (page && window.innerWidth === lastWidth) return;
+        lastWidth = window.innerWidth;
         size = layout();
         globe.update({ width: size * dpr, height: size * dpr });
       };
@@ -147,10 +166,21 @@ export function SpaceGlobe({ placement = "right" }: { placement?: "right" | "bot
   }, [placement]);
 
   return (
-    <div ref={boxRef} className="space-globe" aria-hidden="true">
+    <div ref={boxRef} className={placement === "page" ? "space-globe is-page" : "space-globe"} aria-hidden="true">
       <canvas ref={canvasRef} />
     </div>
   );
+}
+
+/**
+ * The Earth fixed behind the whole home page (owner 2026-12-10). Mounted on
+ * <body> after hydration, so no animated/transformed page wrapper can turn
+ * `position: fixed` into "fixed to that wrapper".
+ */
+export function PageGlobe() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  return ready ? createPortal(<SpaceGlobe placement="page" />, document.body) : null;
 }
 
 /** Magic UI "Meteors": a few streaks fall across the hero (CSS only). */
