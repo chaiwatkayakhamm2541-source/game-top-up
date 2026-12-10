@@ -21,6 +21,7 @@ function TopupPage() {
   usePageTitle("จ่ายเงินเติม R coin", "Pay for R coin");
   return (
     <ShopShell>
+      <div className="wallet-page">
       <SignInGate
         fallback={
           <div className="card">
@@ -31,6 +32,7 @@ function TopupPage() {
       >
         <TopupBody />
       </SignInGate>
+      </div>
     </ShopShell>
   );
 }

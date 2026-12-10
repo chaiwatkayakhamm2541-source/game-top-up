@@ -2374,3 +2374,33 @@ a.wallet { min-width: 0; }
 .ls-hero-page { background: radial-gradient(60% 50% at 50% 0%, #12305e55, transparent 70%); }
 .ls-hero-page::after { display: none; }
 .ls-hero-page + .ls-strip { background: #06080e99; }
+
+/* R coin pages centred (owner 2026-12-11: "ทำให้มาอยู่ตรงกลางให้หมด"): one centred column for the
+   title, the top-up card and the recent top-ups list on /wallet and /topup/RC-…; inside the card the
+   balance, labels, custom amount and the pay row are centred too. */
+.wallet-page { width: 100%; max-width: 46rem; margin-inline: auto; }
+.wallet-page .section-title { text-align: center; color: #fff; }
+.wallet-page > .section-title { font-size: 1.6rem; }
+.wallet-page .wallet-card { margin-inline: auto; }
+.wallet-page .wallet-balance { flex-direction: column; justify-content: center; gap: .2rem; text-align: center; }
+.wallet-page .wallet-balance > span { align-items: center; }
+.wallet-page .wallet-rate { margin-left: 0; }
+.wallet-page .wallet-label { text-align: center; }
+.wallet-page .wallet-custom { text-align: center; }
+.wallet-page .wallet-custom input { text-align: center; }
+.wallet-page .wallet-submit { flex-direction: column; justify-content: center; text-align: center; }
+.wallet-page .wallet-submit .btn { min-width: 12rem; }
+.wallet-page .order-list { width: 100%; }
+.wallet-page .flow-empty { text-align: center; justify-items: center; }
+.wallet-page .slip-box, .wallet-page .hint { text-align: center; }
+.wallet-page .order-row { align-items: center; }
+.wallet-page .order-row .status { align-self: center; height: auto; line-height: 1.2; }
+.wallet-page .order-row .status { white-space: nowrap; flex-shrink: 0; }
+@media (width < 560px) {
+  .wallet-page .wallet-presets { display: flex; flex-wrap: wrap; justify-content: center; }
+  .wallet-page .wallet-preset { flex: 0 0 calc((100% - 1.2rem) / 3); }
+}
+.wallet-page .pay-grid { grid-template-columns: 1fr; justify-items: center; }
+.wallet-page .pay-qr { justify-content: center; }
+.wallet-page .slip-box { align-items: center; }
+.wallet-page .pay-amount { align-items: center; text-align: center; }
