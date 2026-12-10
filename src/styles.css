@@ -2218,3 +2218,15 @@ a.wallet { min-width: 0; }
 .field .field-hint { display: block; margin-top: .35rem; font-size: .8rem; font-weight: 400; color: #a9b3c1; line-height: 1.4; }
 .field .field-error { display: block; margin-top: .35rem; font-size: .8rem; font-weight: 600; color: #ff6b7a; }
 .field.has-error input { border-color: #ff6b7a; }
+
+/* ===== Desktop view on phones (owner 2026-12-10: "ดูแบบเดสก์ท็อป") =====
+   src/lib/desktop-view.ts sets the viewport to 1280px wide; the phone zooms
+   out, so the back pill is drawn ~3x larger to read like a normal button. */
+.footer .view-switch { display: none; }
+@media (pointer: coarse) { .footer .view-switch { display: inline; } }
+.force-desktop .footer .view-switch { display: inline; }
+.view-back { position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: .5em; padding: .55em 1.2em; font-size: 40px; font-weight: 700;
+  color: #05070c; background: #fff; border: 0; border-radius: 999px; box-shadow: 0 16px 40px -10px #000, 0 0 0 4px #9fd8ff66; cursor: pointer;
+  white-space: nowrap; font-family: inherit; }
+@media (pointer: fine) { .view-back { font-size: 16px; bottom: 16px; } }

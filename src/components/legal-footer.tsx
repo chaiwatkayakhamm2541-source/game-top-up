@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useLang } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
 import { ContactAdmin } from "@/components/contact-admin";
+import { DesktopViewLink } from "@/components/desktop-view";
 
 export function LegalFooter() {
   const { tx, lang } = useLang();
@@ -14,6 +15,7 @@ export function LegalFooter() {
       <ContactAdmin className="footer-link" href={settings.contactUrl}>
         {tx("ติดต่อร้าน", "Contact")}
       </ContactAdmin>
+      <DesktopViewLink />
     </footer>
   );
 }
