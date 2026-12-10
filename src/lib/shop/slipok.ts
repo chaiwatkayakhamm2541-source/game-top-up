@@ -21,7 +21,7 @@ export type SlipCheckResult =
 
 export type SlipCheck = {
   /** Who checked: SlipOK (slip image) or PlernPay (bank notification). Missing = SlipOK. */
-  provider?: "slipok" | "plernpay" | "admin-test";
+  provider?: "slipok" | "plernpay" | "admin-test" | "rcoin";
   result: SlipCheckResult;
   code: number | null;
   message: string;
@@ -146,6 +146,8 @@ export function unavailableCheck(message: string, now = new Date()): SlipCheck {
 export function slipCheckLabel(check: SlipCheck): { th: string; en: string; tone: "ok" | "bad" | "warn" } {
   if (check.provider === "admin-test")
     return { th: "ออเดอร์ทดสอบ: แอดมินข้ามการจ่ายเงิน (ไม่มีเงินเข้า)", en: "Test order: admin skipped paying (no money)", tone: "warn" };
+  if (check.provider === "rcoin")
+    return { th: "จ่ายด้วย R coin แล้ว (หักจากยอดเหรียญ)", en: "Paid with R coin", tone: "ok" };
   if (check.provider === "plernpay" && check.result === "verified")
     return { th: "เงินเข้าแล้ว (PlernPay ตรวจจากแจ้งเตือนธนาคาร)", en: "Paid (PlernPay saw it in the bank)", tone: "ok" };
   switch (check.result) {

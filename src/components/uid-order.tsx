@@ -4,6 +4,7 @@ import { readDraft, writeDraft } from "@/lib/form-draft";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AutoPayStep } from "@/components/auto-pay";
+import { PayMethodPicker, type PayMethod } from "@/components/coin-pay";
 import { PackSummary, PayBox, StepHead, StepNav } from "@/components/razer-link-order";
 import { useAutoOrder } from "@/lib/shop/use-auto-order";
 import { useShopHours } from "@/lib/shop/use-shop-hours";
@@ -14,7 +15,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
 import { GameFieldInput } from "./game-field-input";
 import { SECRET_MASK, checkFieldValues, gameFields, hasSecretField } from "@/lib/shop/game-fields";
-import { createOrder, submitSlip } from "@/lib/shop/orders";
+import { createOrder, payWithCoins, submitSlip } from "@/lib/shop/orders";
 import { slipPayload } from "@/lib/shop/slip-upload";
 import { TOPUP_MINUTES, type Game } from "@/lib/shop/types";
 
@@ -46,6 +47,8 @@ export function UidOrder({
   const [busy, setBusy] = useState(false);
   // Admin skipped paying (no PlernPay): the order is sent as a test order.
   const [testSkip, setTestSkip] = useState(false);
+  // Pay with the QR (default) or R coin (owner 2026-12-11).
+  const [method, setMethod] = useState<PayMethod>("qr");
   // Keep what the customer typed if they leave to sign in and come back.
   const draftName = `uid:${game.id}`;
   const restored = useRef(false);
@@ -156,7 +159,7 @@ export function UidOrder({
 
   const idpass = game.topupType === "idpass";
   const fillLabel = idpass ? tx("กรอกข้อมูลบัญชี", "Your account") : tx("กรอก UID", "Your UID");
-  const steps = [tx("เลือกแพ็ก", "Pack"), fillLabel, tx("โอนเงิน", "Pay")];
+  const steps = [tx("เลือกแพ็ก", "Pack"), fillLabel, tx("ชำระเงิน", "Pay")];
 
   return (
     <form className="order-form" onSubmit={onSubmit}>
@@ -251,7 +254,7 @@ export function UidOrder({
           <StepNav
             back={() => go(1)}
             next={accountOk && !locked ? () => go(3) : undefined}
-            nextLabel={tx("ถัดไป: โอนเงิน", "Next: pay")}
+            nextLabel={tx("ถัดไป: ชำระเงิน", "Next: pay")}
             waiting={
               locked
                 ? tx("ร้านปิด ชำระได้เมื่อร้านเปิด", "Closed: pay when we open")
@@ -265,8 +268,8 @@ export function UidOrder({
         <section className="card flow-card">
           <StepHead
             n={3}
-            title={tx("โอนเงินผ่าน QR", "Pay with the QR")}
-            sub={tx("ยอดใน QR ตรงกับแพ็กที่เลือก สแกนจากแอปธนาคารไหนก็ได้", "The amount is built in. Scan with any bank app.")}
+            title={tx("ชำระเงิน", "Pay")}
+            sub={tx("สแกน QR จากแอปธนาคารไหนก็ได้ หรือจ่ายด้วย R coin ในบัญชี", "Scan the QR with any bank app, or pay with your R coin.")}
           />
           {!user ? (
             <div className="flow-empty">
@@ -277,7 +280,22 @@ export function UidOrder({
                 </LoginLink>
               )}
             </div>
-          ) : selected && (auto.on || auto.loading) ? (
+          ) : selected ? (
+            <PayMethodPicker
+              price={selected.price}
+              method={method}
+              onMethod={setMethod}
+              disabled={locked}
+              onPay={async () => {
+                const r = await payWithCoins({
+                  data: { gameId: game.id, packageId: selected.id, fields: values, razerLink: "", orderId: auto.orderId ?? "" },
+                });
+                if (r.ok) await navigate({ to: "/order/$orderId", params: { orderId: r.id } });
+                return r.ok ? { ok: true, id: r.id } : { ok: false, error: r.error, balance: "balance" in r ? r.balance : null };
+              }}
+            />
+          ) : null}
+          {!user || method === "rcoin" ? null : selected && (auto.on || auto.loading) ? (
             <AutoPayStep auto={auto} />
           ) : selected ? (
             <PayBox
@@ -303,18 +321,23 @@ export function UidOrder({
                 </div>
               ))}
               <div>
-                <dt>{tx("ยอดโอน", "Total")}</dt>
+                <dt>{tx("ยอดชำระ", "Total")}</dt>
                 <dd className="total">{selected ? <Baht value={selected.price} /> : "—"}</dd>
               </div>
             </dl>
-            {user && !auto.on ? (
+            {user && !auto.on && method === "qr" ? (
               <button className="btn btn-primary btn-lg" type="submit" disabled={busy || (!slip && !testSkip)}>
                 {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งออเดอร์ให้แอดมินเติม", "Send order")}
               </button>
             ) : null}
           </div>
           <p className="hint">
-            {auto.on
+            {method === "rcoin"
+              ? tx(
+                  `จ่ายด้วย R coin แล้วออเดอร์ส่งให้แอดมินทันที เติมให้ภายใน ${TOPUP_MINUTES} นาที`,
+                  `Paid with R coin, the order goes straight to us. We top up within ${TOPUP_MINUTES} minutes.`,
+                )
+              : auto.on
               ? tx(
                   `เงินเข้าแล้วระบบจะส่งออเดอร์ให้เอง แอดมินเติมให้ภายใน ${TOPUP_MINUTES} นาที`,
                   `Once the money arrives the order is sent by itself. We top up within ${TOPUP_MINUTES} minutes.`,

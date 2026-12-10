@@ -36,6 +36,8 @@ export type WalletTopupView = {
   slipSent: boolean;
   createdAt: string;
   balance: number;
+  /** What was really credited (null until credited). */
+  creditedAmount: number | null;
 };
 
 export type AdminTopup = {
@@ -49,6 +51,8 @@ export type AdminTopup = {
   hasSlip: boolean;
   createdAt: string;
   decidedBy: string | null;
+  /** What was really credited (null until credited). */
+  creditedAmount: number | null;
   /** SlipOK result for the slip (migration 0025); null when SlipOK is off or no slip. */
   slipCheck: SlipCheck | null;
 };

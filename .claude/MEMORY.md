@@ -57,3 +57,4 @@ likes and dislikes**. Read both before any work.
 - 2026-12-10: owner wants the home globe to look like the real Earth (NASA pictures, city lights); keep text readable over it.
 - 2026-12-10: home Earth shows real day/night by the current Thai time, and must NEVER make the site lag or stutter: cut or shrink anything that looks the same without it (owner: "ห้ามทำให้คนที่เข้ามาใช้บริการแลคหรือกระตุกเด็ดขาด").
 - 2026-12-10: the Earth's night side must be nearly black like real night photos (only city lights + a faint outline), not grey land.
+- 2026-12-11: owner wants a real R coin wallet: top-ups credited automatically after the PlernPay/SlipOK check (exact amount that arrived), admin only when the check fails; customers can pay packs with R coin (deducted at once, no slip, no bank tick). R coin = closed-loop store credit backed 1:1 by baht in the shop account: never give coins without money in, except promos kept separate; no transfers between customers, no cash-out.

@@ -68,13 +68,28 @@ export function AdminOrders() {
   }, [load]);
 
   async function setStatus(order: Order, status: OrderStatus) {
-    const note =
-      status === "rejected"
-        ? (window.prompt(tx("เหตุผล (ลูกค้าจะเห็น)", "Reason (customer sees this)")) ?? "")
-        : "";
-    await adminSetStatus({
-      data: { id: order.id, status, note, bankChecked: checked[order.id] === true },
+    const coins = order.slipCheck?.provider === "rcoin";
+    let note = "";
+    if (status === "rejected") {
+      const answer = window.prompt(
+        coins
+          ? tx("เหตุผล (ลูกค้าจะเห็น) · ออเดอร์นี้จ่ายด้วย R coin เหรียญจะคืนให้ลูกค้าเอง", "Reason (customer sees this) · paid with R coin, the coins go back")
+          : tx("เหตุผล (ลูกค้าจะเห็น)", "Reason (customer sees this)"),
+      );
+      if (answer === null) return;
+      note = answer;
+    }
+    const r = await adminSetStatus({
+      data: { id: order.id, status, note, bankChecked: checked[order.id] === true || coins },
     });
+    if (!r.ok && r.error === "delivered")
+      window.alert(tx("ออเดอร์นี้เติมสำเร็จแล้ว ยกเลิก/คืน R coin ไม่ได้", "Already done: can't cancel or refund."));
+    else if (!r.ok && r.error === "supplier")
+      window.alert(tx("SuperSix กำลังเติม/เติมแล้ว หรือยังไม่รู้ผล ยกเลิกไม่ได้จนกว่าจะรู้ผล", "SuperSix is sending or sent this order; can't cancel yet."));
+    else if (!r.ok && r.error === "refunded")
+      window.alert(tx("ออเดอร์นี้คืน R coin ให้ลูกค้าไปแล้ว เปลี่ยนสถานะไม่ได้", "The R coin was already refunded; the status can't change."));
+    else if (r.ok && "refunded" in r && r.refunded)
+      window.alert(tx(`คืน ${r.refunded.toLocaleString("en-US")} R ให้ลูกค้าแล้ว`, `${r.refunded} R refunded`));
     load();
   }
 
@@ -317,6 +332,16 @@ export function AdminOrders() {
                       >
                         ⏭ {tx("ข้ามไปเติมแล้ว (ทดสอบ)", "Skip to done (test)")}
                       </button>
+                    ) : order.status !== "done" && order.slipCheck?.provider === "rcoin" ? (
+                      // Paid with R coin: the money came in with the top-up, no bank check needed.
+                      <>
+                        <small className="slip-check slip-check-ok">💰 {tx("จ่ายด้วย R coin แล้ว", "Paid with R coin")}</small>
+                        {order.status !== "rejected" ? (
+                          <button className="btn btn-primary btn-sm" type="button" onClick={() => void setStatus(order, "done")}>
+                            {tx("เติมแล้ว", "Mark done")}
+                          </button>
+                        ) : null}
+                      </>
                     ) : order.status !== "done" ? (
                       <>
                         <label className="bank-check">
@@ -347,7 +372,7 @@ export function AdminOrders() {
                       <FulfilCell
                         order={order}
                         canSend={autoOn}
-                        bankChecked={checked[order.id] === true}
+                        bankChecked={checked[order.id] === true || order.slipCheck?.provider === "rcoin"}
                         onChanged={load}
                       />
                     ) : null}

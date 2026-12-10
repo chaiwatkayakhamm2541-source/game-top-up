@@ -12,6 +12,8 @@ export function WalletTab() {
   const [filter, setFilter] = useState<Filter>("pending");
   const [rows, setRows] = useState<AdminTopup[] | null>(null);
   const [bank, setBank] = useState<Record<string, boolean>>({});
+  // "As much as arrived" (owner 2026-12-11): the admin may type what the bank shows.
+  const [credit, setCredit] = useState<Record<string, string>>({});
   const [slip, setSlip] = useState<{ id: string; src: string | null } | null>(null);
   const [message, setMessage] = useState("");
 
@@ -28,15 +30,22 @@ export function WalletTab() {
 
   async function decide(row: AdminTopup, approve: boolean) {
     setMessage("");
-    const r = await adminDecideTopup({ data: { id: row.id, approve, bankConfirmed: Boolean(bank[row.id]) } }).catch(() => null);
+    const typed = credit[row.id]?.trim();
+    const amount = typed ? Number(typed.replace(/,/g, "")) : null;
+    if (approve && typed && !(amount != null && amount > 0)) return setMessage(tx("ใส่ยอดที่เข้าจริงเป็นตัวเลข", "Type the amount as a number"));
+    if (approve && amount != null && amount !== row.amount && !window.confirm(tx(`ลูกค้าเลือกเติม ${row.amount} บาท แต่จะเติมให้ ${amount} R ตามยอดที่เข้าจริง ยืนยันไหม?`, `Customer chose ${row.amount}; credit ${amount} R?`)))
+      return;
+    const r = await adminDecideTopup({ data: { id: row.id, approve, bankConfirmed: Boolean(bank[row.id]), amount } }).catch(() => null);
     if (!r) return setMessage(tx("บันทึกไม่สำเร็จ ลองอีกครั้ง", "Couldn't save. Try again."));
     if (!r.ok)
       return setMessage(
         r.error === "bank"
           ? tx("ติ๊ก \"เงินเข้าบัญชีแล้ว\" ก่อนเติมเหรียญ", "Tick \"money is in the bank\" first")
+          : r.error === "amount"
+          ? tx("ยอดต้องมากกว่า 0 และไม่เกิน 50,000", "Amount must be 0-50,000")
           : tx("รายการนี้ถูกจัดการไปแล้ว", "Already handled"),
       );
-    setMessage(approve ? tx(`เติม ${row.amount} R ให้ ${row.userName || row.userEmail} แล้ว`, `Added ${row.amount} R`) : tx("ปฏิเสธแล้ว", "Rejected"));
+    setMessage(approve ? tx(`เติม ${amount ?? row.amount} R ให้ ${row.userName || row.userEmail} แล้ว`, `Added ${row.amount} R`) : tx("ปฏิเสธแล้ว", "Rejected"));
     await load();
   }
 
@@ -56,7 +65,7 @@ export function WalletTab() {
     <div>
       <p className="muted">
         {tx(
-          "ลูกค้าเติม R coin ผ่าน QR (1 R = 1 บาท) เช็กว่าเงินเข้าบัญชีธนาคารแล้ว ติ๊กช่อง แล้วกด \"เติมเหรียญให้\" เหรียญจะเข้าบัญชีลูกค้าทันที",
+          "ลูกค้าเติม R coin ผ่าน QR (1 R = 1 บาท) ถ้า PlernPay หรือ SlipOK ยืนยันเงินเข้าแล้ว เหรียญจะเข้าบัญชีลูกค้าเอง ที่ค้างอยู่ในหน้านี้คือรายการที่ระบบตรวจไม่ผ่าน: เช็กเงินในแอปธนาคาร ติ๊กช่อง ใส่ยอดที่เข้าจริง (ถ้าไม่ตรงกับที่ลูกค้าเลือก) แล้วกด \"เติมเหรียญให้\"",
           "Customers top up R coin by QR (1 R = 1 baht). Check the bank, tick the box, then \"Add coins\".",
         )}
       </p>
@@ -139,6 +148,12 @@ export function WalletTab() {
                       <>
                         <br />
                         <small className="muted">{row.decidedBy}</small>
+                        {row.creditedAmount != null && row.creditedAmount !== row.amount ? (
+                          <>
+                            <br />
+                            <small className="muted">{tx(`เติมจริง ${row.creditedAmount} R`, `Credited ${row.creditedAmount} R`)}</small>
+                          </>
+                        ) : null}
                       </>
                     ) : null}
                   </td>
@@ -153,6 +168,14 @@ export function WalletTab() {
                           />
                           {tx("เงินเข้าบัญชีแล้ว", "Money is in the bank")}
                         </label>
+                        <input
+                          className="topup-credit"
+                          inputMode="decimal"
+                          placeholder={tx(`ยอดที่เข้าจริง (${row.amount})`, `Amount received (${row.amount})`)}
+                          aria-label={tx("ยอดที่เข้าจริง", "Amount received")}
+                          value={credit[row.id] ?? ""}
+                          onChange={(e) => setCredit({ ...credit, [row.id]: e.target.value })}
+                        />
                         <button className="btn btn-primary btn-sm" type="button" disabled={!bank[row.id]} onClick={() => void decide(row, true)}>
                           {tx("เติมเหรียญให้", "Add coins")}
                         </button>

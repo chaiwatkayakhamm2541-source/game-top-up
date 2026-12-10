@@ -5,7 +5,7 @@ import { periodOf } from "./order-number";
 import { payQr, requireAdmin, slipBytes } from "./orders.server";
 import type { SlipCheck } from "./slipok";
 import { getPaymentSettings } from "./store.server";
-import { formatTopupId, type AdminTopup, type WalletTopupStatus, type WalletTopupView } from "./wallet";
+import { formatTopupId, WALLET_MAX, type AdminTopup, type WalletTopupStatus, type WalletTopupView } from "./wallet";
 
 type Row = {
   id: string;
@@ -27,9 +27,8 @@ const iso = (v: string | Date | null) => (v ? new Date(v).toISOString() : null);
 const num = (v: string | number | null) => (v == null ? null : Number(v));
 
 export async function walletBalance(userId: string): Promise<number> {
-  const sql = await getSql();
-  const rows = await sql<{ total: string | null }>`select sum(delta) as total from wallet_ledger where user_id = ${userId}`;
-  return Math.round(Number(rows[0]?.total ?? 0) * 100) / 100;
+  const { walletBalance: balanceOf } = await import("./coins.server");
+  return balanceOf(await getSql(), userId);
 }
 
 async function nextTopupId() {
@@ -57,7 +56,11 @@ export async function createWalletTopup(userId: string, amount: number) {
   return { ok: true as const, id };
 }
 
-/** Ask PlernPay whether the money arrived (at most every 10 s). The admin still credits the coins. */
+/**
+ * Ask PlernPay whether the money arrived (at most every 10 s). Confirmed = the
+ * coins are added at once (owner 2026-12-11), for exactly what arrived
+ * (the QR amount with its satang).
+ */
 async function refreshPaid(row: Row) {
   if (row.status !== "pending" || !row.pay_ref || row.paid_at) return false;
   const sql = await getSql();
@@ -72,7 +75,11 @@ async function refreshPaid(row: Row) {
   const marked = await sql<{ id: string }>`
     update wallet_topups set paid_at = now(), updated_at = now() where id = ${row.id} and paid_at is null returning id
   `;
-  if (marked.length) await notifyWallet(row.id, "paid");
+  if (marked.length) {
+    const { creditTopup } = await import("./coins.server");
+    const credited = await creditTopup(sql, row.id, num(row.pay_amount) ?? Number(row.amount), "PlernPay (อัตโนมัติ)");
+    await notifyWallet(row.id, credited ? "credited" : "paid");
+  }
   return true;
 }
 
@@ -99,11 +106,26 @@ export async function getWalletTopup(userId: string, id: string): Promise<Wallet
     payeeName: payment.promptPayName || null,
     expiresAt: iso(row.pay_expires_at),
     status: row.status,
+    creditedAmount: num((row as Row & { credited_amount?: string | null }).credited_amount ?? null),
     paid: Boolean(row.paid_at),
     slipSent: Boolean(row.slip_hash),
     createdAt: iso(row.created_at) ?? "",
     balance: await walletBalance(userId),
   };
+}
+
+/** The customer's latest coin movements: top-ups (+), orders paid with coins (−), refunds (+). */
+export async function listMyLedger(userId: string) {
+  const sql = await getSql();
+  const rows = await sql<{ delta: string; reason: string; ref: string; created_at: string | Date }>`
+    select delta, reason, ref, created_at from wallet_ledger where user_id = ${userId} order by id desc limit 15
+  `;
+  return rows.map((row) => ({
+    delta: Number(row.delta),
+    reason: row.reason,
+    ref: row.ref.replace(/^(topup|order|refund):/, ""),
+    createdAt: iso(row.created_at) ?? "",
+  }));
 }
 
 export async function listMyTopups(userId: string) {
@@ -135,8 +157,8 @@ export async function attachWalletSlip(userId: string, id: string, imageHash: st
   // Same SlipOK check as order slips (security review 2026-12-09): the bank's
   // transaction reference may pay for one order OR one top-up, never both.
   // SlipOK off or down = no reference; the admin still checks the bank by hand.
-  const mine = await sql<{ amount: string | number; pay_amount: string | number | null }>`
-    select amount, pay_amount from wallet_topups where id = ${id} and user_id = ${userId} and status = 'pending'
+  const mine = await sql<{ amount: string | number; pay_amount: string | number | null; pay_ref: string | null }>`
+    select amount, pay_amount, pay_ref from wallet_topups where id = ${id} and user_id = ${userId} and status = 'pending'
   `;
   if (!mine[0]) return { ok: false as const, error: "closed" as const };
   const price = num(mine[0].pay_amount) ?? Number(mine[0].amount);
@@ -172,15 +194,33 @@ export async function attachWalletSlip(userId: string, id: string, imageHash: st
     throw error;
   }
   if (!rows.length) return { ok: false as const, error: "closed" as const };
+  // SlipOK confirmed it with the bank: right amount, paid to the shop's own
+  // account, never used before. Add the coins now (owner 2026-12-11). Anything
+  // else (SlipOK off or unsure, wrong amount) waits for an admin.
+  // A top-up that had a PlernPay QR is paid automatically through PlernPay; a slip
+  // on it (or one matching a PlernPay amount) always goes to an admin (security review 2026-12-11).
+  const { creditTopup, matchesPlernPayAmount } = await import("./coins.server");
+  const auto =
+    check?.result === "verified" &&
+    check.provider !== "plernpay" &&
+    Boolean(transRef) &&
+    !mine[0].pay_ref &&
+    !(await matchesPlernPayAmount(sql, check.amount ?? price));
+  if (auto && check) {
+    if (await creditTopup(sql, id, check.amount ?? price, "SlipOK (อัตโนมัติ)")) {
+      await notifyWallet(id, "credited");
+      return { ok: true as const, credited: true };
+    }
+  }
   await notifyWallet(id, "slip");
-  return { ok: true as const };
+  return { ok: true as const, credited: false };
 }
 
 export async function adminListTopups(userId: string, status: WalletTopupStatus | "all"): Promise<AdminTopup[]> {
   await requireAdmin(userId);
   const sql = await getSql();
-  const rows = await sql<Row & { user_name: string | null; user_email: string | null; has_slip: boolean; slip_check: unknown }>`
-    select t.id, t.user_id, t.amount, t.pay_amount, t.paid_at, t.status, t.decided_by, t.created_at, t.slip_check,
+  const rows = await sql<Row & { user_name: string | null; user_email: string | null; has_slip: boolean; slip_check: unknown; credited_amount: string | null }>`
+    select t.id, t.user_id, t.amount, t.pay_amount, t.paid_at, t.status, t.decided_by, t.created_at, t.slip_check, t.credited_amount,
       (t.slip_hash is not null) as has_slip, u.name as user_name, u.email as user_email
     from wallet_topups t left join "user" u on u.id = t.user_id
     where ${status} = 'all' or t.status = ${status}
@@ -198,6 +238,7 @@ export async function adminListTopups(userId: string, status: WalletTopupStatus 
     hasSlip: Boolean(row.has_slip),
     createdAt: iso(row.created_at) ?? "",
     decidedBy: row.decided_by,
+    creditedAmount: num(row.credited_amount),
     slipCheck: (row.slip_check as SlipCheck | null) ?? null,
   }));
 }
@@ -213,7 +254,7 @@ export async function adminTopupSlip(userId: string, id: string) {
  * Admin decision. Crediting needs the "money is in the bank" tick (owner's rule
  * for orders, kept for coins). One statement, so the coins are added at most once.
  */
-export async function adminDecideTopup(userId: string, id: string, approve: boolean, bankConfirmed: boolean) {
+export async function adminDecideTopup(userId: string, id: string, approve: boolean, bankConfirmed: boolean, creditAmount?: number | null) {
   const email = await requireAdmin(userId);
   const sql = await getSql();
   if (!approve) {
@@ -224,16 +265,12 @@ export async function adminDecideTopup(userId: string, id: string, approve: bool
     return rows.length ? { ok: true as const } : { ok: false as const, error: "closed" as const };
   }
   if (!bankConfirmed) return { ok: false as const, error: "bank" as const };
-  const rows = await sql<{ id: string }>`
-    with t as (
-      update wallet_topups set status = 'credited', decided_by = ${email}, decided_at = now(), updated_at = now()
-      where id = ${id} and status = 'pending'
-      returning id, user_id, amount
-    )
-    insert into wallet_ledger (user_id, delta, reason, ref, created_by)
-    select user_id, amount, 'topup', 'topup:' || id, ${email} from t
-    on conflict (ref) do nothing
-    returning id
-  `;
-  return rows.length ? { ok: true as const } : { ok: false as const, error: "closed" as const };
+  // "As much as arrived" (owner 2026-12-11): the admin may type what the bank
+  // really shows; empty = the amount the customer chose.
+  const rows = await sql<{ amount: string | number }>`select amount from wallet_topups where id = ${id} and status = 'pending'`;
+  if (!rows[0]) return { ok: false as const, error: "closed" as const };
+  const value = creditAmount == null ? Number(rows[0].amount) : Math.round(creditAmount * 100) / 100;
+  if (!(value > 0) || value > WALLET_MAX) return { ok: false as const, error: "amount" as const };
+  const { creditTopup } = await import("./coins.server");
+  return (await creditTopup(sql, id, value, email)) ? { ok: true as const } : { ok: false as const, error: "closed" as const };
 }

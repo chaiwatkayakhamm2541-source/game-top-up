@@ -171,6 +171,38 @@ function WalletPage() {
           </ul>
         </section>
       ) : null}
+      {wallet?.ledger.length ? (
+        <section className="section">
+          <h2 className="section-title">{tx("ความเคลื่อนไหว R coin", "R coin history")}</h2>
+          <ul className="order-list">
+            {wallet.ledger.map((l, i) => (
+              <li key={`${l.ref}-${i}`}>
+                <div className="card order-row coin-move">
+                  <span>
+                    <strong>
+                      {l.reason === "topup"
+                        ? tx("เติม R coin", "Top-up")
+                        : l.reason === "order"
+                          ? tx("จ่ายค่าแพ็ก", "Paid an order")
+                          : l.reason === "refund"
+                            ? tx("คืนเหรียญ (ออเดอร์ยกเลิก)", "Refund (order cancelled)")
+                            : l.reason}
+                    </strong>
+                    <br />
+                    <small className="muted">
+                      {l.ref} · {new Date(l.createdAt).toLocaleString(lang === "en" ? "en-GB" : "th-TH")}
+                    </small>
+                  </span>
+                  <b className={l.delta < 0 ? "coin-minus" : "coin-plus"}>
+                    {l.delta < 0 ? "−" : "+"}
+                    {Math.abs(l.delta).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} R
+                  </b>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       </div>
     </ShopShell>
   );

@@ -11,6 +11,7 @@ import { cart, cartCount, useCart } from "@/lib/shop/cart";
 import { checkFieldValues, gameFields, hasSecretField } from "@/lib/shop/game-fields";
 import { GameFieldInput } from "@/components/game-field-input";
 import { checkoutCart } from "@/lib/shop/orders";
+import { PayMethodPicker, type PayMethod } from "@/components/coin-pay";
 import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
 import { useShopHours } from "@/lib/shop/use-shop-hours";
 import { ShopClosedNotice } from "@/components/shop-hours";
@@ -57,6 +58,8 @@ function CartPage() {
   }, [values, confirmed, games]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Pay with one QR (default) or R coin (owner 2026-12-11).
+  const [method, setMethod] = useState<PayMethod>("qr");
 
   // Prices always come from the live catalog; packs that are gone drop out.
   const lines: Line[] = items.flatMap((item) => {
@@ -240,6 +243,28 @@ function CartPage() {
                 </LoginLink>
               }
             >
+              <PayMethodPicker
+                price={total}
+                method={method}
+                onMethod={setMethod}
+                disabled={!ready}
+                onPay={async () => {
+                  const r = await checkoutCart({
+                    data: {
+                      lines: lines.map((l) => ({ gameId: l.game.id, packageId: l.pack.id, qty: l.qty })),
+                      fields: Object.fromEntries(uidGames.map((g) => [g.id, valuesOf(g)])),
+                      payWith: "rcoin",
+                    },
+                  });
+                  if (r.ok) {
+                    cart.clear();
+                    void navigate({ to: "/order/$orderId", params: { orderId: r.id } });
+                    return { ok: true, id: r.id };
+                  }
+                  return { ok: false, error: r.error, balance: "balance" in r ? r.balance : null };
+                }}
+              />
+              {method === "rcoin" ? null : (
               <button
                 type="button"
                 className="btn btn-primary btn-lg"
@@ -253,6 +278,7 @@ function CartPage() {
                     : tx("จ่ายรวม QR เดียว", "Pay all with one QR")}{" "}
                 · <Baht value={total} />
               </button>
+              )}
             </SignInGate>
             {!filled ? (
               <p className="hint">

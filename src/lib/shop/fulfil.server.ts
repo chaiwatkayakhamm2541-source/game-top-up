@@ -344,7 +344,8 @@ export async function autoFulfil(orderId: string) {
     if (!settings.autoFulfil || settings.autoFulfilMode !== "payment") return;
     const sql = await getSql();
     const row = await loadOrder(sql, orderId);
-    const by = row?.slip_check?.provider === "plernpay" ? "PlernPay (อัตโนมัติ)" : "SlipOK (อัตโนมัติ)";
+    const provider = row?.slip_check?.provider;
+    const by = provider === "plernpay" ? "PlernPay (อัตโนมัติ)" : provider === "rcoin" ? "R coin (อัตโนมัติ)" : "SlipOK (อัตโนมัติ)";
     await runFulfil(orderId, "auto", by);
   } catch (error) {
     console.error("[fulfil] auto fulfil failed", String((error as Error)?.message ?? error).slice(0, 200));

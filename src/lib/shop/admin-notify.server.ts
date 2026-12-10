@@ -82,16 +82,28 @@ export async function notifyOrder(id: string, event: Exclude<AlertEvent, "test" 
 }
 
 /** R coin top-up alerts: money seen by PlernPay, or a slip to check. */
-export async function notifyWallet(id: string, event: "paid" | "slip") {
+export async function notifyWallet(id: string, event: "paid" | "slip" | "credited") {
   try {
     const url = await discordWebhook();
     if (!url) return;
     const sql = await getSql();
-    const rows = await sql<{ id: string; amount: string; pay_amount: string | null; paid_at: string | null }>`
-      select id, amount, pay_amount, paid_at from wallet_topups where id = ${id}
+    const rows = await sql<{ id: string; amount: string; pay_amount: string | null; paid_at: string | null; credited_amount: string | null }>`
+      select id, amount, pay_amount, paid_at, credited_amount from wallet_topups where id = ${id}
     `;
     const row = rows[0];
     if (!row) return;
+    if (event === "credited") {
+      await postDiscord(url, "paid", {
+        id: row.id,
+        lines: [`เติม R coin ${Number(row.credited_amount ?? row.amount).toLocaleString("en-US")} R (เข้าบัญชีลูกค้าแล้ว)`],
+        price: Number(row.credited_amount ?? row.pay_amount ?? row.amount),
+        payment: row.paid_at ? "PlernPay ยืนยันเงินเข้า เติมเหรียญอัตโนมัติแล้ว" : "SlipOK ยืนยันกับธนาคาร เติมเหรียญอัตโนมัติแล้ว",
+        needsLink: false,
+        hasLink: false,
+        todo: "ไม่ต้องทำอะไร (ดูรายการใน /admin → เติม R coin)",
+      });
+      return;
+    }
     await postDiscord(url, event, {
       id: row.id,
       lines: [`เติม R coin ${Number(row.amount).toLocaleString("en-US")} R`],

@@ -2404,3 +2404,36 @@ a.wallet { min-width: 0; }
 .wallet-page .pay-qr { justify-content: center; }
 .wallet-page .slip-box { align-items: center; }
 .wallet-page .pay-amount { align-items: center; text-align: center; }
+
+/* Pay with R coin (owner 2026-12-11): method picker on every pay step + the cart. */
+.paymethod { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.paymethod-title { margin: 0; font-weight: 800; color: #fff; text-align: center; }
+.paymethod-options { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.paymethod-option { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .85rem .5rem; cursor: pointer;
+  background: linear-gradient(150deg, #161b24, #07090e); border: 1px solid #ffffff26; border-radius: .8rem; color: #eef0f3; text-align: center; }
+.paymethod-option b { font-size: 1rem; }
+.paymethod-option small { color: #9aa3b2; font-size: .8rem; }
+.paymethod-option:hover { border-color: #9fd8ff66; }
+.paymethod-option.is-on { border-color: #fff; box-shadow: 0 0 0 2px #ffffff30, 0 0 22px -6px #9fd8ff; }
+.paymethod-icon { display: grid; place-items: center; height: 30px; color: #9fd8ff; }
+.coinpay { display: grid; gap: .7rem; justify-items: center; padding: 1rem; border: 1px solid #f5c84a40; border-radius: .9rem;
+  background: radial-gradient(120% 100% at 50% 0%, #f5c84a14, transparent 70%); }
+.coinpay-math { display: grid; gap: .35rem; width: 100%; max-width: 22rem; margin: 0; }
+.coinpay-math > div { display: flex; justify-content: space-between; gap: 1rem; color: #cfd4dc; }
+.coinpay-math dt { margin: 0; }
+.coinpay-math dd { margin: 0; font-weight: 800; color: #fff; }
+.coinpay-math > div:last-child { padding-top: .35rem; border-top: 1px solid #ffffff1f; }
+.coinpay-math .is-short dd { color: #ff6b78; }
+.coinpay-short { margin: 0; color: #ff6b78; font-weight: 800; }
+.coinpay-btn { min-width: 14rem; }
+.coinpay .hint { text-align: center; margin: 0; }
+.cart-total .paymethod-options { grid-template-columns: 1fr 1fr; }
+.coin-move { align-items: center; }
+.coin-plus { color: #5be49b; white-space: nowrap; }
+.coin-minus { color: #ff8a95; white-space: nowrap; }
+.topup-credit { width: 9rem; padding: .3rem .45rem; border-radius: .4rem; border: 1px solid #ffffff33; background: #0b0d13; color: #fff; }
+.paymethod .coinpay-math { grid-template-columns: 1fr; }
+.coinpay-math > div > * { white-space: nowrap; }
+.cart-total .paymethod-option small { font-size: .75rem; }
+.cart-total .coinpay { padding: .8rem .6rem; }
+.cart-total .coinpay-btn { min-width: 0; width: 100%; }
