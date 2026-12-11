@@ -7,6 +7,7 @@ import { CatalogTab } from "@/components/admin/catalog-tab";
 import { AdminOrders } from "@/components/admin/orders-tab";
 import { SettingsTab } from "@/components/admin/settings-tab";
 import { RateChangeBanner } from "@/components/admin/supplier-rate-card";
+import { DashboardTab } from "@/components/admin/dashboard-tab";
 import { SummaryTab } from "@/components/admin/summary-tab";
 import { WalletTab } from "@/components/admin/wallet-tab";
 import { ShopShell } from "@/components/shop-shell";
@@ -16,13 +17,13 @@ import { amIAdmin } from "@/lib/shop/orders";
 import { adminChatUnread } from "@/lib/chat/chat-fns";
 import { usePoll } from "@/components/chat/chat-bits";
 
-type Tab = "orders" | "chat" | "wallet" | "summary" | "settings" | "catalog" | "admins";
+type Tab = "dashboard" | "orders" | "chat" | "wallet" | "summary" | "settings" | "catalog" | "admins";
 
 export const Route = createFileRoute("/admin")({
   component: AdminPage,
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
     const tab = search.tab;
-    return tab === "chat" || tab === "wallet" || tab === "summary" || tab === "settings" || tab === "catalog" || tab === "admins" ? { tab } : {};
+    return tab === "dashboard" || tab === "chat" || tab === "wallet" || tab === "summary" || tab === "settings" || tab === "catalog" || tab === "admins" ? { tab } : {};
   },
 });
 
@@ -75,6 +76,7 @@ function AdminBody() {
     );
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
+    { id: "dashboard", label: tx("แดชบอร์ด", "Dashboard") },
     { id: "orders", label: tx("ออเดอร์", "Orders") },
     { id: "chat", label: tx("แชท", "Chat"), badge: tab === "chat" ? 0 : unread },
     { id: "wallet", label: tx("เติม R coin", "R coin top-ups") },
@@ -102,6 +104,7 @@ function AdminBody() {
       </nav>
       <RateChangeBanner />
       {tab === "orders" ? <AdminOrders /> : null}
+      {tab === "dashboard" ? <DashboardTab /> : null}
       {tab === "chat" ? <ChatTab /> : null}
       {tab === "wallet" ? <WalletTab /> : null}
       {tab === "summary" ? <SummaryTab /> : null}
