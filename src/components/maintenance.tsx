@@ -48,7 +48,7 @@ export function MaintenanceGate({ children, shell }: { children: ReactNode; shel
         <p className="maint-banner" role="status">
           {admin
             ? tx("โหมดปิดปรับปรุงเปิดอยู่ ลูกค้าเห็นหน้า \"กำลังปรับปรุง\"", "Maintenance mode is on: customers see the maintenance page")
-            : tx("ร้านกำลังปรับปรุง ตอนนี้เข้าใช้งานได้เฉพาะแอดมิน", "We're under maintenance: admins only for now")}
+            : tx("ร้านกำลังปรับปรุง ขออภัยในความไม่สะดวก", "We're under maintenance. Sorry for the inconvenience")}
           {admin ? (
             <>
               {" · "}
@@ -82,15 +82,15 @@ function MaintenanceScreen() {
         <div className="maint-actions">
           {settings.contactUrl ? (
             <a className="btn btn-primary" href={settings.contactUrl} target="_blank" rel="noopener noreferrer">
-              {tx("ติดต่อแอดมิน", "Contact us")}
+              {tx("ติดต่อเรา", "Contact us")}
             </a>
           ) : null}
           <button className="lang-btn" type="button" onClick={() => setLang(lang === "th" ? "en" : "th")}>
             {lang === "th" ? "EN" : "TH"}
           </button>
         </div>
-        <LoginLink next="/admin" className="maint-admin">
-          {tx("สำหรับแอดมิน: เข้าสู่ระบบ", "Admins: sign in")}
+        <LoginLink className="maint-admin">
+          {tx("เข้าสู่ระบบ", "Sign in")}
         </LoginLink>
       </div>
     </main>
