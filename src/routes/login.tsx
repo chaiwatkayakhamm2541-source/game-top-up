@@ -104,7 +104,7 @@ function LoginPage() {
           "Google sign-in isn't set up on this site yet. Use email for now",
         ),
         "mail-fail": tx(
-          "ส่งอีเมลไม่สำเร็จ ลองใหม่อีกครั้ง หรือติดต่อแอดมิน",
+          "ส่งอีเมลไม่สำเร็จ ลองใหม่อีกครั้ง หรือติดต่อร้าน",
           "Could not send the email. Try again or contact us",
         ),
         busy: tx(
