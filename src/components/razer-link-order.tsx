@@ -1,27 +1,29 @@
 import { BUSY_TEXT } from "@/lib/rate-limit";
 import { LoginLink } from "@/components/login-link";
-import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Baht } from "@/components/shop-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang } from "@/lib/i18n";
 import { AdminSkip, AutoPayStep, QrCard, SlipFallback } from "@/components/auto-pay";
 import { PayMethodPicker, type PayMethod } from "@/components/coin-pay";
 import { useIsAdmin } from "@/lib/shop/use-admin";
-import { createOrder, getPayQr, payWithCoins, setOrderLink, submitSlip } from "@/lib/shop/orders";
+import { TopupStatus } from "@/components/topup-status";
+import { createOrder, getOrder, getPayQr, payWithCoins, setOrderLink, submitSlip } from "@/lib/shop/orders";
 import { useAutoOrder } from "@/lib/shop/use-auto-order";
 import { useShopHours } from "@/lib/shop/use-shop-hours";
 import { ShopClosedNotice } from "@/components/shop-hours";
 import { razerLinkOf } from "@/lib/shop/razer-link";
 import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
 import { slipPayload } from "@/lib/shop/slip-upload";
-import { TOPUP_MINUTES, type Game, type Package } from "@/lib/shop/types";
+import { TOPUP_MINUTES, type Game, type OrderView, type Package } from "@/lib/shop/types";
 
 const RAZER_LINK_EXAMPLE = "https://pay.gold.razer.com/order/AbC123xYz…";
 
 /**
  * Order flow for games the shop tops up with a Razer Gold link:
- * 1 choose pack → 2 pay the QR (amount fixed) + slip → 3 send the link → 4 how to make the link.
+ * 1 choose pack → 2 pay the QR (amount fixed) + slip → 3 send the link (how to make it right
+ * under the link box, owner 2026-12-11) → 4 done: live order status until "เติมสำเร็จ".
  */
 export function RazerLinkOrder({
   game,
@@ -35,7 +37,6 @@ export function RazerLinkOrder({
   resumeStep?: number;
 }) {
   const { tx } = useLang();
-  const navigate = useNavigate();
   const { user, isPending } = useCurrentUserState();
   const selected = game.packages.find((p) => p.id === packageId) ?? null;
   const [slip, setSlip] = useState<File | null>(null);
@@ -48,6 +49,9 @@ export function RazerLinkOrder({
   // Pay with the QR (default) or R coin (owner 2026-12-11); coinOrder = the order paid with coins.
   const [method, setMethod] = useState<PayMethod>("qr");
   const [coinOrder, setCoinOrder] = useState<string | null>(null);
+  // Step 4: the order that was sent, and whether the admin finished it.
+  const [sentOrder, setSentOrder] = useState<string | null>(null);
+  const [orderDone, setOrderDone] = useState(false);
   const linkOk = razerLinkOf(link) !== "";
   const auto = useAutoOrder(game.id, selected?.id ?? null, [], Boolean(user));
 
@@ -64,8 +68,8 @@ export function RazerLinkOrder({
   // Outside open hours: choose packs only. An order already started keeps going.
   const hours = useShopHours();
   const locked = (!hours.open || auto.closed) && !auto.orderId && !payDone;
-  const maxStep = !selected || locked ? 1 : !payDone || !user ? 2 : 4;
-  const doneSteps = [Boolean(selected), payDone, linkOk, false];
+  const maxStep = sentOrder ? 4 : !selected || locked ? 1 : !payDone || !user ? 2 : 3;
+  const doneSteps = [Boolean(selected), payDone, Boolean(sentOrder) || linkOk, orderDone];
   // Money seen in the bank (or an admin skipped paying): go on to sending the link by itself.
   useEffect(() => {
     if ((auto.paid || testSkip || coinOrder) && step === 2) {
@@ -74,6 +78,8 @@ export function RazerLinkOrder({
     }
   }, [auto.paid, testSkip, coinOrder, step]);
   function go(n: number) {
+    // Sent: the order can't be changed any more, only followed in step 4.
+    if (sentOrder) n = 4;
     setError("");
     setStep(Math.max(1, Math.min(n, maxStep)));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -101,8 +107,13 @@ export function RazerLinkOrder({
   }, [packageId, step, locked]);
   // Closed while on the pay step with nothing started: back to choosing.
   useEffect(() => {
-    if (locked && step > 1) setStep(1);
-  }, [locked, step]);
+    if (locked && step > 1 && !sentOrder) setStep(1);
+  }, [locked, step, sentOrder]);
+  function finish(id: string) {
+    setSentOrder(id);
+    setStep(4);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   async function pasteLink() {
     try {
@@ -137,7 +148,7 @@ export function RazerLinkOrder({
       setBusy(false);
       if (saved?.ok === false && saved.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
       if (!saved?.ok) return setError(tx("ส่งลิงค์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the link. Try again."));
-      await navigate({ to: "/order/$orderId", params: { orderId: paidOrder } });
+      finish(paidOrder);
       return;
     }
     if (!slip && !testSkip) return setBusy(false);
@@ -160,7 +171,7 @@ export function RazerLinkOrder({
       }
       // The order exists now; a slip problem is shown and fixed on the order page.
       if (payload) await submitSlip({ data: { id: result.id, ...payload } }).catch(() => null);
-      await navigate({ to: "/order/$orderId", params: { orderId: result.id } });
+      finish(result.id);
     } catch {
       setError(tx("ส่งออเดอร์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the order. Try again."));
     } finally {
@@ -172,7 +183,7 @@ export function RazerLinkOrder({
     tx("เลือกแพ็ก", "Pack"),
     tx("ชำระเงิน", "Pay"),
     tx("ส่งลิงค์", "Send link"),
-    tx("วิธีเติม", "How to"),
+    tx("เสร็จสิ้น", "Done"),
   ];
 
   return (
@@ -194,7 +205,7 @@ export function RazerLinkOrder({
             <button
               type="button"
               onClick={() => go(i + 1)}
-              disabled={i + 1 > maxStep}
+              disabled={i + 1 > maxStep || (Boolean(sentOrder) && i + 1 !== 4)}
               aria-current={i + 1 === step ? "step" : undefined}
             >
               <span className="flow-num">{doneSteps[i] && i + 1 !== step ? "✓" : i + 1}</span>
@@ -343,6 +354,8 @@ export function RazerLinkOrder({
                 : tx("ตัวอย่าง: ", "Example: ") + RAZER_LINK_EXAMPLE}
           </p>
 
+          <LinkGuide game={game} packLabel={selected?.label ?? null} />
+
           <div className="flow-summary">
             <dl>
               <div>
@@ -378,8 +391,8 @@ export function RazerLinkOrder({
           </div>
           <p className="hint">
             {tx(
-              `ส่งแล้วแอดมินจะเติมให้ภายใน ${TOPUP_MINUTES} นาที หน้าออเดอร์จะขึ้น "เติมสำเร็จ" ให้เอง`,
-              `We top up within ${TOPUP_MINUTES} minutes. The order page changes to "Completed" on its own.`,
+              `ส่งแล้วแอดมินจะเติมให้ภายใน ${TOPUP_MINUTES} นาที ขั้นที่ 4 จะขึ้น "เติมสำเร็จ" ให้เอง`,
+              `We top up within ${TOPUP_MINUTES} minutes. Step 4 changes to "Completed" on its own.`,
             )}
           </p>
           {error ? (
@@ -391,30 +404,20 @@ export function RazerLinkOrder({
             <button type="button" className="btn" onClick={() => go(2)}>
               ← {tx("ย้อนกลับ", "Back")}
             </button>
-            <button type="button" className="btn btn-outline" onClick={() => go(4)}>
-              {tx("ยังไม่มีลิงค์? ดูวิธีเติม", "No link yet? See how")} →
-            </button>
           </div>
         </section>
       ) : null}
-      {step === 4 ? (
-        <section className="card flow-card" id="link-guide">
+      {step === 4 && sentOrder ? (
+        <section className="card flow-card">
           <StepHead
             n={4}
-            title={tx(
-              "วิธีเติม: สร้างลิงค์ชำระเงิน Razer Gold",
-              "How to make the Razer Gold payment link",
-            )}
+            title={orderDone ? tx("เสร็จสิ้น", "Done") : tx("ส่งออเดอร์แล้ว", "Order sent")}
             sub={tx(
-              "ทำในเว็บเติมทางการของเกม ไม่ต้องให้รหัสเกมกับร้าน",
-              "Done on the game's official site. We never need your password.",
+              "ไม่ต้องรีเฟรช ขั้นนี้จะอัปเดตให้เองจนเติมสำเร็จ",
+              "No need to refresh. This step updates until the top-up is done.",
             )}
           />
-          <LinkGuide game={game} packLabel={selected?.label ?? null} />
-          <StepNav
-            back={() => go(3)}
-            backLabel={tx("ได้ลิงค์แล้ว กลับไปส่งลิงค์", "Got the link? Back to send it")}
-          />
+          <SentOrderStatus orderId={sentOrder} onDone={() => setOrderDone(true)} />
         </section>
       ) : null}
     </form>
@@ -579,9 +582,10 @@ function LinkGuide({ game, packLabel }: { game: Game; packLabel: string | null }
       tx("ช่องทางชำระ เลือก Razer-Gold-TH เท่านั้น", "Payment method: Razer-Gold-TH only"),
     ],
     [
-      tx("เลือกแพ็กให้ตรงกับที่โอน", "Pick the same pack you paid for"),
-      (packLabel ? tx(`(${packLabel}) `, `(${packLabel}) `) : "") +
-        tx("แล้วกด Go to pay", "then tap Go to pay"),
+      packLabel
+        ? tx(`เลือกแพ็ก ${packLabel} ให้ตรงกับที่โอน`, `Pick ${packLabel}, the pack you paid for`)
+        : tx("เลือกแพ็กให้ตรงกับที่โอน", "Pick the same pack you paid for"),
+      tx("แล้วกด Go to pay", "then tap Go to pay"),
     ],
     [
       tx("ตรวจข้อมูลอีกครั้ง", "Check the details"),
@@ -590,13 +594,16 @@ function LinkGuide({ game, packLabel }: { game: Game; packLabel: string | null }
     [
       tx("กด Copy ลิงค์", "Copy the link"),
       tx(
-        "คัดลอกลิงค์ pay.gold.razer.com/order/… ไปวางในขั้นที่ 3",
-        "Copy the pay.gold.razer.com/order/… link into step 3",
+        "คัดลอกลิงค์ pay.gold.razer.com/order/… มาวางในช่องด้านบน",
+        "Copy the pay.gold.razer.com/order/… link into the box above",
       ),
     ],
   ];
   return (
-    <div className="guide">
+    <div className="guide" id="link-guide">
+      <h3 className="guide-title">
+        {tx("ยังไม่มีลิงค์? ทำตาม 6 ขั้นนี้", "No link yet? Follow these 6 steps")}
+      </h3>
       <a
         className="btn btn-primary guide-site"
         href={game.topupUrl}
@@ -654,3 +661,38 @@ function LinkGuide({ game, packLabel }: { game: Game; packLabel: string | null }
   );
 }
 
+
+/** Step 4: the sent order, followed live (every 5 s) until the admin marks it done. */
+function SentOrderStatus({ orderId, onDone }: { orderId: string; onDone: () => void }) {
+  const { tx } = useLang();
+  const [view, setView] = useState<OrderView | null>(null);
+  const load = useCallback(() => {
+    getOrder({ data: { id: orderId } })
+      .then((v) => v && setView(v))
+      .catch(() => undefined);
+  }, [orderId]);
+  useEffect(load, [load]);
+  const status = view?.order.status;
+  const waiting = !view || status === "pending" || status === "slip_ok";
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) load();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [waiting, load]);
+  useEffect(() => {
+    if (status === "done") onDone();
+  }, [status, onDone]);
+  return (
+    <div className="sent-order">
+      {view ? <TopupStatus view={view} /> : <p className="muted">{tx("กำลังโหลด…", "Loading…")}</p>}
+      <p className="sent-order-id">
+        {tx("เลขออเดอร์", "Order no.")} <b>{orderId}</b>
+      </p>
+      <Link to="/order/$orderId" params={{ orderId }} className="btn btn-outline">
+        {tx("ดูรายละเอียดออเดอร์", "See order details")}
+      </Link>
+    </div>
+  );
+}
