@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { allowAction } from "@/lib/rate-limit";
 import { razerLinkOf } from "./razer-link";
+import { dashRangeOf } from "./dashboard";
 
 /** Maintenance mode or outside open hours (shop-hours.ts): new payments are refused. */
 async function blocked(userId: string, graceMinutes = 0) {
@@ -270,6 +271,14 @@ export const adminSalesSummary = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { adminSalesSummary: run } = await import("./orders.server");
     return run(context.userId);
+  });
+
+export const adminDashboard = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ range: dashRangeOf((data as { range?: unknown } | null)?.range) }))
+  .handler(async ({ data, context }) => {
+    const { adminDashboard: run } = await import("./orders.server");
+    return run(context.userId, data.range);
   });
 
 export const adminCreateOrder = createServerFn({ method: "POST" })
