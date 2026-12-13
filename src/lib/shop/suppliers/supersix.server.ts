@@ -99,7 +99,7 @@ export const supersix: SupplierAdapter = {
     !IMPLEMENTED
       ? "รอเอกสาร API จาก SuperSix (ยังไม่ได้เขียนตัวเชื่อม)"
       : !apiKey()
-        ? "ยังไม่ได้ใส่ SUPERSIX_API_KEY ใน Vercel"
+        ? "ยังไม่ได้ใส่ SUPERSIX_API_KEY ใน Cloudflare"
         : "",
 
   async placeOrder({ ref, productCode, target }) {

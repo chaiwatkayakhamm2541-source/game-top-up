@@ -44,8 +44,8 @@ export function SlipOkCard() {
   else if (!status.configured)
     line = {
       text: tx(
-        "ยังไม่ได้เปิด: ใส่ SLIPOK_BRANCH_ID และ SLIPOK_API_KEY ใน Vercel → Settings → Environment Variables แล้ว Redeploy (ระหว่างนี้ระบบอ่านยอดจากรูป และคุณเช็กแอปธนาคารเอง)",
-        "Off: add SLIPOK_BRANCH_ID and SLIPOK_API_KEY in Vercel → Settings → Environment Variables, then Redeploy.",
+        "ยังไม่ได้เปิด: ใส่ SLIPOK_BRANCH_ID และ SLIPOK_API_KEY ใน Cloudflare → Workers → game-top-up → Settings → Runtime variables and secrets แล้วกด Add variable and deploy (ระหว่างนี้ระบบอ่านยอดจากรูป และคุณเช็กแอปธนาคารเอง)",
+        "Off: add SLIPOK_BRANCH_ID and SLIPOK_API_KEY in Cloudflare → Workers → game-top-up → Settings → Runtime variables and secrets, then deploy.",
       ),
       tone: "warn",
     };
@@ -88,8 +88,8 @@ export function SlipOkCard() {
                   "Keys set: customers pay a QR with extra satang; the site waits 5 minutes, then asks for a slip.",
                 )
               : tx(
-                  "ยังไม่ได้เปิด: ใส่ PLERNPAY_CLIENT_ID และ PLERNPAY_CLIENT_SECRET ใน Vercel แล้ว Redeploy (ระหว่างนี้ลูกค้าแนบสลิปแบบเดิม)",
-                  "Off: add PLERNPAY_CLIENT_ID and PLERNPAY_CLIENT_SECRET in Vercel, then Redeploy.",
+                  "ยังไม่ได้เปิด: ใส่ PLERNPAY_CLIENT_ID และ PLERNPAY_CLIENT_SECRET ใน Cloudflare (Settings → Runtime variables and secrets) แล้วกด deploy (ระหว่างนี้ลูกค้าแนบสลิปแบบเดิม)",
+                  "Off: add PLERNPAY_CLIENT_ID and PLERNPAY_CLIENT_SECRET in Cloudflare (Settings → Runtime variables and secrets), then deploy.",
                 )}
         </small>
         {plernPay ? (
@@ -128,7 +128,7 @@ function plernHint(code: number | null) {
   switch (code) {
     case 1000:
     case 1001:
-      return "→ Client ID / Secret ผิด ก๊อปจาก PlernPay มาใส่ใน Vercel ใหม่ แล้ว Redeploy";
+      return "→ Client ID / Secret ผิด ก๊อปจาก PlernPay มาใส่ใน Cloudflare ใหม่ แล้วกด deploy";
     case 1002:
     case 1003:
       return "→ Application หรือบัญชี PlernPay ยังไม่เปิดใช้งาน";
@@ -162,8 +162,8 @@ function EmailTestCard() {
     if (r.error === "off")
       return setResult(
         tx(
-          "✗ ยังไม่ได้ตั้งเมลผู้ส่ง: ใส่ SMTP_USER และ SMTP_PASS ใน Vercel แล้ว Redeploy",
-          "✗ No sender yet: add SMTP_USER and SMTP_PASS in Vercel, then Redeploy.",
+          "✗ ยังไม่ได้ตั้งเมลผู้ส่ง: ใส่ SMTP_USER และ SMTP_PASS ใน Cloudflare (Settings → Runtime variables and secrets) แล้วกด deploy",
+          "✗ No sender yet: add SMTP_USER and SMTP_PASS in Cloudflare (Settings → Runtime variables and secrets), then deploy.",
         ),
       );
     setResult(
