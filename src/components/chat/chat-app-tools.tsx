@@ -60,6 +60,13 @@ export function useInstall() {
 
 type PushState = "unsupported" | "ios-install" | "off" | "on" | "denied" | "busy";
 
+function sameKey(current: ArrayBuffer | null | undefined, key: string): boolean {
+  if (!current) return false;
+  const a = new Uint8Array(current);
+  const b = b64ToBytes(key);
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
 /** Turn phone alerts on / off for this device and send a test. */
 export function usePush() {
   const [state, setState] = useState<PushState>("busy");
@@ -86,7 +93,7 @@ export function usePush() {
     try {
       const { key } = await adminPushKey();
       if (!key) {
-        setNote("ยังไม่ได้ใส่ VAPID keys ใน Vercel (ดูขั้นตอนในข้อความจาก Claude)");
+        setNote("ระบบแจ้งเตือนยังไม่พร้อม ลองใหม่อีกครั้งในอีกสักครู่");
         return refresh();
       }
       const permission = await Notification.requestPermission();
@@ -95,6 +102,11 @@ export function usePush() {
       if (!reg) return setState("unsupported");
       await navigator.serviceWorker.ready;
       let sub = await reg.pushManager.getSubscription();
+      // Made with an older key (e.g. before the move to Cloudflare): start over.
+      if (sub && !sameKey(sub.options.applicationServerKey, key)) {
+        await sub.unsubscribe().catch(() => {});
+        sub = null;
+      }
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
       const json = sub.toJSON();
       const r = await adminPushSubscribe({ data: { endpoint: json.endpoint, p256dh: json.keys?.p256dh, auth: json.keys?.auth } });

@@ -66,7 +66,7 @@ function OrderDetail() {
     : false;
   useEffect(() => {
     if (!waiting) return;
-    const timer = window.setInterval(load, 5000);
+    const timer = window.setInterval(() => !document.hidden && load(), 5000);
     return () => window.clearInterval(timer);
   }, [waiting, load]);
 

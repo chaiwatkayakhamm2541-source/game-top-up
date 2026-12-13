@@ -63,7 +63,7 @@ export function AdminOrders() {
   useEffect(load, [load]);
   // New web orders arrive while the tab is open: refresh every 20 seconds.
   useEffect(() => {
-    const timer = window.setInterval(load, 20000);
+    const timer = window.setInterval(() => !document.hidden && load(), 20000);
     return () => window.clearInterval(timer);
   }, [load]);
 

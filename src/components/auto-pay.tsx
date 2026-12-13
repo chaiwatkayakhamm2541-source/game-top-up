@@ -60,11 +60,15 @@ export function AutoPay({ orderId, onPaid }: { orderId: string; onPaid?: () => v
   // Check every 5 seconds while waiting; tick the countdown every second.
   useEffect(() => {
     if (paid || !order) return;
-    const poll = window.setInterval(load, 5000);
+    // Hidden tab = no checks (saves server work on Cloudflare); coming back checks at once.
+    const poll = window.setInterval(() => !document.hidden && load(), 5000);
+    const onShow = () => !document.hidden && load();
+    document.addEventListener("visibilitychange", onShow);
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => {
       window.clearInterval(poll);
       window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, [paid, order, load]);
 

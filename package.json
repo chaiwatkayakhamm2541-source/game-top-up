@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "node scripts/with-app-env.mjs node scripts/migrate.mjs && node scripts/with-app-env.mjs vite dev --host 0.0.0.0 --port 8080",
-    "build": "node scripts/with-app-env.mjs vite build && cp node_modules/@electric-sql/pglite/dist/pglite.data node_modules/@electric-sql/pglite/dist/pglite.wasm node_modules/@electric-sql/pglite/dist/initdb.wasm .vercel/output/functions/__server.func/_libs/ && node scripts/copy-slip-reader.mjs && npm run db:migrate",
+    "build": "node scripts/with-app-env.mjs vite build && node scripts/postbuild.mjs && npm run db:migrate",
     "db:migrate": "node scripts/with-app-env.mjs node scripts/migrate.mjs",
     "build:dev": "node scripts/with-app-env.mjs vite build --mode development",
     "preview": "node scripts/with-app-env.mjs vite preview",
@@ -16,17 +16,20 @@
     "preview:stop": "node scripts/preview.mjs stop",
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth-invariant.mjs",
-    "test": "node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/shop/promptpay.test.ts src/lib/shop/order-number.test.ts src/lib/slip-amount.test.ts src/lib/shop/pack-display.test.ts src/lib/shop/razer-link.test.ts src/lib/shop/supplier-rate.test.ts src/lib/shop/slipok.test.ts src/lib/shop/plernpay.test.ts src/lib/shop/cart.test.ts src/lib/shop/pack-sales.test.ts src/lib/pg-pool.server.test.ts src/lib/rate-limit.test.ts src/lib/login-next.test.ts src/lib/shop/discord.test.ts src/lib/shop/wallet.test.ts src/lib/shop/shop-hours.test.ts src/lib/shop/fulfil.test.ts src/lib/date-input.test.ts src/lib/chat/chat.test.ts src/lib/shop/game-fields.test.ts src/lib/shop/secret-box.test.ts src/lib/desktop-view.test.ts src/lib/share-meta.test.ts src/lib/shop/coins.server.test.ts src/lib/shop/dashboard.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/shop/promptpay.test.ts src/lib/shop/order-number.test.ts src/lib/slip-amount.test.ts src/lib/shop/pack-display.test.ts src/lib/shop/razer-link.test.ts src/lib/shop/supplier-rate.test.ts src/lib/shop/slipok.test.ts src/lib/shop/plernpay.test.ts src/lib/shop/cart.test.ts src/lib/shop/pack-sales.test.ts src/lib/pg-pool.server.test.ts src/lib/rate-limit.test.ts src/lib/login-next.test.ts src/lib/shop/discord.test.ts src/lib/shop/wallet.test.ts src/lib/shop/shop-hours.test.ts src/lib/shop/fulfil.test.ts src/lib/date-input.test.ts src/lib/chat/chat.test.ts src/lib/shop/game-fields.test.ts src/lib/shop/secret-box.test.ts src/lib/desktop-view.test.ts src/lib/share-meta.test.ts src/lib/shop/coins.server.test.ts src/lib/shop/dashboard.test.ts src/lib/runtime.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:live": "E2E_BASE_URL=${E2E_BASE_URL:-https://game-top-up-eosin.vercel.app} playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "test:template": "node --test 'scripts/**/*.test.mjs'",
-    "setup": "node scripts/setup-env.mjs"
+    "setup": "node scripts/setup-env.mjs",
+    "deploy": "npm run build && wrangler deploy",
+    "cf:preview": "wrangler dev"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.4",
     "@hookform/resolvers": "^5.7.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-avatar": "^1.1.11",
@@ -109,6 +112,7 @@
     "globals": "^15.15.0",
     "playwright": "^1.62.0",
     "prettier": "^3.4.0",
-    "typescript-eslint": "^8.56.1"
+    "typescript-eslint": "^8.56.1",
+    "wrangler": "^4.173.1"
   }
 }

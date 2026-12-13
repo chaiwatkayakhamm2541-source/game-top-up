@@ -1,17 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { timingSafeEqual } from "node:crypto";
+import { cronAuthorized } from "@/lib/cron-auth.server";
 
 /**
  * Morning sales summary to the admins' Discord channel (owner 2026-12-09).
- * Called daily by Vercel Cron with `Authorization: Bearer <CRON_SECRET>`.
+ * Called daily at 08:00 Bangkok by Cloudflare Cron Triggers (server/plugins/cloudflare-cron.ts), or with `Authorization: Bearer <CRON_SECRET>`.
  */
-function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) return false;
-  const given = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
+const authorized = cronAuthorized;
 
 /** Game passwords of finished or old orders are deleted (order-secrets.server.ts). Never blocks the job. */
 async function purgeOldSecrets() {

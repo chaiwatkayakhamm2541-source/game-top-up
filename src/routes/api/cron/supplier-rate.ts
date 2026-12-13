@@ -1,17 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { timingSafeEqual } from "node:crypto";
+import { cronAuthorized } from "@/lib/cron-auth.server";
 
 /**
- * Called by Vercel Cron (daily) and the GitHub Actions schedule (every 15 min)
- * with `Authorization: Bearer <CRON_SECRET>`.
+ * Called every hour by Cloudflare Cron Triggers (server/plugins/cloudflare-cron.ts).
+ * Outside callers (GitHub Actions "Run workflow") send `Authorization: Bearer <CRON_SECRET>`.
  */
-function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) return false;
-  const given = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
+const authorized = cronAuthorized;
 
 async function run(request: Request) {
   if (!authorized(request)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });

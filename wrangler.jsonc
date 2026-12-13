@@ -1,0 +1,20 @@
+// Cloudflare Workers settings for the shop (moved from Vercel 2026-12-13).
+// `npm run build` (Nitro, preset cloudflare-module) merges this into
+// .output/server/wrangler.json, and `npx wrangler deploy` uses that file.
+// Secrets (DATABASE_URL, BETTER_AUTH_SECRET, ...) are NOT here: they are set in
+// the Cloudflare dashboard → Workers → game-top-up → Settings → Variables and Secrets.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "game-top-up",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Keep secrets/vars set in the dashboard when deploying from git.
+  "keep_vars": true,
+  "observability": { "enabled": true },
+  // Plain settings (not secret). NODE_ENV=production turns on Better Auth's
+  // sign-in rate limits (bot protection, owner 2026-12-07).
+  "vars": { "NODE_ENV": "production" },
+  // Times are UTC. 7 * * * * = every hour at :07 (SuperSix rate + automatic top-up
+  // status + old game passwords). 0 1 * * * = 08:00 Bangkok (morning Discord report).
+  "triggers": { "crons": ["7 * * * *", "0 1 * * *"] }
+}
