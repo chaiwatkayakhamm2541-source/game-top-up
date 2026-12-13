@@ -7,6 +7,8 @@ import { UidOrder } from "@/components/uid-order";
 import { NotFoundPage } from "@/components/not-found";
 import { Baht, GameBadge, ShopShell } from "@/components/shop-shell";
 import { QtyStepper } from "@/components/cart-button";
+import { ContactAdmin } from "@/components/contact-admin";
+import { PAUSED_TEXT } from "@/lib/shop/game-status";
 import { cart, useCart } from "@/lib/shop/cart";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { groupPacks } from "@/lib/shop/pack-display";
@@ -111,11 +113,13 @@ function GamePage() {
                     </span>
                   ) : null}
                 </label>
-                <QtyStepper
-                  qty={inCart(pack.id)}
-                  label={pack.label}
-                  onChange={(delta) => cart.add(game.id, pack.id, delta)}
-                />
+                {game.paused ? null : (
+                  <QtyStepper
+                    qty={inCart(pack.id)}
+                    label={pack.label}
+                    onChange={(delta) => cart.add(game.id, pack.id, delta)}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -157,6 +161,26 @@ function GamePage() {
       <b>{tx("ไปจ่ายรวม QR เดียว", "Pay all with one QR")} →</b>
     </Link>
   ) : null;
+
+  // "ปิดปรับปรุง" (owner 2026-12-13): the game and its packs stay on show, but nothing can be picked or bought.
+  if (game.paused) {
+    return (
+      <ShopShell>
+        {head}
+        <div className="card paused-card" role="status">
+          <span className="paused-icon" aria-hidden="true">🔧</span>
+          <div>
+            <strong>{tx("ปิดปรับปรุงชั่วคราว", "Closed for maintenance")}</strong>
+            <p>{tx(PAUSED_TEXT.th, PAUSED_TEXT.en)}</p>
+          </div>
+          <ContactAdmin className="btn btn-sm">{tx("สอบถามแอดมิน", "Ask us")}</ContactAdmin>
+        </div>
+        <div className="card pack-paused" inert aria-hidden="true">
+          {packageGrid}
+        </div>
+      </ShopShell>
+    );
+  }
 
   if (game.topupUrl) {
     return (

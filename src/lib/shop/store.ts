@@ -148,6 +148,7 @@ export const adminSaveGame = createServerFn({ method: "POST" })
       category: str(row.category, 30).toUpperCase(),
       topupType: topupTypeOf(row.topupType),
       active: row.active !== false,
+      paused: row.paused === true,
       sort: int(row.sort, 0, 9999),
     };
   })
@@ -156,6 +157,15 @@ export const adminSaveGame = createServerFn({ method: "POST" })
     if (!data.name) return { ok: false as const, error: "name" as const };
     const { upsertGame } = await import("./store.server");
     return { ok: true as const, id: await upsertGame(data) };
+  });
+
+export const adminSetGamePaused = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ id: str(obj(data).id, 40), paused: obj(data).paused === true }))
+  .handler(async ({ data, context }) => {
+    await admin(context.userId);
+    const { setGamePaused } = await import("./store.server");
+    return { ok: await setGamePaused(data.id, data.paused) };
   });
 
 export const adminDeleteGame = createServerFn({ method: "POST" })

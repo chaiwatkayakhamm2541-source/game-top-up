@@ -1,3 +1,4 @@
+import { PAUSED_TEXT } from "@/lib/shop/game-status";
 import { BUSY_TEXT } from "@/lib/rate-limit";
 import { LoginLink } from "@/components/login-link";
 import { Link } from "@tanstack/react-router";
@@ -166,6 +167,7 @@ export function RazerLinkOrder({
       if (!result.ok) {
         if (result.error === "busy") return setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
         if (result.error === "closed") return setError(tx(CLOSED_TEXT.th, CLOSED_TEXT.en));
+        if (result.error === "paused") return setError(tx(PAUSED_TEXT.th, PAUSED_TEXT.en));
         setError(tx("ส่งออเดอร์ไม่สำเร็จ ลองอีกครั้ง", "Could not send the order. Try again."));
         return;
       }

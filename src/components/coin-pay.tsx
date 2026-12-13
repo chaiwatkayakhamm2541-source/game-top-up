@@ -1,3 +1,4 @@
+import { PAUSED_TEXT } from "@/lib/shop/game-status";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { RCoinAmount } from "@/components/rcoin-amount";
@@ -74,6 +75,8 @@ export function PayMethodPicker({
             ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
             : r.error === "closed"
               ? tx(CLOSED_TEXT.th, CLOSED_TEXT.en)
+              : r.error === "paused"
+                ? tx(PAUSED_TEXT.th, PAUSED_TEXT.en)
               : r.error === "maintenance"
                 ? tx("ร้านกำลังปรับปรุง ยังสั่งซื้อไม่ได้", "The shop is under maintenance.")
                 : tx("จ่ายด้วย R coin ไม่สำเร็จ ลองอีกครั้ง", "Couldn't pay with R coin. Try again."),
