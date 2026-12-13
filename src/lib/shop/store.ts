@@ -196,7 +196,6 @@ export const adminSavePackage = createServerFn({ method: "POST" })
       cost: moneyOrNull(row.cost),
       supplierCode: str(row.supplierCode, 64).replace(/[^\w.:/-]/g, ""),
       active: row.active !== false,
-      paused: row.paused === true,
       sort: int(row.sort, 0, 9999),
     };
   })

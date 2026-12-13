@@ -280,10 +280,19 @@ export async function adminRevealSecrets(userId: string, id: string) {
 
 export async function createOrder(userId: string, input: OrderInput, test = false) {
   if (test) await requireAdmin(userId);
-  const prepared = await prepareOrder(input, true, test);
+  // Slip flow: the customer transfers BEFORE this call, so a game closed in the
+  // meantime still gets its order (left for an admin), never money with no record.
+  const prepared = await prepareOrder(input, true, true);
   if (!prepared.ok) return prepared;
   const id = await insertWebOrder(userId, input, prepared, null);
   if (test) await markTest(id, "ข้ามการจ่ายเงินตอนสั่ง");
+  else if (prepared.found.game.paused) {
+    const sql = await getSql();
+    await sql`
+      update orders set admin_note = coalesce(admin_note, ${"เกมปิดปรับปรุงอยู่ตอนลูกค้าส่งสลิป ตรวจก่อนเติม หรือคืนเงิน"}), updated_at = now()
+      where id = ${id}
+    `;
+  }
   return { ok: true as const, id };
 }
 

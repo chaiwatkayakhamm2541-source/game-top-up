@@ -344,6 +344,9 @@ export async function autoFulfil(orderId: string) {
     if (!settings.autoFulfil || settings.autoFulfilMode !== "payment") return;
     const sql = await getSql();
     const row = await loadOrder(sql, orderId);
+    // Game closed for maintenance (e.g. SuperSix trouble): leave paid orders for an admin.
+    const { anyGamePaused } = await import("./store.server");
+    if (row && (await anyGamePaused([row.game_id, ...(Array.isArray(row.items) ? row.items : []).map((l) => l.gameId)]))) return;
     const provider = row?.slip_check?.provider;
     const by = provider === "plernpay" ? "PlernPay (อัตโนมัติ)" : provider === "rcoin" ? "R coin (อัตโนมัติ)" : "SlipOK (อัตโนมัติ)";
     await runFulfil(orderId, "auto", by);
