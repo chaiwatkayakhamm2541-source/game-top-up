@@ -19,9 +19,9 @@
 | ชื่อ | เอามาจากไหน | จำเป็น? |
 | --- | --- | --- |
 | `DATABASE_URL` | https://console.neon.tech → โปรเจกต์ **game-top-up** → ปุ่ม **Connect** → กดรูปตาเพื่อโชว์รหัส → กด **Copy** (ข้อความขึ้นต้นด้วย `postgresql://`) | ✅ ต้องมี |
-| `BETTER_AUTH_SECRET` | ตัวสุ่มใหม่ (ของเดิมใน Vercel ถูกซ่อน ดูไม่ได้): เปิด https://1password.com/password-generator → เลือก **Random password** → ความยาว 64 → กด **Copy** | ✅ ต้องมี |
-| `ADMIN_EMAILS` | อีเมลแอดมินของคุณ (อีเมลเดียวกับที่ใช้ใน Vercel) | ✅ ต้องมี |
-| `BETTER_AUTH_URL` | ที่อยู่เว็บใหม่ ได้ในขั้นที่ 4 | ✅ ต้องมี |
+| `BETTER_AUTH_SECRET` | ตัวสุ่มใหม่ (ของเดิมใน Vercel ถูกซ่อน ดูไม่ได้): เปิด https://1password.com/password-generator → เลือก **Random password** → ความยาว 64 → กด **Copy** | ไม่บังคับ (ไม่ใส่ = ระบบสร้างจาก `DATABASE_URL` ให้เอง) |
+| `ADMIN_EMAILS` | อีเมลแอดมินของคุณ (อีเมลเดียวกับที่ใช้ใน Vercel) | ไม่บังคับ (อีเมลแอดมินอยู่ในฐานข้อมูลแล้ว) |
+| `BETTER_AUTH_URL` | ใส่ไว้ใน `wrangler.jsonc` แล้ว (`https://game-top-up.chaiwatkayakhamm-2541.workers.dev`) ไม่ต้องใส่ในหน้า Cloudflare | ✅ มีแล้ว |
 | `PLERNPAY_CLIENT_ID` + `PLERNPAY_CLIENT_SECRET` | หน้าเว็บ PlernPay ของร้าน (ตัวเดียวกับที่เคยใส่ใน Vercel) | แนะนำ (ไม่มี = ลูกค้าแนบสลิป) |
 | `SLIPOK_BRANCH_ID` + `SLIPOK_API_KEY` | หน้าเว็บ SlipOK ของร้าน | แนะนำ |
 | `SMTP_USER` + `SMTP_PASS` | `SMTP_USER` = Gmail ของร้าน, `SMTP_PASS` = App Password ใหม่: https://myaccount.google.com/apppasswords → ตั้งชื่อ `RTS shop` → **Create** → คัดลอก 16 ตัว | แนะนำ (ใช้ส่งเมลยืนยัน/ลืมรหัส/ใบเสร็จ) |
@@ -54,7 +54,7 @@
 
 1. หน้า Worker **game-top-up** → แท็บ **Settings** → หัวข้อ **Variables and Secrets** → กด **+ Add**
 2. ทีละตัว: **Type** = `Secret`, **Variable name** = ชื่อในตารางขั้นที่ 2, **Value** = วางค่า → กด **Save** / **Deploy**
-3. ใส่ครบ 4 ตัวจำเป็นก่อน: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAILS`
+3. ตัวที่ต้องมีจริงมีตัวเดียว: `DATABASE_URL`
 4. แล้วใส่ตัวอื่นที่มี: PlernPay 2 ตัว, SlipOK 2 ตัว, SMTP 2 ตัว, Google 2 ตัว
 5. ทุกครั้งที่กด Save/Deploy เว็บจะอัปเดตเองภายในไม่กี่วินาที
 
