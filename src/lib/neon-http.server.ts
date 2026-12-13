@@ -29,6 +29,7 @@ import {
   type CompiledQuery,
 } from "kysely";
 
+import { isLoopbackUrl, isProductionDeploy } from "./runtime";
 export { isWorkersRuntime } from "./runtime";
 
 // Same result shapes as the pg / PGLite paths in db.ts (int8 -> number,
@@ -49,7 +50,8 @@ type FullResult = { rows: Record<string, unknown>[]; rowCount: number | null; co
 
 function configureEndpoint() {
   const local = typeof process !== "undefined" ? process.env.NEON_FETCH_ENDPOINT?.trim() : undefined;
-  if (local) neonConfig.fetchEndpoint = local;
+  // Every query carries the full DATABASE_URL: only ever send it to this machine.
+  if (local && isLoopbackUrl(local) && !isProductionDeploy()) neonConfig.fetchEndpoint = local;
 }
 
 /** One-shot query runner over Neon's HTTP API. */
