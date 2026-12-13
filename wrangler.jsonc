@@ -11,9 +11,17 @@
   // Keep secrets/vars set in the dashboard when deploying from git.
   "keep_vars": true,
   "observability": { "enabled": true },
+  // Serve the shop at https://game-top-up.chaiwatkayakhamm-2541.workers.dev
+  // (the owner's account subdomain, 2026-12-13).
+  "workers_dev": true,
   // Plain settings (not secret). NODE_ENV=production turns on Better Auth's
-  // sign-in rate limits (bot protection, owner 2026-12-07).
-  "vars": { "NODE_ENV": "production" },
+  // sign-in rate limits (bot protection, owner 2026-12-07). BETTER_AUTH_URL is the
+  // shop's public address (login, Google redirect, share cards, emails); change it
+  // here if the shop moves to its own domain.
+  "vars": {
+    "NODE_ENV": "production",
+    "BETTER_AUTH_URL": "https://game-top-up.chaiwatkayakhamm-2541.workers.dev"
+  },
   // Times are UTC. 7 * * * * = every hour at :07 (SuperSix rate + automatic top-up
   // status + old game passwords). 0 1 * * * = 08:00 Bangkok (morning Discord report).
   "triggers": { "crons": ["7 * * * *", "0 1 * * *"] }
