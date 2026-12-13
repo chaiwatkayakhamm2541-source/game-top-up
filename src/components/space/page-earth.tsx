@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
  *   date (UTC, so Thai time is right too), refreshed every minute.
  * - Speed: three.js loads only after the page is idle; pictures are decoded off the main
  *   thread (ImageBitmap); the canvas covers only the screen area the Earth can reach, at most
- *   ~2.4 MP; no MSAA; 12 fps when nothing moves, 30 fps while scrolling, paused when the tab is
+ *   ~2.4 MP; no MSAA; 24 fps when nothing moves, adaptive 60-12 fps while scrolling (steps down when frames run late), paused when the tab is
  *   hidden; one still frame for reduced motion. Scroll lift = CSS transform (no redraw).
  */
 
@@ -298,19 +298,58 @@ function EarthLayer() {
         if (!moveFrame) moveFrame = requestAnimationFrame(place);
       };
 
+      // Adaptive speed (owner 2026-12-13: "หมุนสมูทกว่านี้ ห้ามแลค"): while scrolling the Earth
+      // aims at the screen's own rate (60), while idle at 24 (the turn is under 7 px/s, so steps
+      // are sub-pixel). If frames start arriving late (slow phone / busy GPU) it steps down
+      // 60 -> 40 -> 30 -> 20 -> 12 and creeps back up after a calm stretch. Weak devices start
+      // at 30 and never go above 40.
+      const TIERS = [60, 40, 30, 20, 12];
+      let tier = weak ? 2 : 0;
+      const topTier = weak ? 1 : 0;
+      let slowRun = 0;
+      let calmRun = 0;
       let frame = 0;
-      let last = 0;
+      let last = 0; // last time we drew
+      let prevRaf = 0; // previous rAF timestamp (to see how late the browser is)
       let lastSun = Date.now();
       const tick = (t: number) => {
         frame = requestAnimationFrame(tick);
-        if (document.hidden) return;
+        const rafGap = prevRaf ? t - prevRaf : 0;
+        prevRaf = t;
+        if (document.hidden) {
+          last = 0;
+          prevRaf = 0;
+          return;
+        }
         const busy = t - lastScroll < 400;
-        const gap = busy ? 33 : 83; // 30 fps while scrolling, 12 fps idle
+        const fps = busy ? TIERS[tier] : Math.min(TIERS[tier], 24);
+        const gap = 1000 / fps - 2; // -2 ms so a 60 Hz screen isn't skipped by jitter
         if (t - last < gap) return;
         const dt = last ? Math.min(t - last, 200) / 1000 : 0;
         last = t;
+        // Judge the load only while it is working hard (scrolling): the browser is "late" when a
+        // frame took clearly longer than the screen's own interval (~16.7 ms) at the top tier, or
+        // longer than the chosen interval + 40% at lower ones.
+        if (busy && rafGap > 0) {
+          const want = 1000 / TIERS[tier];
+          if (rafGap > Math.max(want * 1.4, 24)) {
+            calmRun = 0;
+            if (++slowRun >= 6 && tier < TIERS.length - 1) {
+              tier++;
+              slowRun = 0;
+            }
+          } else {
+            slowRun = Math.max(0, slowRun - 1);
+            if (++calmRun >= 240 && tier > topTier) {
+              tier--;
+              calmRun = 0;
+            }
+          }
+        }
         idleAngle += IDLE_SPIN * dt;
-        shown += (scrolled * SPIN_PER_PX - shown) * (busy ? 0.3 : 0.5);
+        // Time-based easing, so the turn looks the same at any frame rate.
+        const k = 1 - Math.exp(-dt * (busy ? 14 : 30));
+        shown += (scrolled * SPIN_PER_PX - shown) * k;
         if (Date.now() - lastSun > 60_000) {
           lastSun = Date.now();
           setSun();
