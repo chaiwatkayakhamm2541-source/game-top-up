@@ -68,7 +68,7 @@ export function AutoFulfilCard() {
         {!status.ready ? <small>{status.reason}</small> : null}
         {status.mock ? <small>{tx("โหมดทดสอบ (SUPPLIER_MOCK) ไม่ได้ซื้อจริง", "Test mode (SUPPLIER_MOCK), nothing is bought")}</small> : null}
         <small>
-          {tx("คีย์ SUPERSIX_API_KEY ใน Vercel:", "SUPERSIX_API_KEY in Vercel:")}{" "}
+          {tx("คีย์ SUPERSIX_API_KEY ใน Cloudflare:", "SUPERSIX_API_KEY in Cloudflare:")}{" "}
           {status.keySet ? tx("ใส่แล้ว", "set") : tx("ยังไม่ได้ใส่", "not set")}
         </small>
         {status.ready ? (
