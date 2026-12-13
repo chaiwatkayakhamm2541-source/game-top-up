@@ -51,16 +51,16 @@ export const MAX_IMAGE = 600_000;
 /** Longest side of a chat picture after shrinking in the browser. */
 export const IMAGE_SIDE = 1280;
 
-/** Poll intervals (ms). */
+/** Poll intervals (ms). Paused while the tab is hidden (usePoll). Slightly slower since the move to Cloudflare (2026-12-13) to stay inside the free daily requests. */
 export const POLL = {
   /** Chat window open and visible. */
-  open: 3_000,
+  open: 4_000,
   /** Customer: window closed but a conversation exists (for the unread dot). */
   idle: 45_000,
   /** Admin inbox list / app. */
-  inbox: 5_000,
+  inbox: 6_000,
   /** Admin: the open conversation. */
-  thread: 3_000,
+  thread: 4_000,
 } as const;
 
 /**

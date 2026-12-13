@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, copyFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { readAmountFromSlipText } from "./slip-amount";
+import { isWorkersRuntime } from "./runtime";
 
 type SlipWorker = {
   recognize: (image: Buffer) => Promise<{ data: { text: string } }>;
@@ -96,6 +97,9 @@ function getWorker() {
 }
 
 export async function readSlipImage(bytes: Buffer) {
+  // Cloudflare Workers can't run the OCR worker (no threads / files): the slip
+  // waits for an admin, exactly as when the image can't be read.
+  if (isWorkersRuntime()) return null;
   try {
     const worker = await getWorker();
     const { data } = await worker.recognize(bytes);

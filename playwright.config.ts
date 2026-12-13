@@ -9,7 +9,10 @@ import { defineConfig, devices } from "@playwright/test";
  *   Tests that create accounts or orders are skipped there (see `localOnly`).
  */
 const remote = process.env.E2E_BASE_URL;
-const baseURL = remote || "http://localhost:8080";
+// E2E_LOCAL_URL=http://localhost:8787 : a server you started yourself with a
+// throwaway database (e.g. `wrangler dev` of the Cloudflare build); all tests run.
+const local = process.env.E2E_LOCAL_URL;
+const baseURL = remote || local || "http://localhost:8080";
 // Cloud sessions ship their own Chromium; CI installs one with `npx playwright install`.
 const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
 
@@ -40,7 +43,7 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 900 } } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: remote
+  webServer: remote || local
     ? undefined
     : {
         command: "npm run dev",

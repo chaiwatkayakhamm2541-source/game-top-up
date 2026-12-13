@@ -145,6 +145,8 @@ function authPopupPlugin(): Plugin {
 // `0.0.0.0:8080` is the live-preview contract — don't change host/port.
 // The dev server starts once `src/router.tsx` and `src/routes/` exist — see
 // AGENTS.md § "First scaffold".
+const onVercel = Boolean(process.env.VERCEL);
+
 export default defineConfig(({ command, isPreview }) => ({
   server: {
     host: "0.0.0.0",
@@ -173,7 +175,13 @@ export default defineConfig(({ command, isPreview }) => ({
     ...(command === "build" || isPreview
       ? [
           nitro({
-            preset: "vercel",
+            // Cloudflare Workers since 2026-12-13 (Vercel Hobby paused the shop for
+            // function usage). A Vercel build (VERCEL=1) still gets the old preset.
+            preset: process.env.SHOP_NITRO_PRESET || (onVercel ? "vercel" : "cloudflare-module"),
+            cloudflare: {
+              deployConfig: true,
+              nodeCompat: true,
+            },
             // Auto-registers server/middleware/* (the PWA install page +
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.

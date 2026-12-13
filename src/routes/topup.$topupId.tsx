@@ -64,7 +64,7 @@ function TopupBody() {
         })
         .catch(() => live && setView((old) => old ?? null));
     void load();
-    const poll = window.setInterval(load, 5000);
+    const poll = window.setInterval(() => !document.hidden && load(), 5000);
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => {
       live = false;

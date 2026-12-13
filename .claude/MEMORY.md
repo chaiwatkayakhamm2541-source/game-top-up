@@ -26,6 +26,7 @@ likes and dislikes**. Read both before any work.
 - 2026-12-09: การส่งของอัตโนมัติรอ API key จาก SuperSix (โค้ดเตรียมไว้แล้ว)
 - 2026-12-09: ช่องทางรับเงิน: เลขบัญชีธนาคาร, PromptPay, TrueMoney
 - 2026-12-09: เพิ่มเกมใหม่เรื่อยๆ
+- 2026-12-13: ย้ายเว็บไป Cloudflare Workers แผนฟรี (Vercel Hobby พักเว็บเพราะใช้ฟังก์ชันเกิน) ใช้ Neon เดิม
 
 ## Design and wording
 

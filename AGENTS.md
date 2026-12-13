@@ -48,7 +48,27 @@ and other agents (Codex, Cursor) follow the same rules.
 - Better Auth (`src/lib/auth/`): email/password always on; Google when
   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Server functions that
   touch user data use `authMiddleware` and scope queries by `context.userId`.
-- Deployed on Vercel (`npm run build` outputs `.vercel/output`, which is git-ignored).
+- **Deployed on Cloudflare Workers (free plan) since 2026-12-13** (Vercel Hobby paused
+  the shop for function usage). `npm run build` = Nitro preset `cloudflare-module` →
+  `.output/` + `.output/server/wrangler.json` (merged from `wrangler.jsonc`); `npx wrangler deploy`
+  ships it. Cloudflare's Git integration (Workers Builds) runs both on every push to `main`.
+  A build with `VERCEL=1` still makes the old Vercel output. Owner steps: `docs/cloudflare-deploy.md`.
+- On Workers: the DB is reached over **Neon's HTTP API** (`src/lib/neon-http.server.ts`; a
+  Worker can't keep the `pg` pool between visitors), so **no multi-statement transactions**
+  (keep every money step one SQL statement). Better Auth uses the same HTTP dialect.
+  `isWorkersRuntime()` / `isProductionDeploy()` / `visitorIpHeaders()` live in `src/lib/runtime.ts`
+  (never test `VERCEL_ENV` directly). No slip OCR on Workers (slips without SlipOK wait for an admin).
+  Web Push goes out with `fetch`; the VAPID key pair is made once and kept in `app_secrets`
+  (migration 0035) unless `VAPID_*` env vars are set.
+- Cron: `wrangler.jsonc` `triggers.crons` → `server/plugins/cloudflare-cron.ts` calls the
+  `/api/cron/*` routes inside the Worker (hourly `7 * * * *`: supplier rate + SuperSix status;
+  `0 1 * * *`: morning report). `CRON_SECRET` is only needed for calling them from outside.
+- Free plan limits: 10 ms CPU per request (DB/network waits don't count), 100k requests/day.
+  A password sign-in (scrypt) costs ~85 ms CPU; if visitors see "Error 1102", the fix is
+  Workers Paid ($5/month), no code change. Pages poll only while their tab is visible.
+- Test the Cloudflare build locally: `npm run build`, a Postgres + `scripts/neon-http-shim.mjs`,
+  `.dev.vars` (`DATABASE_URL`, `NEON_FETCH_ENDPOINT=http://127.0.0.1:4444/sql`, `SHOP_ENV=local`),
+  `npx wrangler dev`, then `E2E_LOCAL_URL=http://localhost:8787 npm run test:e2e`.
 
 ## Where the shop lives
 
@@ -100,7 +120,7 @@ and other agents (Codex, Cursor) follow the same rules.
 | Top-up type + UID box rules (owner 2026-12-09): `games.topup_type` `uid` / `idpass` (migration 0029; ประเภทการเติม in /admin → เกมและราคา), home filter row "วิธีเติม": ทุกแบบ / เติมแบบ UID / เติมแบบ ID-PASS (+ เติมผ่านลิงก์ Razer when a game has `topup_url`), combined with the category chips. Boxes (`games.fields`) take an optional help line and a digits rule; admin line = `label | example | options | help line | ตัวเลข 12-18`. ROV = UID digits 12-18; Sword of Justice = UID + server dropdown "SouthEast Asia (20501)" (as SuperSix asks). One box component for the game page and cart | `src/lib/shop/game-fields.ts` (pure), `src/components/game-field-input.tsx`, `GameGrid` in `src/routes/index.tsx`, "Top-up type filter" block at the end of `src/styles.css` |
 | Desktop view on phones (owner 2026-12-10: "ดูแบบเดสก์ท็อป"): /profile menu row "ดูแบบเดสก์ท็อป เปิด/ปิด" and a footer link (touch screens only) switch the viewport to 1280px wide, like a browser's "desktop site". Saved per device in localStorage `rts-view-v1`; the page reloads and an inline script at the top of `<body>` widens the viewport before the first paint. While on, a big white "📱 กลับเป็นแบบมือถือ" pill sits bottom centre. The router adds a second viewport tag after hydration, so `setViewport` changes every one (a MutationObserver keeps them on 1280) | `src/lib/desktop-view.ts` (pure), `src/components/desktop-view.tsx`, `__root.tsx`, `legal-footer.tsx`, `ProfileMenu` in `profile.tsx`, `.view-back` / `.view-switch` at the end of `src/styles.css` |
 | Pack savings helpers | `src/lib/shop/pack-display.ts` |
-| Daily report (owner 2026-12-09): every morning 08:00 Bangkok (Vercel Cron `0 1 * * *` UTC) the admins' Discord channel gets yesterday's and this month's orders / sales / profit, open work (paid orders waiting to top up, slips to check, R coin top-ups) and the best-selling packs. Totals only, no customer data; test orders excluded. Uses the same webhook as order alerts and `CRON_SECRET` | `dailyReportAlert` in `src/lib/shop/discord.ts` (pure), `sendDailyReport` in `admin-notify.server.ts`, `salesSummary` in `orders.server.ts`, `/api/cron/daily-report`, `vercel.json` |
+| Daily report (owner 2026-12-09): every morning 08:00 Bangkok (Cloudflare Cron `0 1 * * *` UTC) the admins' Discord channel gets yesterday's and this month's orders / sales / profit, open work (paid orders waiting to top up, slips to check, R coin top-ups) and the best-selling packs. Totals only, no customer data; test orders excluded. Uses the same webhook as order alerts and `CRON_SECRET` | `dailyReportAlert` in `src/lib/shop/discord.ts` (pure), `sendDailyReport` in `admin-notify.server.ts`, `salesSummary` in `orders.server.ts`, `/api/cron/daily-report`, `vercel.json` |
 | Supplier rate sync (SuperSix → `usdRate`) | `src/lib/shop/supplier-rate.ts` (pure), `supplier-rate.server.ts`, `/api/cron/supplier-rate`, `.github/workflows/supplier-rate.yml`, card in ตั้งค่าร้าน |
 | PromptPay QR payload | `src/lib/shop/promptpay.ts` |
 | Slip amount reader (OCR, fallback) | `src/lib/slip-ocr.server.ts`, `src/lib/slip-amount.ts` |
@@ -118,7 +138,7 @@ Costs never reach customers or the public catalog.
 
 Supplier rate: `/api/cron/supplier-rate` (Bearer `CRON_SECRET`) reads SuperSix
 `reseller_rate` (baht per Razer Gold, treated as baht per USD) and writes
-`usdRate`. Runs every hour from GitHub Actions (owner 2026-12-09: hourly to stay inside the private repo's free Actions minutes) and daily from Vercel Cron.
+`usdRate`. Runs every hour from Cloudflare Cron Triggers (since 2026-12-13; the GitHub Actions workflow is manual-only now).
 Changes over 15% wait for an admin; a rate an admin types stays until the
 supplier changes again. Every change is logged in `supplier_rate_changes` and
 shown as a banner in /admin until acknowledged.
@@ -220,9 +240,8 @@ Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-
 
 ## Speed (owner 2026-12-07: "เว็บโหลดช้า")
 
-- The Vercel function runs in **Singapore (`sin1`)**, next to the Neon database
-  (`vite.config.ts` → `nitro.vercel.functions.regions`). Vercel's default is
-  Washington (US), which put several US↔Singapore round trips in every page.
+- (Vercel era) The function ran in Singapore (`sin1`) next to Neon. On Cloudflare the
+  Worker runs at the edge closest to the visitor and talks to Neon (Singapore) over HTTPS.
 - `/games/*`, `/guides/*`, logo, mascot, stars and og.png are cached by browsers
   for a week (`routeRules` in `vite.config.ts`). To change a cover, upload it
   under a **new file name** and point `games.image` at it, or visitors may keep

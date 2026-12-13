@@ -23,7 +23,7 @@ export function WalletTab() {
   useEffect(() => {
     setRows(null);
     void load();
-    const timer = window.setInterval(() => void load(), 20000);
+    const timer = window.setInterval(() => !document.hidden && void load(), 20000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter]);

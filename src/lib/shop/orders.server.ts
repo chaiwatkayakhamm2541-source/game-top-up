@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isProductionDeploy } from "@/lib/runtime";
 import { notifyOrder } from "./admin-notify.server";
 import QRCode from "qrcode";
 import { getSql, type Sql } from "@/lib/db";
@@ -141,7 +142,7 @@ async function adminCandidateEmail(userId: string) {
 
 function mustConfirmAdminEmail() {
   const smtp = Boolean(process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim());
-  return smtp || process.env.VERCEL_ENV === "production";
+  return smtp || isProductionDeploy();
 }
 
 /** Admins: ADMIN_EMAILS in .env plus emails added in /admin, confirmed emails only. */

@@ -1,18 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { timingSafeEqual } from "node:crypto";
+import { cronAuthorized } from "@/lib/cron-auth.server";
 
 /**
  * Asks the supplier about packs still being topped up (automatic fulfilment).
- * Called by the GitHub Actions schedule with `Authorization: Bearer <CRON_SECRET>`.
+ * Called every hour by Cloudflare Cron Triggers (server/plugins/cloudflare-cron.ts), or with `Authorization: Bearer <CRON_SECRET>`.
  * Does nothing while the supplier isn't connected.
  */
-function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) return false;
-  const given = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
+const authorized = cronAuthorized;
 
 /** Game passwords of finished or old orders are deleted (order-secrets.server.ts). Never blocks the job. */
 async function purgeOldSecrets() {

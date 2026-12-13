@@ -87,6 +87,13 @@ function toSql(run: Run): Sql {
 
 function createNeonSql(): Promise<Sql> {
   globalRef.__pgSqlPromise__ ??= (async () => {
+    // Cloudflare Workers: Neon's HTTP API (a Worker can't keep a TCP pool open
+    // between visitors). See neon-http.server.ts.
+    const { isWorkersRuntime, neonHttpRunner } = await import("./neon-http.server");
+    if (isWorkersRuntime()) {
+      const run = neonHttpRunner(databaseUrl!);
+      return toSql(async <T>(text: string, params: unknown[]) => (await run(text, params)).rows as T[]);
+    }
     // Regular Postgres driver: node-postgres (`pg`) — works directly with Neon's
     // pooled endpoint. One pool per process; warm serverless instances reuse it.
     const { Pool, types } = await import("pg");

@@ -127,7 +127,7 @@ export const adminPushKey = createServerFn({ method: "GET" })
     const { requireAdmin } = await import("@/lib/shop/orders.server");
     await requireAdmin(context.userId);
     const { vapidPublicKey } = await import("./push.server");
-    return { key: vapidPublicKey() };
+    return { key: await vapidPublicKey() };
   });
 
 const b64url = (v: unknown, max: number) => (typeof v === "string" && /^[A-Za-z0-9_-]+={0,2}$/.test(v) && v.length <= max ? v : "");

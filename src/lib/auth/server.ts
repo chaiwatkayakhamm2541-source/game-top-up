@@ -37,6 +37,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { ensureDbReady, getPglite } from "../db";
 import { createResilientPool } from "../pg-pool.server";
+import { neonHttpDialect } from "../neon-http.server";
+import { isWorkersRuntime, visitorIpHeaders } from "../runtime";
 import { emailAndPasswordEnabled } from "./email-password";
 import { mailConfigured, sendPasswordResetEmail, sendVerificationEmail } from "./mailer.server";
 import { GATE_PROVIDER_ID, gateIdentitySessions } from "./gate-session.server";
@@ -173,8 +175,11 @@ function authPool(connectionString: string): Pool {
   // looked signed out. The resilient pool checks stale connections first.
   return createResilientPool(Pool, { connectionString, max: 3, idleTimeoutMillis: 10_000 }, "auth");
 }
+// Cloudflare Workers: Neon over HTTPS (no pooled sockets, see neon-http.server.ts).
 const database = databaseUrl
-  ? authPool(databaseUrl)
+  ? isWorkersRuntime()
+    ? { dialect: neonHttpDialect(databaseUrl), type: "postgres" as const }
+    : authPool(databaseUrl)
   : { dialect: pgliteDialect(() => getPglite()), type: "postgres" as const };
 
 // The signing secret MUST be the same on every server instance, or each new
@@ -342,9 +347,10 @@ export const auth = betterAuth({
   // `http://localhost`, so local dev still works.)
   advanced: {
     useSecureCookies: false,
-    // Vercel sets these to the visitor's real IP (it overwrites any value the
-    // browser sends), so rate limits count per visitor, not one shared bucket.
-    ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"] },
+    // The host's own real-IP header (Cloudflare: cf-connecting-ip; Vercel:
+    // x-vercel-forwarded-for), which it overwrites, so rate limits count per
+    // visitor and a visitor can't dodge them with a made-up header.
+    ipAddress: { ipAddressHeaders: visitorIpHeaders() },
     defaultCookieAttributes: { secure: true, sameSite: "lax", path: "/" },
     cookies: {
       session_token: { name: SESSION_TOKEN_COOKIE },

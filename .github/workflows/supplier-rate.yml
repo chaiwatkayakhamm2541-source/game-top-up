@@ -1,14 +1,12 @@
-# Checks the SuperSix supplier rate every hour by calling the live site.
-# Hourly, not every 15 min (owner 2026-12-09): a private repo gets 2,000 free
-# Actions minutes a month and every 15 min would use about 2,900.
+# Manual "Run workflow" button only (since 2026-12-13). The hourly run moved to
+# Cloudflare Cron Triggers inside the Worker (wrangler.jsonc + server/plugins/
+# cloudflare-cron.ts), so this no longer spends the repo's free Actions minutes.
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
-#   SITE_URL     e.g. https://game-top-up-eosin.vercel.app
-#   CRON_SECRET  the same value as CRON_SECRET in Vercel's environment variables
+#   SITE_URL     the shop's address, e.g. https://game-top-up.<name>.workers.dev
+#   CRON_SECRET  the same value as CRON_SECRET in Cloudflare's Variables and Secrets
 name: Supplier rate sync
 
 on:
-  schedule:
-    - cron: "7 * * * *"
   workflow_dispatch:
 
 permissions: {}
