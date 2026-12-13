@@ -100,7 +100,7 @@ function LoginPage() {
         ),
         google: tx("เข้าสู่ระบบด้วย Google ไม่สำเร็จ", "Google sign-in failed"),
         "google-off": tx(
-          "ยังไม่ได้เปิดใช้ Google บนเว็บนี้ (ต้องใส่ GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET ใน Vercel) ใช้อีเมลไปก่อนได้",
+          "ยังไม่ได้เปิดใช้ Google บนเว็บนี้ (ต้องใส่ GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET ใน Cloudflare) ใช้อีเมลไปก่อนได้",
           "Google sign-in isn't set up on this site yet. Use email for now",
         ),
         "mail-fail": tx(

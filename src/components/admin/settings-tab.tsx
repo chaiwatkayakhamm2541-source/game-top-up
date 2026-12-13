@@ -150,7 +150,7 @@ export function SettingsTab() {
           "discordWebhook",
           tx("ลิงก์ Webhook ของห้อง Discord", "Discord channel webhook URL"),
           form.discordFromEnv && !form.discordWebhook
-            ? tx("ตอนนี้ใช้ DISCORD_WEBHOOK_URL จาก Vercel อยู่", "Using DISCORD_WEBHOOK_URL from Vercel")
+            ? tx("ตอนนี้ใช้ DISCORD_WEBHOOK_URL จาก Cloudflare อยู่", "Using DISCORD_WEBHOOK_URL from Cloudflare")
             : tx("เว้นว่าง = ไม่แจ้งเตือน (กดบันทึกก่อน แล้วค่อยกดทดสอบ)", "Empty = no alerts (save first, then test)"),
         )}
         <DiscordTest />
