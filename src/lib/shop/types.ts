@@ -162,6 +162,8 @@ export type Game = {
   /** "uid" = customer types UID (+ server), "idpass" = game login + password (form not built yet). */
   topupType: TopupType;
   active: boolean;
+  /** "ปิดปรับปรุง" (owner 2026-12-13): still shown, packs visible, nothing can be bought. */
+  paused: boolean;
   sort: number;
   packages: Package[];
 };

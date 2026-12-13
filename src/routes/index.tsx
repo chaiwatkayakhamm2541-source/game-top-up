@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { PAUSED_BADGE } from "@/lib/shop/game-status";
 import { ContactAdmin } from "@/components/contact-admin";
 import { ROCKET_PATH } from "@/components/space/icons";
 import { useState, type FormEvent } from "react";
@@ -200,6 +201,8 @@ function UnitCard({ game }: { game: Game }) {
       <span className="unit-status">
         {from === null ? (
           <span>{tx("เร็วๆ นี้", "Coming soon")}</span>
+        ) : game.paused ? (
+          <span className="unit-paused">🔧 {tx(PAUSED_BADGE.th, PAUSED_BADGE.en)}</span>
         ) : (
           <span>
             <i className="unit-pulse" aria-hidden="true" />
@@ -221,8 +224,8 @@ function UnitCard({ game }: { game: Game }) {
     <Link
       to="/game/$gameId"
       params={{ gameId: game.id }}
-      className="unit is-live"
-      aria-label={game.name}
+      className={`unit ${game.paused ? "is-paused" : "is-live"}`}
+      aria-label={game.paused ? `${game.name} · ${tx(PAUSED_BADGE.th, PAUSED_BADGE.en)}` : game.name}
     >
       {body}
     </Link>

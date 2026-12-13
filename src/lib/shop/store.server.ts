@@ -115,6 +115,7 @@ type GameRow = {
   category: string | null;
   topup_type: string | null;
   active: boolean;
+  paused: boolean | null;
   sort: number;
 };
 type PackageRow = {
@@ -194,6 +195,7 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
       category: row.category ?? "",
       topupType: topupTypeOf(row.topup_type),
       active: row.active,
+      paused: row.paused === true,
       sort: Number(row.sort),
       packages: byGame.get(row.id) ?? [],
     }));
@@ -220,6 +222,7 @@ export async function findActivePackage(gameId: string, packageId: string, allow
     game: {
       id: row.id,
       name: row.name,
+      paused: row.paused === true,
       needsServer: row.needs_server,
       linkFlow: Boolean(row.topup_url),
       fields: gameFields({
@@ -255,18 +258,34 @@ export async function upsertGame(input: GameInput) {
   const id = input.id || slug(input.name);
   await sql`
     insert into games (id, name, badge, color, player_id_label_th, player_id_label_en, needs_server,
-                       image, topup_url, guide_image, share_image, category, topup_type, active, sort, fields)
+                       image, topup_url, guide_image, share_image, category, topup_type, active, paused, sort, fields)
     values (${id}, ${input.name}, ${input.badge}, ${input.color}, ${input.playerIdLabelTh},
             ${input.playerIdLabelEn}, ${input.needsServer}, ${input.image}, ${input.topupUrl},
-            ${input.guideImage}, ${input.shareImage}, ${input.category}, ${input.topupType}, ${input.active}, ${input.sort}, ${JSON.stringify(input.fields)}::jsonb)
+            ${input.guideImage}, ${input.shareImage}, ${input.category}, ${input.topupType}, ${input.active}, ${input.paused}, ${input.sort}, ${JSON.stringify(input.fields)}::jsonb)
     on conflict (id) do update set
       name = excluded.name, badge = excluded.badge, color = excluded.color,
       player_id_label_th = excluded.player_id_label_th, player_id_label_en = excluded.player_id_label_en,
       needs_server = excluded.needs_server, image = excluded.image, topup_url = excluded.topup_url,
       guide_image = excluded.guide_image, share_image = excluded.share_image, category = excluded.category, topup_type = excluded.topup_type,
-      active = excluded.active, sort = excluded.sort, fields = excluded.fields
+      active = excluded.active, paused = excluded.paused, sort = excluded.sort, fields = excluded.fields
   `;
   return id;
+}
+
+/** /admin → เกมและราคา quick switch: open or close one game for buying. */
+export async function setGamePaused(id: string, paused: boolean) {
+  const sql = await getSql();
+  const rows = await sql<{ id: string }>`update games set paused = ${paused} where id = ${id} returning id`;
+  return rows.length > 0;
+}
+
+/** True when any of these games is closed for maintenance (cart orders list several). */
+export async function anyGamePaused(gameIds: string[]) {
+  const ids = [...new Set(gameIds.filter(Boolean))];
+  if (!ids.length) return false;
+  const sql = await getSql();
+  const rows = await sql<{ id: string }>`select id from games where paused and id = any(${ids})`;
+  return rows.length > 0;
 }
 
 export async function deleteGame(id: string) {

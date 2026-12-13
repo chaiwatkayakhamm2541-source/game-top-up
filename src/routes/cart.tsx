@@ -1,3 +1,4 @@
+import { PAUSED_BADGE, PAUSED_TEXT } from "@/lib/shop/game-status";
 import { BUSY_TEXT } from "@/lib/rate-limit";
 import { LoginLink } from "@/components/login-link";
 import { readDraft, writeDraft } from "@/lib/form-draft";
@@ -77,7 +78,9 @@ function CartPage() {
   const filled = uidGames.every((game) => checkFieldValues(gameFields(game), valuesOf(game)) !== null);
   // Outside open hours the cart fills up but cannot be paid (owner 2026-12-08).
   const hours = useShopHours();
-  const ready = lines.length > 0 && filled && confirmed && hours.open;
+  // A game switched to "ปิดปรับปรุง" stays in the cart but blocks paying (owner 2026-12-13).
+  const pausedGames = [...byGame.values()].map((list) => list[0].game).filter((g) => g.paused);
+  const ready = lines.length > 0 && filled && confirmed && hours.open && !pausedGames.length;
 
   async function pay() {
     setBusy(true);
@@ -99,6 +102,8 @@ function CartPage() {
           ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
           : result.error === "closed"
           ? tx(CLOSED_TEXT.th, CLOSED_TEXT.en)
+          : result.error === "paused"
+          ? tx(PAUSED_TEXT.th, PAUSED_TEXT.en)
           : result.error === "secret"
           ? tx("ตอนนี้รับรหัสผ่านเกมไม่ได้ ทักแชทแอดมินก่อนนะครับ", "We can't take game passwords right now. Please chat with us.")
           : result.error === "player"
@@ -144,7 +149,16 @@ function CartPage() {
                     <Link to="/game/$gameId" params={{ gameId: game.id }}>
                       <strong>{game.name}</strong>
                     </Link>
+                    {game.paused ? <span className="paused-chip">🔧 {tx(PAUSED_BADGE.th, PAUSED_BADGE.en)}</span> : null}
                   </header>
+                  {game.paused ? (
+                    <p className="paused-note" role="alert">
+                      {tx(
+                        "เกมนี้ปิดปรับปรุงชั่วคราว ลบแพ็กของเกมนี้ออกก่อน (กด −) แล้วจ่ายเกมอื่นได้ตามปกติ",
+                        "This game is closed for maintenance. Remove its packs (press −) to pay for the rest.",
+                      )}
+                    </p>
+                  ) : null}
                   <ul className="cart-lines">
                     {list.map(({ pack, qty }) => (
                       <li key={pack.id}>
@@ -236,6 +250,14 @@ function CartPage() {
               </span>
             </label>
             {!hours.open ? <ShopClosedNotice {...hours} /> : null}
+            {pausedGames.length ? (
+              <p className="paused-note" role="alert">
+                {tx(
+                  `${pausedGames.map((g) => g.name).join(", ")} ปิดปรับปรุงชั่วคราว ลบออกจากตะกร้าก่อนจ่าย`,
+                  `${pausedGames.map((g) => g.name).join(", ")} is closed for maintenance. Remove it to pay.`,
+                )}
+              </p>
+            ) : null}
             <SignInGate
               fallback={
                 <LoginLink className="btn btn-primary btn-lg">
@@ -275,6 +297,8 @@ function CartPage() {
                   ? tx("กำลังสร้าง QR…", "Making the QR…")
                   : !hours.open
                     ? tx("ร้านปิด ชำระได้เมื่อร้านเปิด", "Closed: pay when we open")
+                    : pausedGames.length
+                      ? tx("มีเกมปิดปรับปรุงในตะกร้า", "A game in your cart is closed")
                     : tx("จ่ายรวม QR เดียว", "Pay all with one QR")}{" "}
                 · <Baht value={total} />
               </button>

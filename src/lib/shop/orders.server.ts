@@ -7,7 +7,7 @@ import { checkFieldValues, hasSecretField, splitSecrets } from "./game-fields";
 import { deleteSecrets, revealSecrets, saveSealed, sealSecrets, secretsAvailable, type SecretEntry } from "./order-secrets.server";
 import { formatOrderNumber, periodOf, type Channel } from "./order-number";
 import { promptPayPayload } from "./promptpay";
-import { findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } from "./store.server";
+import { anyGamePaused, findActivePackage, getCostSettings, getPaymentSettings, isAdminEmail } from "./store.server";
 import type { ReceiptLine } from "../auth/mailer.server";
 import type { CreatedTopup } from "./plernpay";
 import { unavailableCheck, type SlipCheck } from "./slipok";
@@ -192,7 +192,7 @@ export async function payQr(price: number) {
 /** QR with the package price built in, for the game page before the order is sent. */
 export async function packageQr(gameId: string, packageId: string) {
   const found = await findActivePackage(gameId, packageId);
-  if (!found) return null;
+  if (!found || found.game.paused) return null;
   // ID/PASS games: no QR (so no money) unless the password can be stored safely.
   if (hasSecretField(found.game.fields) && !secretsAvailable()) return null;
   const payment = await getPaymentSettings();
@@ -202,9 +202,11 @@ export async function packageQr(gameId: string, packageId: string) {
 type OrderInput = { gameId: string; packageId: string; fields: string[]; razerLink: string };
 
 /** Check what the customer sent and work out the order's fields. */
-async function prepareOrder(input: OrderInput, linkRequired: boolean) {
+async function prepareOrder(input: OrderInput, linkRequired: boolean, allowPaused = false) {
   const found = await findActivePackage(input.gameId, input.packageId);
   if (!found) return { ok: false as const, error: "package" as const };
+  // "ปิดปรับปรุง" games: shown, but no new orders (admin test orders still allowed).
+  if (found.game.paused && !allowPaused) return { ok: false as const, error: "paused" as const };
   // Link games: server and character come inside the Razer Gold link.
   // UID games: every box of the game's form must be filled (dropdowns from the list).
   let playerId = "-";
@@ -278,7 +280,7 @@ export async function adminRevealSecrets(userId: string, id: string) {
 
 export async function createOrder(userId: string, input: OrderInput, test = false) {
   if (test) await requireAdmin(userId);
-  const prepared = await prepareOrder(input, true);
+  const prepared = await prepareOrder(input, true, test);
   if (!prepared.ok) return prepared;
   const id = await insertWebOrder(userId, input, prepared, null);
   if (test) await markTest(id, "ข้ามการจ่ายเงินตอนสั่ง");
@@ -375,6 +377,7 @@ export async function payExistingWithCoins(userId: string, id: string) {
   const rows = await sql<Row>`select * from orders where id = ${id} and user_id = ${userId}`;
   const row = rows[0];
   if (!row || row.status !== "pending" || row.paid_at || row.slip_hash) return { ok: false as const, error: "closed" as const };
+  if (await anyGamePaused(orderGameIds(row))) return { ok: false as const, error: "paused" as const };
   // The money may have arrived by QR a moment ago: count that instead of taking coins too.
   if (row.pay_ref) {
     // Close the QR first, then look once more: money that arrived counts instead of coins.
@@ -436,6 +439,8 @@ export async function renewPayment(userId: string, id: string) {
     await markPaid(sql, row);
     return { ok: true as const };
   }
+  // The game was closed for maintenance meanwhile: no new QR (money already sent still counts above).
+  if (await anyGamePaused(orderGameIds(row))) return { ok: false as const, error: "paused" as const };
   await cancelTopup(row.pay_ref);
   const topup = await createTopup(Number(row.price), `${row.game_name ?? row.game_id} ${row.package_label}`);
   if (!topup) return { ok: false as const, error: "pay" as const };
@@ -445,6 +450,11 @@ export async function renewPayment(userId: string, id: string) {
     where id = ${id} and status = 'pending'
   `;
   return { ok: true as const };
+}
+
+/** Every game an order is for (cart orders list theirs in items). */
+function orderGameIds(row: Row) {
+  return [row.game_id, ...(Array.isArray(row.items) ? row.items.map((l) => l.gameId) : [])];
 }
 
 async function markPaid(sql: Sql, row: Row) {
@@ -503,6 +513,7 @@ export async function createCartOrder(userId: string, input: CartInput, payWith:
   for (const want of input.lines) {
     const found = await findActivePackage(want.gameId, want.packageId);
     if (!found) return { ok: false as const, error: "package" as const, gameId: want.gameId };
+    if (found.game.paused) return { ok: false as const, error: "paused" as const, gameId: want.gameId };
     let fields: CartLine["fields"] = null;
     if (!found.game.linkFlow) {
       const values = checkFieldValues(found.game.fields, input.fields[found.game.id]);

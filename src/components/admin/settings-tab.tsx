@@ -219,7 +219,7 @@ export function SettingsTab() {
         <SupplierRateCard onRateChanged={(rate) => setForm((prev) => (prev ? { ...prev, usdRate: rate } : prev))} />
       </fieldset>
       <AutoFulfilCard />
-      <div className="admin-save">
+      <div className="admin-save is-floating">
         <button className="btn btn-primary" type="submit" disabled={busy}>
           {busy ? tx("กำลังบันทึก…", "Saving…") : tx("บันทึก", "Save")}
         </button>
