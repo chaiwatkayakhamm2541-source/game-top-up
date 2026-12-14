@@ -5,7 +5,7 @@ import { periodOf } from "./order-number";
 import { payQr, requireAdmin, slipBytes } from "./orders.server";
 import type { SlipCheck } from "./slipok";
 import { getPaymentSettings } from "./store.server";
-import { formatTopupId, WALLET_MAX, type AdminTopup, type WalletTopupStatus, type WalletTopupView } from "./wallet";
+import { ADJUST_NOTE_MAX, ADJUST_NOTE_MIN, formatTopupId, parseAdjustAmount, WALLET_MAX, type AdminAdjustment, type AdminTopup, type AdminUserHit, type WalletTopupStatus, type WalletTopupView } from "./wallet";
 
 type Row = {
   id: string;
@@ -117,13 +117,14 @@ export async function getWalletTopup(userId: string, id: string): Promise<Wallet
 /** The customer's latest coin movements: top-ups (+), orders paid with coins (−), refunds (+). */
 export async function listMyLedger(userId: string) {
   const sql = await getSql();
-  const rows = await sql<{ delta: string; reason: string; ref: string; created_at: string | Date }>`
-    select delta, reason, ref, created_at from wallet_ledger where user_id = ${userId} order by id desc limit 15
+  const rows = await sql<{ delta: string; reason: string; ref: string; note: string | null; created_at: string | Date }>`
+    select delta, reason, ref, note, created_at from wallet_ledger where user_id = ${userId} order by id desc limit 15
   `;
   return rows.map((row) => ({
     delta: Number(row.delta),
     reason: row.reason,
-    ref: row.ref.replace(/^(topup|order|refund):/, ""),
+    ref: row.reason === "admin" ? "" : row.ref.replace(/^(topup|order|refund):/, ""),
+    note: row.reason === "admin" ? row.note ?? "" : "",
     createdAt: iso(row.created_at) ?? "",
   }));
 }
@@ -273,4 +274,56 @@ export async function adminDecideTopup(userId: string, id: string, approve: bool
   if (!(value > 0) || value > WALLET_MAX) return { ok: false as const, error: "amount" as const };
   const { creditTopup } = await import("./coins.server");
   return (await creditTopup(sql, id, value, email)) ? { ok: true as const } : { ok: false as const, error: "closed" as const };
+}
+
+/** Find an account by email, name or UID (RTS-100001 / 100001). */
+export async function adminFindUsers(userId: string, query: string): Promise<AdminUserHit[]> {
+  await requireAdmin(userId);
+  const q = query.trim().slice(0, 80);
+  if (q.length < 2) return [];
+  const sql = await getSql();
+  const digits = /^(?:rts-?)?(\d{4,12})$/i.exec(q)?.[1] ?? null;
+  const like = `%${q.replace(/[\\%_]/g, "\\$&").toLowerCase()}%`;
+  const rows = await sql<{ id: string; name: string | null; email: string; uid: string | null; balance: string | null }>`
+    select u.id, u.name, u.email, p.uid::text as uid, w.balance
+    from "user" u
+    left join user_profiles p on p.user_id = u.id
+    left join wallet_accounts w on w.user_id = u.id
+    where lower(u.email) like ${like} or lower(u.name) like ${like} or (${digits}::text is not null and p.uid::text = ${digits})
+    order by u."createdAt" desc
+    limit 8
+  `;
+  return rows.map((r) => ({ id: r.id, name: r.name ?? "", email: r.email, uid: r.uid ? `RTS-${r.uid}` : "", balance: Number(r.balance ?? 0) }));
+}
+
+/** Admin adds (+) or removes (−) R coin on any account, with a required reason. */
+export async function adminAdjustCoins(userId: string, target: string, amount: number | null, note: string, requestId: string) {
+  const email = await requireAdmin(userId);
+  const value = parseAdjustAmount(amount);
+  if (value == null) return { ok: false as const, error: "amount" as const };
+  const reason = note.trim().slice(0, ADJUST_NOTE_MAX);
+  if (reason.length < ADJUST_NOTE_MIN) return { ok: false as const, error: "note" as const };
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(requestId)) return { ok: false as const, error: "request" as const };
+  const sql = await getSql();
+  const { adjustCoins } = await import("./coins.server");
+  return adjustCoins(sql, target, value, reason, email, requestId);
+}
+
+export async function adminListAdjustments(userId: string): Promise<AdminAdjustment[]> {
+  await requireAdmin(userId);
+  const sql = await getSql();
+  const rows = await sql<{ id: string; delta: string; note: string | null; created_by: string | null; created_at: string | Date; name: string | null; email: string | null }>`
+    select l.id, l.delta, l.note, l.created_by, l.created_at, u.name, u.email
+    from wallet_ledger l left join "user" u on u.id = l.user_id
+    where l.reason = 'admin' order by l.id desc limit 30
+  `;
+  return rows.map((r) => ({
+    id: Number(r.id),
+    userName: r.name ?? "",
+    userEmail: r.email ?? "",
+    delta: Number(r.delta),
+    note: r.note ?? "",
+    by: r.created_by ?? "",
+    createdAt: iso(r.created_at) ?? "",
+  }));
 }

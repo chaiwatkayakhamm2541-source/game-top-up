@@ -52,6 +52,45 @@ export async function creditTopup(sql: Sql, id: string, amount: number, by: stri
   return rows.length > 0;
 }
 
+export type AdjustResult = { ok: true; balance: number } | { ok: false; error: "coins" | "user" | "done" };
+
+/**
+ * Admin adds or removes R coin by hand (owner 2026-12-14: payment failed or
+ * money came in outside the system). One statement: ledger line (reason
+ * "admin", unique ref "manual:<requestId>" so a double click counts once, admin
+ * email + note kept) and balance. A deduction only happens while the balance
+ * covers it, so it can never go below 0.
+ */
+export async function adjustCoins(sql: Sql, userId: string, delta: number, note: string, by: string, requestId: string): Promise<AdjustResult> {
+  const value = Math.round(delta * 100) / 100;
+  const ref = `manual:${requestId}`;
+  if ((await sql<{ id: number }>`select id from wallet_ledger where ref = ${ref}`).length) return { ok: false, error: "done" };
+  if (!(await sql<{ id: string }>`select id from "user" where id = ${userId}`).length) return { ok: false, error: "user" };
+  const rows =
+    value > 0
+      ? await sql<{ balance: string }>`
+          with l as (
+            insert into wallet_ledger (user_id, delta, reason, ref, created_by, note)
+            values (${userId}, ${value}::numeric, 'admin', ${ref}, ${by}, ${note})
+            on conflict (ref) do nothing returning user_id, delta
+          ), a as (
+            insert into wallet_accounts (user_id, balance) select user_id, delta from l
+            on conflict (user_id) do update set balance = wallet_accounts.balance + excluded.balance, updated_at = now()
+            returning balance
+          ) select balance from a`
+      : await sql<{ balance: string }>`
+          with a as (
+            update wallet_accounts set balance = balance + ${value}::numeric, updated_at = now()
+            where user_id = ${userId} and balance + ${value}::numeric >= 0 returning user_id, balance
+          ), l as (
+            insert into wallet_ledger (user_id, delta, reason, ref, created_by, note)
+            select user_id, ${value}::numeric, 'admin', ${ref}, ${by}, ${note} from a
+            on conflict (ref) do nothing returning id
+          ) select a.balance from a, l`;
+  if (!rows[0]) return { ok: false, error: value < 0 ? "coins" : "done" };
+  return { ok: true, balance: Math.round(Number(rows[0].balance) * 100) / 100 };
+}
+
 export type CoinPayResult =
   | { ok: true; balance: number }
   | { ok: false; error: "closed" | "coins"; balance: number; price?: number };

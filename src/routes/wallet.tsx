@@ -184,13 +184,17 @@ function WalletPage() {
                         ? tx("เติม R coin", "Top-up")
                         : l.reason === "order"
                           ? tx("จ่ายค่าแพ็ก", "Paid an order")
+                          : l.reason === "admin"
+                            ? l.delta < 0
+                              ? tx("แอดมินปรับยอด (หัก)", "Adjusted by admin (deduct)")
+                              : tx("แอดมินเติมให้", "Added by admin")
                           : l.reason === "refund"
                             ? tx("คืนเหรียญ (ออเดอร์ยกเลิก)", "Refund (order cancelled)")
                             : l.reason}
                     </strong>
                     <br />
                     <small className="muted">
-                      {l.ref} · {new Date(l.createdAt).toLocaleString(lang === "en" ? "en-GB" : "th-TH")}
+                      {l.note ? `${l.note} · ` : ""}{l.ref ? `${l.ref} · ` : ""}{new Date(l.createdAt).toLocaleString(lang === "en" ? "en-GB" : "th-TH")}
                     </small>
                   </span>
                   <b className={l.delta < 0 ? "coin-minus" : "coin-plus"}>

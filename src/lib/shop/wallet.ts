@@ -56,3 +56,27 @@ export type AdminTopup = {
   /** SlipOK result for the slip (migration 0025); null when SlipOK is off or no slip. */
   slipCheck: SlipCheck | null;
 };
+
+/** Manual adjustment by an admin (owner 2026-12-14). Credit or deduction, up to the top-up maximum. */
+export const ADJUST_NOTE_MIN = 3;
+export const ADJUST_NOTE_MAX = 200;
+
+/** Signed amount with at most 2 decimals, non-zero, within the limit; else null. */
+export function parseAdjustAmount(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.replace(/[,\s]/g, "")) : NaN;
+  if (!Number.isFinite(n)) return null;
+  const v = Math.round(n * 100) / 100;
+  return v !== 0 && Math.abs(v) <= WALLET_MAX ? v : null;
+}
+
+export type AdminUserHit = { id: string; name: string; email: string; uid: string; balance: number };
+
+export type AdminAdjustment = {
+  id: number;
+  userName: string;
+  userEmail: string;
+  delta: number;
+  note: string;
+  by: string;
+  createdAt: string;
+};
