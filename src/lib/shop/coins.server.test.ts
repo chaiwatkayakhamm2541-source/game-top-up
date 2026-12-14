@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import type { Sql } from "@/lib/db";
-import { coinPaid, coinRefunded, creditTopup, payOrderWithCoins, refundOrderCoins, walletBalance } from "./coins.server.ts";
+import { adjustCoins, coinPaid, coinRefunded, creditTopup, payOrderWithCoins, refundOrderCoins, walletBalance } from "./coins.server.ts";
 
 /** A throwaway Postgres (PGlite) with just the tables the coin code touches. */
 async function db() {
@@ -15,7 +15,7 @@ async function db() {
     create table wallet_topups (id text primary key, user_id text not null references "user"(id), amount numeric(12,2) not null,
       status text not null default 'pending', credited_amount numeric(12,2), decided_by text, decided_at timestamptz, updated_at timestamptz);
     create table wallet_ledger (id bigserial primary key, user_id text not null references "user"(id), delta numeric(12,2) not null,
-      reason text not null, ref text not null unique, created_by text, created_at timestamptz not null default now());
+      reason text not null, ref text not null unique, created_by text, note text, created_at timestamptz not null default now());
     create table wallet_accounts (user_id text primary key references "user"(id), balance numeric(12,2) not null default 0 check (balance >= 0),
       updated_at timestamptz not null default now());
     insert into "user" values ('u1'), ('u2');
@@ -103,4 +103,19 @@ test("refund gives the coins back once", async () => {
   assert.equal(await coinRefunded(sql, "O1"), true);
   assert.equal(await walletBalance(sql, "u1"), 100);
   assert.equal(await ledgerSum(pg, "u1"), 100);
+});
+
+test("admin manual credit and deduction: audit line, no double click, never below 0", async () => {
+  const { pg, sql } = await db();
+  assert.deepEqual(await adjustCoins(sql, "u1", 50, "โอนนอกระบบ", "admin@x", "req-00000001"), { ok: true, balance: 50 });
+  assert.deepEqual(await adjustCoins(sql, "u1", 50, "โอนนอกระบบ", "admin@x", "req-00000001"), { ok: false, error: "done" });
+  assert.deepEqual(await adjustCoins(sql, "u1", -20.5, "แก้ไขยอดผิด", "admin@x", "req-00000002"), { ok: true, balance: 29.5 });
+  assert.deepEqual(await adjustCoins(sql, "u1", -100, "เกินยอด", "admin@x", "req-00000003"), { ok: false, error: "coins" });
+  assert.deepEqual(await adjustCoins(sql, "u2", -5, "ไม่มีบัญชี", "admin@x", "req-00000004"), { ok: false, error: "coins" });
+  assert.deepEqual(await adjustCoins(sql, "nobody", 5, "x", "admin@x", "req-00000005"), { ok: false, error: "user" });
+  assert.equal(await walletBalance(sql, "u1"), 29.5);
+  assert.equal(await ledgerSum(pg, "u1"), 29.5);
+  const rows = (await pg.query<{ created_by: string; note: string }>(`select created_by, note from wallet_ledger where reason = 'admin'`)).rows;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].created_by, "admin@x");
 });

@@ -91,3 +91,34 @@ export const adminDecideTopup = createServerFn({ method: "POST" })
     const { adminDecideTopup: decide } = await import("./wallet.server");
     return decide(context.userId, data.id, data.approve, data.bankConfirmed, data.amount);
   });
+
+export const adminFindUsers = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ q: str(obj(data).q, 80) }))
+  .handler(async ({ data, context }) => {
+    const { adminFindUsers: find } = await import("./wallet.server");
+    return find(context.userId, data.q);
+  });
+
+export const adminAdjustCoins = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const row = obj(data);
+    return {
+      userId: str(row.userId, 64),
+      amount: typeof row.amount === "number" && Number.isFinite(row.amount) ? row.amount : null,
+      note: str(row.note, 200),
+      requestId: str(row.requestId, 64),
+    };
+  })
+  .handler(async ({ data, context }) => {
+    const { adminAdjustCoins: adjust } = await import("./wallet.server");
+    return adjust(context.userId, data.userId, data.amount, data.note, data.requestId);
+  });
+
+export const adminListAdjustments = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { adminListAdjustments: list } = await import("./wallet.server");
+    return list(context.userId);
+  });
