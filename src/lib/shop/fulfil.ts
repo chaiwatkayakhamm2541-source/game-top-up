@@ -38,8 +38,8 @@ export type SupplierResult = {
 export type SupplierBalance = { amount: number; currency: string };
 
 /**
- * One supplier's API. Only SuperSix today; another dealer is a new file that
- * implements this.
+ * One supplier's API: SuperSix, and GamesDrop for packs whose supplier code is
+ * "gd:<offerId>" (suppliers/index.server.ts picks per pack).
  */
 export interface SupplierAdapter {
   id: string;
@@ -48,8 +48,17 @@ export interface SupplierAdapter {
   ready(): boolean;
   /** Why it isn't ready, for /admin. */
   notReadyReason(): string;
-  /** Buy one pack. `ref` is unique per attempt: send it so the supplier can refuse duplicates. */
-  placeOrder(input: { ref: string; productCode: string; target: SupplierTarget }): Promise<SupplierResult>;
+  /**
+   * Buy one pack. `ref` is unique per attempt: send it so the supplier can refuse duplicates.
+   * `salePrice` = what the customer paid for this one pack (baht), so a supplier
+   * that prices live can refuse to buy at a loss.
+   */
+  placeOrder(input: {
+    ref: string;
+    productCode: string;
+    target: SupplierTarget;
+    salePrice?: number | null;
+  }): Promise<SupplierResult>;
   /** Ask about an order placed before (by our ref and/or its ref). */
   checkOrder(input: { ref: string; supplierRef: string | null }): Promise<SupplierResult>;
   /** Prepaid credit left, or null when the API has no balance call. */
@@ -194,8 +203,8 @@ export const ATTEMPT_TEXT: Record<AttemptStatus, { th: string; en: string }> = {
 };
 
 export const FULFIL_TEXT: Record<OrderFulfilState, { th: string; en: string }> = {
-  sending: { th: "กำลังส่งให้ SuperSix", en: "Sending to SuperSix" },
-  processing: { th: "SuperSix กำลังเติม", en: "SuperSix processing" },
-  done: { th: "SuperSix เติมแล้ว", en: "SuperSix done" },
+  sending: { th: "กำลังส่งให้ซัพพลายเออร์", en: "Sending to the supplier" },
+  processing: { th: "ซัพพลายเออร์กำลังเติม", en: "Supplier processing" },
+  done: { th: "ซัพพลายเออร์เติมแล้ว", en: "Supplier done" },
   failed: { th: "ส่งอัตโนมัติไม่สำเร็จ แอดมินต้องดู", en: "Auto top-up failed, admin needed" },
 };

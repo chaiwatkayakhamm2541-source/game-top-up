@@ -11,7 +11,8 @@ import {
   type OrderFulfilState,
   type SupplierResult,
 } from "./fulfil";
-import { getSupplier } from "./suppliers/index.server";
+import { allSuppliers, getSupplier, supplierById, supplierForCode } from "./suppliers/index.server";
+import { gamesdropBalance, gamesdropRate } from "./suppliers/gamesdrop.server";
 import { SECRET_MASK } from "./game-fields";
 import { readSecrets, unmask } from "./order-secrets.server";
 import type { CartLine } from "./types";
@@ -45,6 +46,7 @@ type OrderRow = {
   account_info: { label: string; value: string }[] | null;
   items: CartLine[] | null;
   unit_cost: string | null;
+  price: number | string | null;
   slip_check: { provider?: string; result?: string } | null;
   bank_checked_at: string | Date | null;
   bank_checked_by: string | null;
@@ -73,7 +75,7 @@ type AttemptRow = {
 async function loadOrder(sql: Sql, id: string) {
   const rows = await sql<OrderRow>`
     select o.id, o.status, o.game_id, o.game_name, o.package_id, o.package_label, o.quantity, o.razer_link,
-      o.account_info, o.items, o.unit_cost, o.slip_check, o.bank_checked_at, o.bank_checked_by, o.fulfil_state,
+      o.account_info, o.items, o.unit_cost, o.price, o.slip_check, o.bank_checked_at, o.bank_checked_by, o.fulfil_state,
       g.topup_url
     from orders o left join games g on g.id = o.game_id
     where o.id = ${id} and o.is_test = false
@@ -107,6 +109,19 @@ function expectedCost(row: OrderRow, units: FulfilUnit[]) {
   return total;
 }
 
+/** What the customer paid for one pack of this unit (baht), or null. */
+function salePriceOf(row: OrderRow, unit: FulfilUnit): number | null {
+  if (Array.isArray(row.items)) {
+    const price = Number(row.items[unit.line]?.unitPrice);
+    return Number.isFinite(price) && price > 0 ? price : null;
+  }
+  const total = Number(row.price);
+  const qty = Math.max(1, Number(row.quantity ?? 1));
+  return Number.isFinite(total) && total > 0 ? total / qty : null;
+}
+
+const supplierName = (id: string) => supplierById(id)?.name ?? id;
+
 async function attemptsOf(sql: Sql, orderId: string) {
   return sql<AttemptRow>`select * from supplier_orders where order_id = ${orderId} order by line_no, unit_no, attempt`;
 }
@@ -121,9 +136,9 @@ async function settle(sql: Sql, orderId: string, unitCount: number, by: string) 
   const before = await sql<{ fulfil_state: OrderFulfilState | null }>`select fulfil_state from orders where id = ${orderId}`;
   await sql`update orders set fulfil_state = ${state}, updated_at = now() where id = ${orderId}`;
   if (state === "done") {
-    const supplier = getSupplier();
+    const names = [...new Set(attempts.filter((a) => a.status === "success").map((a) => supplierName(a.supplier)))];
     const finished = await sql<{ id: string }>`
-      update orders set status = 'done', fulfilled_by = ${`${supplier.name} (อัตโนมัติ)`},
+      update orders set status = 'done', fulfilled_by = ${`${names.join(" + ") || getSupplier().name} (อัตโนมัติ)`},
         bank_checked_by = coalesce(bank_checked_by, ${by}), bank_checked_at = coalesce(bank_checked_at, now()),
         updated_at = now()
       where id = ${orderId} and status = 'slip_ok'
@@ -139,7 +154,7 @@ async function settle(sql: Sql, orderId: string, unitCount: number, by: string) 
   } else if (state === "failed" && before[0]?.fulfil_state !== "failed") {
     const bad = attempts.filter((a) => a.status === "failed" || a.status === "unknown").at(-1);
     await notifyOrder(orderId, "auto_fail", {
-      todo: `${bad?.status === "unknown" ? "ไม่แน่ใจว่าร้านเติมแล้วหรือยัง เช็กที่เว็บ SuperSix ก่อน" : "เติมเอง หรือกด \"ส่งใหม่\""} ใน /admin → ออเดอร์${bad?.message ? ` (${bad.message.slice(0, 120)})` : ""}`,
+      todo: `${bad?.status === "unknown" ? `ไม่แน่ใจว่าร้านเติมแล้วหรือยัง เช็กที่เว็บ ${supplierName(bad.supplier)} ก่อน` : "เติมเอง หรือกด \"ส่งใหม่\""} ใน /admin → ออเดอร์${bad?.message ? ` (${bad.message.slice(0, 120)})` : ""}`,
     });
   }
   return state;
@@ -186,8 +201,6 @@ export type FulfilOutcome =
 export async function runFulfil(orderId: string, trigger: "auto" | "admin", by: string): Promise<FulfilOutcome> {
   const settings = await getFulfilSettings();
   if (!settings.autoFulfil) return { ok: false, error: "off" };
-  const supplier = getSupplier();
-  if (!supplier.ready()) return { ok: false, error: "supplier", detail: supplier.notReadyReason() };
   const sql = await getSql();
   const row = await loadOrder(sql, orderId);
   if (!row || row.status !== "slip_ok") return { ok: false, error: "status" };
@@ -212,24 +225,33 @@ export async function runFulfil(orderId: string, trigger: "auto" | "admin", by: 
     await sql`update orders set fulfil_state = 'failed', updated_at = now() where id = ${orderId}`;
     if (row.fulfil_state !== "failed") {
       await notifyOrder(orderId, "auto_fail", {
-        todo: `แพ็ก "${missing.label}" ยังไม่ได้ใส่รหัสสินค้า SuperSix (/admin → เกมและราคา) เติมเองไปก่อน`,
+        todo: `แพ็ก "${missing.label}" ยังไม่ได้ใส่รหัสสินค้า (SuperSix หรือ gd:<เลข> ของ GamesDrop) ใน /admin → เกมและราคา เติมเองไปก่อน`,
       });
     }
     return { ok: false, error: "code", detail: missing.label };
   }
 
-  // Enough prepaid credit? (Skipped when the API has no balance call or costs are unknown.)
-  const balance = await supplier.balance().catch(() => null);
-  const need = expectedCost(row, todo);
-  if (balance && need != null && balance.amount < need) {
-    await sql`update orders set fulfil_state = 'failed', updated_at = now() where id = ${orderId}`;
-    await notifySupplierCredit(balance.amount, settings.supplierMinBalance, true);
-    if (row.fulfil_state !== "failed") {
-      await notifyOrder(orderId, "auto_fail", {
-        todo: `เครดิต SuperSix ไม่พอ (เหลือ ฿${balance.amount.toLocaleString("en-US")} ต้องใช้ ~฿${Math.ceil(need)}) เติมเครดิตแล้วกด "ส่งใหม่" หรือเติมเอง`,
-      });
+  // Each pack goes to the supplier its code names ("gd:…" = GamesDrop, else SuperSix).
+  const supplierOf = new Map(todo.map((u) => [u, supplierForCode(codes.get(u.packageId) ?? "")]));
+  const used = [...new Set(supplierOf.values())];
+  const notReady = used.find((s) => !s.ready());
+  if (notReady) return { ok: false, error: "supplier", detail: `${notReady.name}: ${notReady.notReadyReason()}` };
+
+  // Enough prepaid credit at each supplier? (Skipped when the API has no balance
+  // call, the balance isn't in baht, or costs are unknown.)
+  for (const supplier of used) {
+    const balance = await supplier.balance().catch(() => null);
+    const need = expectedCost(row, todo.filter((u) => supplierOf.get(u) === supplier));
+    if (balance && balance.currency === "THB" && need != null && balance.amount < need) {
+      await sql`update orders set fulfil_state = 'failed', updated_at = now() where id = ${orderId}`;
+      await notifySupplierCredit(balance.amount, settings.supplierMinBalance, true);
+      if (row.fulfil_state !== "failed") {
+        await notifyOrder(orderId, "auto_fail", {
+          todo: `เครดิต ${supplier.name} ไม่พอ (เหลือ ฿${balance.amount.toLocaleString("en-US")} ต้องใช้ ~฿${Math.ceil(need)}) เติมเครดิตแล้วกด "ส่งใหม่" หรือเติมเอง`,
+        });
+      }
+      return { ok: false, error: "credit" };
     }
-    return { ok: false, error: "credit" };
   }
 
   // ID/PASS games: the real password comes from order_secrets, only for the supplier call.
@@ -251,6 +273,7 @@ export async function runFulfil(orderId: string, trigger: "auto" | "admin", by: 
 
   let sent = 0;
   for (const unit of todo) {
+    const supplier = supplierOf.get(unit) ?? getSupplier();
     // Claim the pack first. The partial unique index refuses a second live row,
     // so if another request got here first, this insert does nothing.
     const claimed = await sql<{ id: number; request_ref: string }>`
@@ -270,6 +293,7 @@ export async function runFulfil(orderId: string, trigger: "auto" | "admin", by: 
       result = await supplier.placeOrder({
         ref: claim.request_ref,
         productCode: codes.get(unit.packageId) ?? "",
+        salePrice: salePriceOf(row, unit),
         target:
           unit.target.kind === "uid"
             ? { kind: "uid", fields: unmasked.get(unit) ?? unit.target.fields }
@@ -290,9 +314,12 @@ export async function runFulfil(orderId: string, trigger: "auto" | "admin", by: 
 /** Low-credit alert (at most every 6 hours), after orders go through. */
 async function checkCredit(settings: FulfilSettings) {
   if (!settings.supplierMinBalance) return;
-  const balance = await getSupplier().balance().catch(() => null);
-  if (balance && balance.amount < settings.supplierMinBalance) {
-    await notifySupplierCredit(balance.amount, settings.supplierMinBalance, false);
+  for (const supplier of allSuppliers()) {
+    if (!supplier.ready()) continue;
+    const balance = await supplier.balance().catch(() => null);
+    if (balance && balance.currency === "THB" && balance.amount < settings.supplierMinBalance) {
+      await notifySupplierCredit(balance.amount, settings.supplierMinBalance, false);
+    }
   }
 }
 
@@ -301,8 +328,7 @@ async function checkCredit(settings: FulfilSettings) {
  * "sending" for 2 minutes). Throttled to every 15 s per order unless forced.
  */
 export async function refreshFulfil(orderId: string, force = false) {
-  const supplier = getSupplier();
-  if (!supplier.ready()) return null;
+  if (!allSuppliers().some((s) => s.ready())) return null;
   const sql = await getSql();
   if (!force) {
     const claimed = await sql<{ id: string }>`
@@ -314,10 +340,12 @@ export async function refreshFulfil(orderId: string, force = false) {
   }
   const open = await sql<AttemptRow>`
     select * from supplier_orders
-    where order_id = ${orderId} and supplier = ${supplier.id}
+    where order_id = ${orderId}
       and (status in ('processing', 'unknown') or (status = 'sending' and updated_at < now() - interval '2 minutes'))
   `;
   for (const attempt of open) {
+    const supplier = supplierById(attempt.supplier);
+    if (!supplier?.ready()) continue;
     try {
       const result = await supplier.checkOrder({ ref: attempt.request_ref, supplierRef: attempt.supplier_ref });
       // Still can't tell: keep "unknown" (or turn a stuck "sending" into it).
@@ -438,8 +466,18 @@ export async function fulfilLog(orderId: string): Promise<FulfilAttempt[]> {
   }));
 }
 
+export type GamesdropStatus = {
+  ready: boolean;
+  reason: string;
+  /** As GamesDrop reports it (usually USD). */
+  balance: { amount: number; currency: string } | null;
+  /** Baht per USD the owner pays (shop_settings.gamesdropRate), 0 = not set. */
+  rate: number;
+};
+
 export type SupplierStatus = {
   supplier: string;
+  gamesdrop: GamesdropStatus;
   ready: boolean;
   reason: string;
   keySet: boolean;
@@ -452,8 +490,16 @@ export async function supplierStatus(withBalance: boolean): Promise<SupplierStat
   const supplier = getSupplier();
   const ready = supplier.ready();
   const balance = ready && withBalance ? await supplier.balance().catch(() => null) : null;
+  const gd = supplierById("gamesdrop");
+  const gdReady = Boolean(gd?.ready());
   return {
     supplier: supplier.name,
+    gamesdrop: {
+      ready: gdReady,
+      reason: gd?.notReadyReason() ?? "",
+      balance: gdReady && withBalance ? await gamesdropBalance() : null,
+      rate: await gamesdropRate(),
+    },
     ready,
     reason: supplier.notReadyReason(),
     keySet: Boolean(process.env.SUPERSIX_API_KEY?.trim()),
