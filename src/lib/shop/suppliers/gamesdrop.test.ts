@@ -9,6 +9,7 @@ import {
   overPrice,
   parseBalance,
   parseQuote,
+  quoteProblem,
   stateForError,
   toBaht,
 } from "./gamesdrop.ts";
@@ -65,7 +66,19 @@ test("UID games only; first box = player, server/zone box = server", () => {
 
 test("find-one quote, also wrapped in data", () => {
   const q = parseQuote({ price: 1.05, unitPrice: 1.05, currency: "USD", isReturnDataForCustomer: false, isRequiredGameUserId: true });
-  assert.deepEqual(q, { price: 1.05, currency: "USD", returnsCode: false, needsUser: true, needsServer: false });
+  assert.deepEqual(q, {
+    price: 1.05,
+    currency: "USD",
+    returnsCode: false,
+    needsUser: true,
+    needsServer: false,
+    blocked: false,
+    unavailable: false,
+  });
+  assert.equal(parseQuote({ price: 1, countryCompatibility: "blocked" })?.blocked, true);
+  assert.equal(parseQuote({ price: 1, countryCompatibility: "unverified" })?.blocked, false);
+  assert.equal(parseQuote({ price: 1, available: false })?.unavailable, true);
+  assert.equal(parseQuote({ price: 1, canFulfillQuantity: false })?.unavailable, true);
   assert.equal(parseQuote({ data: { price: 2, currency: { code: "usd" } } })?.currency, "USD");
   assert.equal(parseQuote({ error: { code: "WRONG_PRICE" }, price: 1 }), null);
   assert.equal(parseQuote({ price: 0 }), null);
@@ -83,4 +96,14 @@ test("baht cost and the no-loss check", () => {
   assert.equal(overPrice(36, 35), true);
   assert.equal(overPrice(null, 35), false);
   assert.equal(overPrice(36, null), false);
+});
+
+test("never buy without a safe quote", () => {
+  const ok = { price: 1, currency: "USD", returnsCode: false, needsUser: true, needsServer: false, blocked: false, unavailable: false };
+  assert.equal(quoteProblem(ok, 33.2), null);
+  assert.ok(quoteProblem(ok, 0)); // no baht rate set: the no-loss check can't run
+  assert.ok(quoteProblem({ ...ok, currency: "KZT" }, 33.2)); // test offer 999 quotes in KZT
+  assert.ok(quoteProblem({ ...ok, blocked: true }, 33.2));
+  assert.ok(quoteProblem({ ...ok, unavailable: true }, 33.2));
+  assert.ok(quoteProblem({ ...ok, returnsCode: true }, 33.2));
 });

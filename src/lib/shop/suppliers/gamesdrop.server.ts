@@ -9,6 +9,7 @@ import {
   overPrice,
   parseBalance,
   parseQuote,
+  quoteProblem,
   stateForError,
   toBaht,
   unwrap,
@@ -160,19 +161,19 @@ export const gamesdrop: SupplierAdapter = {
 
     try {
       // 1. Fresh price (never a stored one).
-      const found = await call("/api/v1/offers/find-one", { method: "POST", body: { offerId, quantity: 1 } });
+      // countryCode TH so find-one tells us if the offer is blocked for Thailand.
+      const found = await call("/api/v1/offers/find-one", { method: "POST", body: { offerId, quantity: 1, countryCode: "TH" } });
       const quote = parseQuote(found.json);
       if (!quote) {
         const code = errorCode(found.json);
         return { state: "failed", message: code ? describe(code) : `GamesDrop find-one HTTP ${found.status}`, raw: found.json };
       }
-      if (quote.returnsCode) {
-        return { state: "failed", message: "สินค้านี้ GamesDrop ส่งเป็นโค้ด ร้านส่งโค้ดให้ลูกค้าอัตโนมัติไม่ได้ ใช้เฉพาะแบบเติมตรง" };
-      }
+      const rate = await gamesdropRate();
+      const problem = quoteProblem(quote, rate);
+      if (problem) return { state: "failed", message: problem, raw: found.json };
       if (quote.needsServer && !customer.gameServerId) {
         return { state: "failed", message: "เกมนี้ GamesDrop ต้องใช้เซิร์ฟเวอร์ แต่ออเดอร์ไม่มีช่องเซิร์ฟเวอร์" };
       }
-      const rate = await gamesdropRate();
       const cost = toBaht(quote.price, rate);
       if (overPrice(cost, salePrice ?? null)) {
         return {
@@ -219,9 +220,15 @@ export const gamesdrop: SupplierAdapter = {
         body: supplierRef ? { orderId: supplierRef } : { transactionId: ref },
       });
       const code = errorCode(json);
-      // Looked up by our own ref and GamesDrop has no such order: it never arrived.
-      if (code && /NOT_FOUND/i.test(code) && !supplierRef && status < 500) {
-        return { state: "failed", message: "GamesDrop ไม่พบออเดอร์นี้ (ไม่ได้ตัดเงิน)", raw: json };
+      // GamesDrop's docs: a not-found lookup does NOT prove the order was never
+      // accepted. Stay "unknown" so nobody resends or refunds by mistake; the
+      // admin checks again later or looks at GamesDrop's transaction history.
+      if (code && /NOT_FOUND/i.test(code)) {
+        return {
+          state: "unknown",
+          message: "GamesDrop ยังไม่พบออเดอร์นี้ (ยังยืนยันไม่ได้ว่าไม่ได้ตัดเงิน) เช็กอีกครั้งภายหลัง หรือดูประวัติธุรกรรมใน partner.gamesdrop.io",
+          raw: json,
+        };
       }
       if (code) return { state: "unknown", message: describe(code), raw: json };
       return fromOrder(status, json, await gamesdropRate());

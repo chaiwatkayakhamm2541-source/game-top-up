@@ -112,6 +112,10 @@ export type Quote = {
   returnsCode: boolean;
   needsUser: boolean;
   needsServer: boolean;
+  /** find-one says this offer can't be activated for our country (countryCompatibility "blocked"). */
+  blocked: boolean;
+  /** find-one says it can't be bought right now (available / canFulfillQuantity false). */
+  unavailable: boolean;
 };
 
 /** find-one answer → the unit price to pay and what the offer needs. */
@@ -127,6 +131,8 @@ export function parseQuote(json: unknown): Quote | null {
     returnsCode: d.isReturnDataForCustomer === true,
     needsUser: d.isRequiredGameUserId === true,
     needsServer: d.isRequiredGameServerId === true,
+    blocked: String(d.countryCompatibility ?? "").toLowerCase() === "blocked",
+    unavailable: d.available === false || d.canFulfillQuantity === false,
   };
 }
 
@@ -139,6 +145,20 @@ export function parseBalance(json: unknown): { amount: number; currency: string 
   const c = d.currency;
   const currency = typeof c === "string" ? c : String((c as { code?: unknown })?.code ?? "USD");
   return { amount, currency: currency.toUpperCase().slice(0, 8) };
+}
+
+/**
+ * Why we must not buy at this quote, or null if it's fine. The balance is USD,
+ * so a quote in another currency can't be turned into baht safely; with no
+ * baht rate set, the no-loss check can't run, so we don't buy either.
+ */
+export function quoteProblem(quote: Quote, thbPerUsd: number): string | null {
+  if (quote.returnsCode) return "สินค้านี้ GamesDrop ส่งเป็นโค้ด ร้านส่งโค้ดให้ลูกค้าอัตโนมัติไม่ได้ ใช้เฉพาะแบบเติมตรง";
+  if (quote.unavailable) return "GamesDrop: สินค้านี้ซื้อไม่ได้ตอนนี้ (ของหมดหรือปิดขาย)";
+  if (quote.blocked) return "GamesDrop: สินค้านี้ใช้กับประเทศไทยไม่ได้ (countryCompatibility = blocked)";
+  if (quote.currency !== "USD") return `GamesDrop ตอบราคาเป็น ${quote.currency} ไม่ใช่ USD คิดทุนเป็นบาทไม่ได้ จึงไม่ซื้อ`;
+  if (!(thbPerUsd > 0)) return "ยังไม่ได้ตั้งเรทบาทต่อ USD ของ GamesDrop (/admin → ตั้งค่าร้าน) จึงเช็กกำไรไม่ได้ ไม่ซื้อ";
+  return null;
 }
 
 /** USD price → baht with the owner's rate (0 = unknown → null). */
