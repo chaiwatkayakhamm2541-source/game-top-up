@@ -5,6 +5,7 @@ import { DateField } from "@/components/date-field";
 import { bangkokDayKey, ymdKey, type Ymd } from "@/lib/date-input";
 import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { listMyOrders } from "@/lib/shop/orders";
 import { STATUS_TEXT, type Order } from "@/lib/shop/types";
@@ -18,11 +19,28 @@ function OrdersPage() {
     <ShopShell>
       <h1 className="section-title">{tx("ออเดอร์ของฉัน", "My orders")}</h1>
       <SignInGate
+        allowGuest
         fallback={<LoginLink className="btn btn-primary">{tx("เข้าสู่ระบบ", "Sign in")}</LoginLink>}
       >
+        <GuestOrdersNote />
         <OrderList />
       </SignInGate>
     </ShopShell>
+  );
+}
+
+/** Guests see their orders made on this device, and how to keep them. */
+function GuestOrdersNote() {
+  const { tx } = useLang();
+  const { guest } = useCurrentUserState();
+  if (!guest) return null;
+  return (
+    <p className="guest-note">
+      {tx("ออเดอร์ที่สั่งแบบไม่สมัครจากเครื่องนี้ ", "Orders you placed as a guest on this device. ")}
+      <LoginLink className="guest-note-link">
+        {tx("เข้าสู่ระบบเพื่อย้ายออเดอร์เข้าบัญชีและดูได้ทุกเครื่อง", "Sign in to move them to your account and see them anywhere")}
+      </LoginLink>
+    </p>
   );
 }
 

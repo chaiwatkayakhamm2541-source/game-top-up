@@ -1,4 +1,4 @@
-import { genericOAuthClient, twoFactorClient } from "better-auth/client/plugins";
+import { anonymousClient, genericOAuthClient, twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { runPreSignInSignOut, runSignOut } from "../../../scripts/sign-out-plan.mjs";
 import { GROK_PROVIDERS } from "./providers";
@@ -18,7 +18,7 @@ import { GROK_PROVIDERS } from "./providers";
  * the visitor stays signed in.
  */
 export const authClient = createAuthClient({
-  plugins: [genericOAuthClient(), twoFactorClient()],
+  plugins: [genericOAuthClient(), twoFactorClient(), anonymousClient()],
   fetchOptions: {
     onRequest(ctx) {
       const token = getBearerToken();
@@ -120,7 +120,11 @@ export async function signIn(
   // would leave it hanging — but bounded PER ENVIRONMENT: only the server can
   // end a deployed session, so cutting it short at the preview's 1.5s would
   // start OAuth with the old session still live.
-  await runPreSignInSignOut({
+  // A guest (guest checkout) keeps their session so the sign-in can move their
+  // orders to the account (auth/guest.server.ts); signing out first would orphan them.
+  const current = await authClient.getSession().catch(() => null);
+  const guestSession = Boolean((current?.data?.user as { isAnonymous?: boolean } | undefined)?.isAnonymous);
+  if (!guestSession) await runPreSignInSignOut({
     livePreview: inLivePreview(),
     hasBearer: Boolean(getBearerToken()),
     requestSignOut: () => authClient.signOut(),
@@ -263,4 +267,29 @@ export async function signOut(redirectTo = "/"): Promise<void> {
       window.location.href = redirectTo;
     },
   });
+}
+
+/**
+ * Guest checkout (plan item 3, 2026-12-21): make sure the browser has a session before
+ * an order is made, creating a guest one when nobody is signed in. Returns false when
+ * the guest session could not be made (e.g. too many from this network); the caller
+ * then shows the sign-in button instead.
+ */
+let guestStart: Promise<boolean> | null = null;
+export function ensureGuestSession(): Promise<boolean> {
+  guestStart ??= (async () => {
+    try {
+      const current = await authClient.getSession();
+      if (current.data?.user) return true;
+      const { error } = await authClient.signIn.anonymous();
+      if (error) return false;
+      await authClient.getSession({ query: { disableCookieCache: true } }).catch(() => null);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      guestStart = null;
+    }
+  })();
+  return guestStart;
 }

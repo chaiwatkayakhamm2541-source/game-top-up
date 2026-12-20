@@ -2556,3 +2556,22 @@ a.wallet { min-width: 0; }
 .admin-save.is-floating { position: sticky; bottom: .75rem; z-index: 20; padding: .7rem 1rem; border: 1px solid #ffffff2e;
   background: #121722f2; box-shadow: 0 12px 30px -12px #000; }
 @media (width < 760px) { .admin-save.is-floating { bottom: calc(4.75rem + env(safe-area-inset-bottom)); } }
+
+/* Guest checkout note under the pay step (plan item 3, 2026-12-21) */
+.guest-note {
+  margin: 14px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: rgba(226, 232, 240, 0.72);
+  text-align: center;
+}
+.guest-note-link {
+  color: #9fd8ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guest-start {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}

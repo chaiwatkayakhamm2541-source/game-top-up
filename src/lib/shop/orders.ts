@@ -9,6 +9,11 @@ async function blocked(userId: string, graceMinutes = 0) {
   const { paymentBlock } = await import("./store.server");
   return paymentBlock(userId, graceMinutes);
 }
+/** R coin needs a real account (guest checkout pays by QR only): coins on a guest could be lost. */
+async function guest(userId: string) {
+  const { isGuestUser } = await import("../auth/guest.server");
+  return isGuestUser(userId);
+}
 /** Slip flows pay before the order exists: accept the order this long after closing. */
 const SLIP_GRACE_MINUTES = 30;
 
@@ -121,6 +126,7 @@ export const payWithCoins = createServerFn({ method: "POST" })
     const why = await blocked(context.userId);
     if (why) return { ok: false as const, error: why };
     if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
+    if (await guest(context.userId)) return { ok: false as const, error: "account" as const };
     const { orderId, ...input } = data;
     const { payExistingWithCoins, startCoinOrder } = await import("./orders.server");
     return orderId ? payExistingWithCoins(context.userId, orderId) : startCoinOrder(context.userId, input);
@@ -161,6 +167,7 @@ export const checkoutCart = createServerFn({ method: "POST" })
     const why = await blocked(context.userId);
     if (why) return { ok: false as const, error: why };
     if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
+    if (data.payWith === "rcoin" && (await guest(context.userId))) return { ok: false as const, error: "account" as const };
     const { createCartOrder } = await import("./orders.server");
     const { payWith, ...input } = data;
     return createCartOrder(context.userId, input, payWith);

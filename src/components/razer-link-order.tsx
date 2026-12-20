@@ -4,7 +4,8 @@ import { LoginLink } from "@/components/login-link";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Baht } from "@/components/shop-shell";
-import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { useBuyer } from "@/lib/auth/use-buyer";
+import { GuestNote } from "@/components/guest-note";
 import { useLang } from "@/lib/i18n";
 import { AdminSkip, AutoPayStep, QrCard, SlipFallback } from "@/components/auto-pay";
 import { PayMethodPicker, type PayMethod } from "@/components/coin-pay";
@@ -38,7 +39,6 @@ export function RazerLinkOrder({
   resumeStep?: number;
 }) {
   const { tx } = useLang();
-  const { user, isPending } = useCurrentUserState();
   const selected = game.packages.find((p) => p.id === packageId) ?? null;
   const [slip, setSlip] = useState<File | null>(null);
   const [slipUrl, setSlipUrl] = useState("");
@@ -54,8 +54,7 @@ export function RazerLinkOrder({
   const [sentOrder, setSentOrder] = useState<string | null>(null);
   const [orderDone, setOrderDone] = useState(false);
   const linkOk = razerLinkOf(link) !== "";
-  const auto = useAutoOrder(game.id, selected?.id ?? null, [], Boolean(user));
-
+  
   useEffect(() => {
     if (!slip) return setSlipUrl("");
     const url = URL.createObjectURL(slip);
@@ -65,11 +64,14 @@ export function RazerLinkOrder({
 
   // One step per screen. A step opens only when the ones before it are done.
   const [step, setStep] = useState(1);
+  // Guest checkout: reaching the pay step makes a guest session when nobody is signed in.
+  const { guest, buyer, isPending, failed: guestFailed } = useBuyer(step === 2 && Boolean(selected));
+  const auto = useAutoOrder(game.id, selected?.id ?? null, [], buyer);
   const payDone = Boolean(coinOrder) || (auto.on ? auto.paid : Boolean(slip) || testSkip);
   // Outside open hours: choose packs only. An order already started keeps going.
   const hours = useShopHours();
   const locked = (!hours.open || auto.closed) && !auto.orderId && !payDone;
-  const maxStep = sentOrder ? 4 : !selected || locked ? 1 : !payDone || !user ? 2 : 3;
+  const maxStep = sentOrder ? 4 : !selected || locked ? 1 : !payDone || !buyer ? 2 : 3;
   const doneSteps = [Boolean(selected), payDone, Boolean(sentOrder) || linkOk, orderDone];
   // Money seen in the bank (or an admin skipped paying): go on to sending the link by itself.
   useEffect(() => {
@@ -248,15 +250,17 @@ export function RazerLinkOrder({
               "Scan the QR with any bank app, or pay with your R coin.",
             )}
           />
-          {!user ? (
+          {!buyer ? (
             <div className="flow-empty">
               <p>
-                {tx(
-                  "เข้าสู่ระบบก่อนโอน เพื่อให้ออเดอร์ผูกกับบัญชีคุณ",
-                  "Sign in before paying so the order is linked to you.",
-                )}
+                {guestFailed
+                  ? tx(
+                      "ตอนนี้สั่งแบบไม่สมัครไม่ได้ (มีคนสั่งจากเครือข่ายนี้เยอะ) เข้าสู่ระบบเพื่อสั่งต่อได้เลย",
+                      "Guest checkout is busy on this network right now. Sign in to go on.",
+                    )
+                  : tx("กำลังเตรียม QR…", "Getting your QR ready…")}
               </p>
-              {isPending ? null : (
+              {isPending || !guestFailed ? null : (
                 <LoginLink next={`/game/${game.id}?pack=${encodeURIComponent(packageId)}&step=2`} className="btn btn-primary">
                   {tx("เข้าสู่ระบบ", "Sign in")}
                 </LoginLink>
@@ -301,9 +305,10 @@ export function RazerLinkOrder({
               )}
             </>
           )}
+          {guest && !payDone ? <GuestNote next={`/game/${game.id}?pack=${encodeURIComponent(packageId)}&step=2`} /> : null}
           <StepNav
             back={() => go(1)}
-            next={payDone && user ? () => go(3) : undefined}
+            next={payDone && buyer ? () => go(3) : undefined}
             nextLabel={tx("ถัดไป: ส่งลิงค์", "Next: send link")}
             waiting={
               auto.on
@@ -385,7 +390,7 @@ export function RazerLinkOrder({
                 </dd>
               </div>
             </dl>
-            {user ? (
+            {buyer ? (
               <button className="btn btn-primary btn-lg" type="submit" disabled={busy}>
                 {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งออเดอร์ให้แอดมินเติม", "Send order")}
               </button>

@@ -23,7 +23,7 @@ export const Route = createFileRoute("/order/$orderId")({ component: OrderPage }
 function OrderPage() {
   return (
     <ShopShell>
-      <SignInGate fallback={<SignInPrompt />}>
+      <SignInGate allowGuest fallback={<SignInPrompt />}>
         <OrderDetail />
       </SignInGate>
     </ShopShell>

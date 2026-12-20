@@ -941,6 +941,7 @@ export async function sendReceipt(sql: Sql, id: string): Promise<boolean> {
     update orders o set receipt_sent_at = now()
     from "user" u
     where o.id = ${id} and o.status = 'done' and o.receipt_sent_at is null and u.id = o.user_id
+      and coalesce(u."isAnonymous", false) = false
     returning o.*, u.email, u.name as user_name
   `;
   const row = claimed[0];

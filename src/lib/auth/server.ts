@@ -30,7 +30,8 @@
  * a verified id via `@/lib/auth/middleware`.
  */
 import { betterAuth } from "better-auth";
-import { bearer, genericOAuth, twoFactor } from "better-auth/plugins";
+import { anonymous, bearer, genericOAuth, twoFactor } from "better-auth/plugins";
+import { GUEST_EMAIL_DOMAIN, moveGuestData } from "./guest.server";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { createHash, randomBytes } from "node:crypto";
@@ -331,6 +332,9 @@ export const auth = betterAuth({
       "/sign-in/email": { window: 300, max: 15 },
       "/sign-in/social": { window: 60, max: 10 },
       "/sign-up/email": { window: 900, max: 5 },
+      // Guest checkout (plan item 3, 2026-12-21): each guest is a new user row, so one
+      // visitor IP may start only a few per hour (per-user order limits rely on this).
+      "/sign-in/anonymous": { window: 3600, max: 20 },
       // Each one sends a Gmail email (Gmail allows ~500 a day).
       "/request-password-reset": { window: 900, max: 3 },
       "/send-verification-email": { window: 900, max: 3 },
@@ -370,6 +374,22 @@ export const auth = betterAuth({
     // email + password. Turned on per account in /profile (needs the password).
     // Google sign-ins are protected by Google's own 2-step check.
     twoFactor({ issuer: "RTS SPACE TOPUP" }),
+
+    // Guest checkout (plan item 3, 2026-12-21, like Codashop): the pay step makes a
+    // guest session ("user".isAnonymous, migration 0038) so a customer can pay without
+    // signing up. Orders stay scoped by user id exactly as for accounts. When the guest
+    // later signs in or signs up in the same browser, their orders move to that account
+    // (guest.server.ts). Guests are NEVER deleted: "user" deletes cascade to orders.
+    anonymous({
+      disableDeleteAnonymousUser: true,
+      generateName: () => "ลูกค้าทั่วไป",
+      // A reserved domain that can never receive mail (RFC 2606), so nothing is ever
+      // emailed to a guest; sendReceipt also skips guests.
+      generateRandomEmail: () => `guest-${randomBytes(9).toString("hex")}@${GUEST_EMAIL_DOMAIN}`,
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        await moveGuestData(anonymousUser.user.id, newUser.user.id);
+      },
+    }),
 
     // One genericOAuth provider per upstream (when auth is on), all federating
     // to the broker with the SAME client and differing only by the `idp` hint.

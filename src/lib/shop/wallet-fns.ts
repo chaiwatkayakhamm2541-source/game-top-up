@@ -24,6 +24,8 @@ export const createWalletTopup = createServerFn({ method: "POST" })
   .validator((data: unknown) => ({ amount: parseTopupAmount(obj(data).amount) }))
   .handler(async ({ data, context }) => {
     if (data.amount == null) return { ok: false as const, error: "amount" as const };
+    const { isGuestUser } = await import("../auth/guest.server");
+    if (await isGuestUser(context.userId)) return { ok: false as const, error: "account" as const };
     const { paymentBlock } = await import("./store.server");
     const why = await paymentBlock(context.userId);
     if (why) return { ok: false as const, error: why };

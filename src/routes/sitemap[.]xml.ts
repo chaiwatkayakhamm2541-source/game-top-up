@@ -3,11 +3,11 @@ import { siteOrigin } from "@/lib/site-origin";
 import { sitemapXml } from "@/lib/seo";
 
 /** Pages Google may list: home, every game for sale, legal pages (plan item 9, 2026-12-21). */
-async function run() {
+async function run(request: Request) {
   const { getCatalog } = await import("@/lib/shop/store.server");
   const games = await getCatalog(false);
   const body = sitemapXml(
-    siteOrigin(),
+    siteOrigin() || new URL(request.url).origin,
     games.filter((g) => g.active).map((g) => g.id),
   );
   return new Response(body, {
@@ -16,5 +16,5 @@ async function run() {
 }
 
 export const Route = createFileRoute("/sitemap.xml")({
-  server: { handlers: { GET: () => run() } },
+  server: { handlers: { GET: ({ request }) => run(request) } },
 });

@@ -12,7 +12,8 @@ import { useShopHours } from "@/lib/shop/use-shop-hours";
 import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
 import { ShopClosedNotice } from "@/components/shop-hours";
 import { Baht } from "@/components/shop-shell";
-import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { useBuyer } from "@/lib/auth/use-buyer";
+import { GuestNote } from "@/components/guest-note";
 import { useLang } from "@/lib/i18n";
 import { GameFieldInput } from "./game-field-input";
 import { SECRET_MASK, checkFieldValues, gameFields, hasSecretField } from "@/lib/shop/game-fields";
@@ -37,7 +38,6 @@ export function UidOrder({
 }) {
   const { tx } = useLang();
   const navigate = useNavigate();
-  const { user, isPending } = useCurrentUserState();
   const fields = gameFields(game);
   const selected = game.packages.find((p) => p.id === packageId) ?? null;
   const [values, setValues] = useState<string[]>(() => fields.map(() => ""));
@@ -68,7 +68,10 @@ export function UidOrder({
   }, [draftName, values, confirmed]);
   const valuesOk = checkFieldValues(fields, values) !== null;
   const accountOk = valuesOk && confirmed;
-  const auto = useAutoOrder(game.id, selected?.id ?? null, values, Boolean(user) && accountOk);
+  // Guest checkout: reaching the pay step (3) makes a guest session when nobody is signed in.
+  const [step, setStep] = useState(1);
+  const { guest, buyer, isPending, failed: guestFailed } = useBuyer(step === 3 && Boolean(selected) && accountOk);
+  const auto = useAutoOrder(game.id, selected?.id ?? null, values, buyer && accountOk);
   // Money seen in the bank: the order is complete, show it.
   useEffect(() => {
     if (auto.paid && auto.orderId) void navigate({ to: "/order/$orderId", params: { orderId: auto.orderId } });
@@ -81,8 +84,7 @@ export function UidOrder({
     return () => URL.revokeObjectURL(url);
   }, [slip]);
 
-  // One step per screen. A step opens only when the ones before it are done.
-  const [step, setStep] = useState(1);
+  // One step per screen (step state above). A step opens only when the ones before it are done.
   // Outside open hours: choose a pack and fill the UID, no paying. An order already started keeps going.
   const hours = useShopHours();
   const locked = (!hours.open || auto.closed) && !auto.orderId && !slip;
@@ -273,10 +275,17 @@ export function UidOrder({
             title={tx("ชำระเงิน", "Pay")}
             sub={tx("สแกน QR จากแอปธนาคารไหนก็ได้ หรือจ่ายด้วย R coin ในบัญชี", "Scan the QR with any bank app, or pay with your R coin.")}
           />
-          {!user ? (
+          {!buyer ? (
             <div className="flow-empty">
-              <p>{tx("เข้าสู่ระบบก่อนโอน เพื่อให้ออเดอร์ผูกกับบัญชีคุณ", "Sign in before paying so the order is linked to you.")}</p>
-              {isPending ? null : (
+              <p>
+                {guestFailed
+                  ? tx(
+                      "ตอนนี้สั่งแบบไม่สมัครไม่ได้ (มีคนสั่งจากเครือข่ายนี้เยอะ) เข้าสู่ระบบเพื่อสั่งต่อได้เลย",
+                      "Guest checkout is busy on this network right now. Sign in to go on.",
+                    )
+                  : tx("กำลังเตรียม QR…", "Getting your QR ready…")}
+              </p>
+              {isPending || !guestFailed ? null : (
                 <LoginLink next={`/game/${game.id}?pack=${encodeURIComponent(packageId)}&step=3`} className="btn btn-primary">
                   {tx("เข้าสู่ระบบ", "Sign in")}
                 </LoginLink>
@@ -297,7 +306,7 @@ export function UidOrder({
               }}
             />
           ) : null}
-          {!user || method === "rcoin" ? null : selected && (auto.on || auto.loading) ? (
+          {!buyer || method === "rcoin" ? null : selected && (auto.on || auto.loading) ? (
             <AutoPayStep auto={auto} />
           ) : selected ? (
             <PayBox
@@ -310,6 +319,7 @@ export function UidOrder({
               skipped={testSkip && !slip}
             />
           ) : null}
+          {guest ? <GuestNote next={`/game/${game.id}?pack=${encodeURIComponent(packageId)}&step=3`} /> : null}
           <div className="flow-summary">
             <dl>
               <div>
@@ -327,7 +337,7 @@ export function UidOrder({
                 <dd className="total">{selected ? <Baht value={selected.price} /> : "—"}</dd>
               </div>
             </dl>
-            {user && !auto.on && method === "qr" ? (
+            {buyer && !auto.on && method === "qr" ? (
               <button className="btn btn-primary btn-lg" type="submit" disabled={busy || (!slip && !testSkip)}>
                 {busy ? tx("กำลังส่ง…", "Sending…") : tx("ส่งออเดอร์ให้แอดมินเติม", "Send order")}
               </button>

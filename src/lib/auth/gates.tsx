@@ -58,12 +58,15 @@ export function RedirectToSignIn({ to = SIGN_IN_PATH }: { to?: string }) {
 export function SignInGate({
   children,
   fallback,
+  allowGuest = false,
 }: {
   children: ReactNode;
   fallback?: ReactNode;
+  /** Guest checkout: a guest session also opens the gate (orders, order page, cart). */
+  allowGuest?: boolean;
 }) {
-  const { user, isPending } = useCurrentUserState();
-  const state = resolveSignInGateState({ isPending, hasUser: user !== null });
+  const { user, isPending, guest } = useCurrentUserState();
+  const state = resolveSignInGateState({ isPending, hasUser: user !== null || (allowGuest && guest) });
   if (state === "pending") return null;
   if (state === "signed_in") return <>{children}</>;
   return <>{fallback ?? <SignInButtons />}</>;

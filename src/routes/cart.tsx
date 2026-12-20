@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { QtyStepper } from "@/components/cart-button";
 import { Baht, GameBadge, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
+import { ensureGuestSession } from "@/lib/auth/client";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { cart, cartCount, useCart } from "@/lib/shop/cart";
 import { checkFieldValues, gameFields, hasSecretField } from "@/lib/shop/game-fields";
@@ -258,13 +259,7 @@ function CartPage() {
                 )}
               </p>
             ) : null}
-            <SignInGate
-              fallback={
-                <LoginLink className="btn btn-primary btn-lg">
-                  {tx("เข้าสู่ระบบเพื่อจ่ายเงิน", "Sign in to pay")}
-                </LoginLink>
-              }
-            >
+            <SignInGate allowGuest fallback={<GuestCheckoutStart />}>
               <PayMethodPicker
                 price={total}
                 method={method}
@@ -321,5 +316,35 @@ function CartPage() {
         </div>
       )}
     </ShopShell>
+  );
+}
+
+/** Guest checkout (plan item 3, 2026-12-21): pay the cart without signing up. */
+function GuestCheckoutStart() {
+  const { tx } = useLang();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="guest-start">
+      <button
+        type="button"
+        className="btn btn-primary btn-lg"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          const ok = await ensureGuestSession();
+          setBusy(false);
+          setFailed(!ok);
+        }}
+      >
+        {busy ? tx("กำลังเตรียม…", "Getting ready…") : tx("สั่งซื้อเลย (ไม่ต้องสมัคร)", "Check out (no sign-up)")}
+      </button>
+      {failed ? (
+        <p className="hint">
+          {tx("ตอนนี้สั่งแบบไม่สมัครไม่ได้ เข้าสู่ระบบเพื่อจ่ายต่อ", "Guest checkout is busy right now. Sign in to pay.")}
+        </p>
+      ) : null}
+      <LoginLink className="guest-note-link">{tx("หรือเข้าสู่ระบบ", "or sign in")}</LoginLink>
+    </div>
   );
 }
