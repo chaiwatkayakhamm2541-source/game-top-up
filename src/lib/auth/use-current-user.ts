@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { authClient, authEnabled } from "./client";
+import { guestExpired } from "./guest";
 
 /**
  * A failed `/get-session` (network blip, cold database) is NOT "signed out":
@@ -90,8 +91,10 @@ export function useCurrentUserState(): CurrentUserState {
   const sessionUser = data?.user;
   // Guest checkout: a guest session is NOT a signed-in customer for the UI (header,
   // profile, R coin, chat keep showing "เข้าสู่ระบบ"), but it may buy and see its orders.
-  const guest = Boolean((sessionUser as { isAnonymous?: boolean } | undefined)?.isAnonymous);
-  const user = guest ? undefined : sessionUser;
+  const anonymous = Boolean((sessionUser as { isAnonymous?: boolean } | undefined)?.isAnonymous);
+  // A guest older than GUEST_TTL_HOURS is signed out on the server too (verify.server.ts).
+  const guest = anonymous && !guestExpired(sessionUser?.createdAt);
+  const user = anonymous ? undefined : sessionUser;
   return {
     guest,
     user: user

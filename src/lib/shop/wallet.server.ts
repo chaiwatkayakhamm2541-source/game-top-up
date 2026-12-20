@@ -289,7 +289,7 @@ export async function adminFindUsers(userId: string, query: string): Promise<Adm
     from "user" u
     left join user_profiles p on p.user_id = u.id
     left join wallet_accounts w on w.user_id = u.id
-    where lower(u.email) like ${like} or lower(u.name) like ${like} or (${digits}::text is not null and p.uid::text = ${digits})
+    where coalesce(u."isAnonymous", false) = false and (lower(u.email) like ${like} or lower(u.name) like ${like} or (${digits}::text is not null and p.uid::text = ${digits}))
     order by u."createdAt" desc
     limit 8
   `;

@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { authMiddleware } from "@/lib/auth/middleware";
+import { memberMiddleware as authMiddleware } from "@/lib/auth/middleware";
 import { allowAction } from "@/lib/rate-limit";
 import { parseTopupAmount, type WalletTopupStatus } from "./wallet";
 
@@ -24,8 +24,6 @@ export const createWalletTopup = createServerFn({ method: "POST" })
   .validator((data: unknown) => ({ amount: parseTopupAmount(obj(data).amount) }))
   .handler(async ({ data, context }) => {
     if (data.amount == null) return { ok: false as const, error: "amount" as const };
-    const { isGuestUser } = await import("../auth/guest.server");
-    if (await isGuestUser(context.userId)) return { ok: false as const, error: "account" as const };
     const { paymentBlock } = await import("./store.server");
     const why = await paymentBlock(context.userId);
     if (why) return { ok: false as const, error: why };

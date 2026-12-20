@@ -45,3 +45,20 @@ export const authMiddleware = createMiddleware({ type: "function" })
     const userId = await requireUserId(context.bearerToken);
     return next({ context: { userId } });
   });
+
+/**
+ * authMiddleware for members only: a guest-checkout session is refused (chat, profile,
+ * R coin). Guests may only buy and follow their own orders (plan item 3, 2026-12-21).
+ */
+export const memberMiddleware = createMiddleware({ type: "function" })
+  .client(async ({ next }) => {
+    const { getBearerToken } = await import("./client");
+    return next({ sendContext: { bearerToken: getBearerToken() ?? undefined } });
+  })
+  .server(async ({ next, context }) => {
+    const { assertSameSiteRequest } = await import("./isolation.server");
+    const { requireMemberId } = await import("./verify.server");
+    assertSameSiteRequest();
+    const userId = await requireMemberId(context.bearerToken);
+    return next({ context: { userId } });
+  });

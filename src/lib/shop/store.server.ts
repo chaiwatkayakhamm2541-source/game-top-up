@@ -206,7 +206,7 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
 // keeping the answer for a few seconds saves two database round trips and their JSON work on
 // most page loads (Cloudflare free plan: 10 ms CPU per request). Prices and "paused" are
 // checked again on the server when an order is made, so a few seconds of staleness only
-// affects what is shown. Any admin action clears it (invalidateShopData, store.ts `admin`).
+// affects what is shown. Admin writes to settings / games / packs clear it (invalidateShopData).
 const SHOP_DATA_TTL_MS = 15_000;
 let shopDataCache: { at: number; data: Promise<ShopData> } | null = null;
 

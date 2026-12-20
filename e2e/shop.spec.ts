@@ -130,7 +130,7 @@ test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพ
     expect(errors).toEqual([]);
   });
 
-  test("สั่งแบบไม่สมัคร (guest) แล้วสมัครทีหลัง ออเดอร์ย้ายเข้าบัญชี", async ({ page }, info) => {
+  test("สั่งแบบไม่สมัคร (guest) เห็นออเดอร์ในเครื่องนี้ และกดล้างข้อมูลเครื่องได้", async ({ page }) => {
     localOnly();
     const errors = watchErrors(page);
     await open(page, "/game/conquest-nine-kingdoms");
@@ -160,21 +160,14 @@ test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพ
     const orderNo = (await page.getByText(/ORD-W-\d{4}-\d{5}/).first().textContent())?.match(/ORD-W-\d{4}-\d{5}/)?.[0];
     expect(orderNo).toBeTruthy();
 
-    // Sign up in the same browser: the guest's order now belongs to the account.
-    await open(page, "/login");
-    await page.getByRole("tab", { name: "สมัครสมาชิก" }).click();
-    const name = page.locator("#auth-name");
-    if (await name.count()) await name.fill("ทดสอบ guest");
-    await page.locator("#auth-email").fill(`e2e-guest-${info.project.name}-${Date.now()}@example.com`);
-    await page.locator("#auth-password").fill("e2e-password-123");
-    await page.locator(".auth-submit").click();
-    await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+    // Shared-device safety: "clear" ends the guest, so the next person sees nothing.
+    await page.locator(".guest-note-clear").first().click();
+    await page.waitForURL((url) => url.pathname === "/", { timeout: 15_000 });
     const session = await page.evaluate(() => fetch("/api/auth/get-session").then((r) => r.json()));
-    expect(session?.user?.isAnonymous).toBe(false);
+    expect(session?.user ?? null).toBeNull();
     await open(page, "/orders");
-    await expect(page.getByText(orderNo!).first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator(".guest-note")).toHaveCount(0);
-    await snap(page, "guest-orders-moved");
+    await expect(page.getByText(orderNo!)).toHaveCount(0);
+    await snap(page, "guest-cleared");
     expect(errors).toEqual([]);
   });
 

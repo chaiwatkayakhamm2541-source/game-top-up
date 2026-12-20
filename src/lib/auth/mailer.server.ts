@@ -73,6 +73,8 @@ const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
 export async function sendPasswordResetEmail(to: string, name: string | null, url: string): Promise<void> {
+  // Guest-checkout users have an address that can never receive mail: send nothing.
+  if (to.toLowerCase().endsWith("@guest.invalid")) return;
   if (!mailConfigured()) throw new Error("Email sender is not configured (SMTP_USER / SMTP_PASS)");
   const shop = await shopName();
   const hello = name ? `สวัสดีคุณ ${name}` : "สวัสดีครับ";
@@ -102,6 +104,8 @@ export async function sendPasswordResetEmail(to: string, name: string | null, ur
  * count for confirmed emails, so nobody can register an admin's address.
  */
 export async function sendVerificationEmail(to: string, name: string | null, url: string): Promise<void> {
+  // Guest-checkout users have an address that can never receive mail: send nothing.
+  if (to.toLowerCase().endsWith("@guest.invalid")) return;
   if (!mailConfigured()) throw new Error("Email sender is not configured (SMTP_USER / SMTP_PASS)");
   const shop = await shopName();
   const hello = name ? `สวัสดีคุณ ${name}` : "สวัสดีครับ";

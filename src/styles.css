@@ -2575,3 +2575,17 @@ a.wallet { min-width: 0; }
   gap: 10px;
   justify-items: center;
 }
+.guest-note p {
+  margin: 0;
+}
+.guest-note-clear {
+  margin-top: 8px;
+  background: none;
+  border: 1px solid rgba(159, 216, 255, 0.35);
+  color: rgba(226, 232, 240, 0.85);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}

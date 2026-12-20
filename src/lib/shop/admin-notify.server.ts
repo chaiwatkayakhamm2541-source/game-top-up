@@ -203,7 +203,8 @@ export async function sendDailyReport(): Promise<{ ok: boolean; note?: string }>
 /**
  * Hourly check (Cloudflare Cron, /api/cron/shop-health): stuck paid orders, slips, R coin
  * top-ups, and whether any game can be bought at all. Posts to Discord only when something
- * needs an admin; the same problem is posted again every hour until it is fixed.
+ * needs an admin; the same problem is posted again every hour until it is fixed (for up to
+ * 3 days, so an abandoned order doesn't ping forever).
  */
 export async function checkShopHealth(): Promise<{ ok: boolean; problems: number; sent: boolean; note?: string }> {
   const { healthAlert, STUCK_MINUTES } = await import("./discord");
@@ -218,14 +219,20 @@ export async function checkShopHealth(): Promise<{ ok: boolean; problems: number
       from orders
       where status = 'slip_ok' and is_test = false
         and coalesce(paid_at, created_at) < now() - make_interval(mins => ${STUCK_MINUTES})
+        and coalesce(paid_at, created_at) > now() - interval '3 days'
+        -- A Razer-link order still waiting for the CUSTOMER's link is not the admins' job.
+        and not (razer_link is null and exists (
+          select 1 from games g where g.id = orders.game_id and coalesce(g.topup_url, '') <> ''))
       order by coalesce(paid_at, created_at) limit 20`,
     sql<{ slips: number; wallet: number }>`
       select
         (select count(*)::int from orders o where o.status = 'pending' and o.is_test = false
            and exists (select 1 from order_slips s where s.order_id = o.id
-                       and s.created_at < now() - make_interval(mins => ${STUCK_MINUTES}))) as slips,
+                       and s.created_at < now() - make_interval(mins => ${STUCK_MINUTES})
+                       and s.created_at > now() - interval '3 days')) as slips,
         (select count(*)::int from wallet_topups where status = 'pending'
-           and coalesce(paid_at, slip_at) < now() - make_interval(mins => ${STUCK_MINUTES})) as wallet`,
+           and coalesce(paid_at, slip_at) < now() - make_interval(mins => ${STUCK_MINUTES})
+           and coalesce(paid_at, slip_at) > now() - interval '3 days') as wallet`,
   ]);
   const body = healthAlert(
     {

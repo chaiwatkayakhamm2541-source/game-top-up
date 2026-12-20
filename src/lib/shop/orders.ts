@@ -9,6 +9,11 @@ async function blocked(userId: string, graceMinutes = 0) {
   const { paymentBlock } = await import("./store.server");
   return paymentBlock(userId, graceMinutes);
 }
+/** The same limit per visitor IP: guest checkout makes new users cheaply (rate-limit-ip.server.ts). */
+async function fromIp(action: "order" | "link" | "renew" | "slip") {
+  const { allowActionFromIp } = await import("../rate-limit-ip.server");
+  return allowActionFromIp(action);
+}
 /** R coin needs a real account (guest checkout pays by QR only): coins on a guest could be lost. */
 async function guest(userId: string) {
   const { isGuestUser } = await import("../auth/guest.server");
@@ -58,7 +63,7 @@ export const createOrder = createServerFn({ method: "POST" })
     if (!test) {
       const why = await blocked(context.userId, SLIP_GRACE_MINUTES);
       if (why) return { ok: false as const, error: why };
-      if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
+      if (!(await allowAction("order", context.userId)) || !(await fromIp("order"))) return { ok: false as const, error: "busy" as const };
     }
     const { createOrder: create, isAdminUser } = await import("./orders.server");
     if (test && !(await isAdminUser(context.userId))) return { ok: false as const, error: "forbidden" as const };
@@ -109,7 +114,7 @@ export const startAutoOrder = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const why = await blocked(context.userId);
     if (why) return { ok: false as const, error: why };
-    if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
+    if (!(await allowAction("order", context.userId)) || !(await fromIp("order"))) return { ok: false as const, error: "busy" as const };
     const { startAutoOrder: start } = await import("./orders.server");
     return start(context.userId, data);
   });
@@ -125,7 +130,7 @@ export const payWithCoins = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const why = await blocked(context.userId);
     if (why) return { ok: false as const, error: why };
-    if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
+    if (!(await allowAction("order", context.userId)) || !(await fromIp("order"))) return { ok: false as const, error: "busy" as const };
     if (await guest(context.userId)) return { ok: false as const, error: "account" as const };
     const { orderId, ...input } = data;
     const { payExistingWithCoins, startCoinOrder } = await import("./orders.server");
@@ -139,7 +144,7 @@ export const setOrderLink = createServerFn({ method: "POST" })
     return { id: str(row.id, 32), link: razerLinkOf(row.link) };
   })
   .handler(async ({ data, context }) => {
-    if (!(await allowAction("link", context.userId))) return { ok: false as const, error: "busy" as const };
+    if (!(await allowAction("link", context.userId)) || !(await fromIp("link"))) return { ok: false as const, error: "busy" as const };
     const { setOrderLink: save } = await import("./orders.server");
     return save(context.userId, data.id, data.link);
   });
@@ -166,7 +171,7 @@ export const checkoutCart = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const why = await blocked(context.userId);
     if (why) return { ok: false as const, error: why };
-    if (!(await allowAction("order", context.userId))) return { ok: false as const, error: "busy" as const };
+    if (!(await allowAction("order", context.userId)) || !(await fromIp("order"))) return { ok: false as const, error: "busy" as const };
     if (data.payWith === "rcoin" && (await guest(context.userId))) return { ok: false as const, error: "account" as const };
     const { createCartOrder } = await import("./orders.server");
     const { payWith, ...input } = data;
@@ -184,7 +189,7 @@ export const setCartLinks = createServerFn({ method: "POST" })
     return { id: str(row.id, 32), links };
   })
   .handler(async ({ data, context }) => {
-    if (!(await allowAction("link", context.userId))) return { ok: false as const, error: "busy" as const };
+    if (!(await allowAction("link", context.userId)) || !(await fromIp("link"))) return { ok: false as const, error: "busy" as const };
     const { setCartLinks: save } = await import("./orders.server");
     return save(context.userId, data.id, data.links);
   });
@@ -195,7 +200,7 @@ export const renewPayment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const why = await blocked(context.userId);
     if (why) return { ok: false as const, error: why };
-    if (!(await allowAction("renew", context.userId))) return { ok: false as const, error: "busy" as const };
+    if (!(await allowAction("renew", context.userId)) || !(await fromIp("renew"))) return { ok: false as const, error: "busy" as const };
     const { renewPayment: renew } = await import("./orders.server");
     return renew(context.userId, data.id);
   });
@@ -229,7 +234,7 @@ export const submitSlip = createServerFn({ method: "POST" })
     return { id: str(row.id, 32), imageHash: valid ? imageHash : "", image: valid ? image : "" };
   })
   .handler(async ({ data, context }) => {
-    if (!(await allowAction("slip", context.userId))) return { ok: false as const, error: "busy" as const };
+    if (!(await allowAction("slip", context.userId)) || !(await fromIp("slip"))) return { ok: false as const, error: "busy" as const };
     if (!data.imageHash) return { ok: false as const, error: "invalid" as const };
     const { attachSlip } = await import("./orders.server");
     return attachSlip(context.userId, data.id, data.imageHash, data.image);

@@ -2,6 +2,7 @@ import { anonymousClient, genericOAuthClient, twoFactorClient } from "better-aut
 import { createAuthClient } from "better-auth/react";
 import { runPreSignInSignOut, runSignOut } from "../../../scripts/sign-out-plan.mjs";
 import { GROK_PROVIDERS } from "./providers";
+import { guestExpired } from "./guest";
 
 /**
  * Better Auth client for this React SPA (browser-side).
@@ -120,11 +121,7 @@ export async function signIn(
   // would leave it hanging — but bounded PER ENVIRONMENT: only the server can
   // end a deployed session, so cutting it short at the preview's 1.5s would
   // start OAuth with the old session still live.
-  // A guest (guest checkout) keeps their session so the sign-in can move their
-  // orders to the account (auth/guest.server.ts); signing out first would orphan them.
-  const current = await authClient.getSession().catch(() => null);
-  const guestSession = Boolean((current?.data?.user as { isAnonymous?: boolean } | undefined)?.isAnonymous);
-  if (!guestSession) await runPreSignInSignOut({
+  await runPreSignInSignOut({
     livePreview: inLivePreview(),
     hasBearer: Boolean(getBearerToken()),
     requestSignOut: () => authClient.signOut(),
@@ -280,7 +277,10 @@ export function ensureGuestSession(): Promise<boolean> {
   guestStart ??= (async () => {
     try {
       const current = await authClient.getSession();
-      if (current.data?.user) return true;
+      const user = current.data?.user as { isAnonymous?: boolean; createdAt?: Date | string } | undefined;
+      if (user && !(user.isAnonymous && guestExpired(user.createdAt))) return true;
+      // An old guest (shared device): end it, then start a fresh one.
+      if (user) await authClient.signOut().catch(() => null);
       const { error } = await authClient.signIn.anonymous();
       if (error) return false;
       await authClient.getSession({ query: { disableCookieCache: true } }).catch(() => null);
@@ -292,4 +292,10 @@ export function ensureGuestSession(): Promise<boolean> {
     }
   })();
   return guestStart;
+}
+
+/** "ล้างข้อมูลเครื่องนี้": end a guest session (shared devices), then go home. */
+export async function endGuestSession(): Promise<void> {
+  await authClient.signOut().catch(() => null);
+  if (typeof window !== "undefined") window.location.assign("/");
 }

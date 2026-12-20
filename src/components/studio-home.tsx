@@ -122,10 +122,10 @@ export function StudioBento() {
       </article>
       <article className="ls-card">
         <small>SAFE</small>
-        <h2>{tx("ข้อมูลเกมปลอดภัย", "Your account stays safe")}</h2>
+        <h2>{tx("ไอดีปลอดภัย", "Your account stays safe")}</h2>
         <p>
           {tx(
-            "ส่วนใหญ่ใช้แค่ UID หรือลิงก์ Razer Gold เกมที่ต้องใช้รหัส เราเข้ารหัสไว้และลบทิ้งเมื่อเติมเสร็จ",
+            "ใช้แค่ UID หรือลิงก์ Razer เกมไหนต้องใช้รหัส เราเก็บแบบเข้ารหัส และลบทิ้งเมื่อเติมเสร็จ",
             "Most games need only a UID or a Razer Gold link. Where a password is needed, it is encrypted and deleted once done.",
           )}
         </p>
