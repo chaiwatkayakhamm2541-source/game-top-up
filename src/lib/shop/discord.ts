@@ -145,3 +145,49 @@ export function dailyReportAlert(report: DailyReport, siteOrigin: string) {
     ],
   };
 }
+
+/** Hourly shop check (plan item 8, 2026-12-21): what needs the admins right now. */
+export type HealthReport = {
+  /** Games a customer can actually buy (shown, not paused, at least one shown pack). */
+  sellableGames: number;
+  /** Paid (or coin-paid) orders still not topped up after STUCK_MINUTES. */
+  stuckPaid: { id: string; minutes: number }[];
+  /** Orders with a slip waiting for an admin for over STUCK_MINUTES. */
+  stuckSlips: number;
+  /** R coin top-ups paid or with a slip, still not credited after STUCK_MINUTES. */
+  stuckWallet: number;
+};
+
+export const STUCK_MINUTES = 30;
+
+/** Discord message for the hourly check, or null when nothing needs anyone. */
+export function healthAlert(report: HealthReport, siteOrigin: string) {
+  const problems: string[] = [];
+  if (report.sellableGames < 1) problems.push("• ไม่มีเกมที่ลูกค้าซื้อได้เลย (ทุกเกมปิดปรับปรุงหรือไม่มีแพ็กที่แสดง)");
+  if (report.stuckPaid.length) {
+    const list = report.stuckPaid
+      .slice(0, 5)
+      .map((o) => `${o.id} (${o.minutes} นาที)`)
+      .join(", ");
+    const more = report.stuckPaid.length > 5 ? ` และอีก ${report.stuckPaid.length - 5}` : "";
+    problems.push(`• จ่ายแล้วแต่ยังไม่ได้เติมเกิน ${STUCK_MINUTES} นาที: ${list}${more}`);
+  }
+  if (report.stuckSlips) problems.push(`• สลิปรอแอดมินตรวจเกิน ${STUCK_MINUTES} นาที ${report.stuckSlips} ออเดอร์`);
+  if (report.stuckWallet) problems.push(`• เติม R coin รอเกิน ${STUCK_MINUTES} นาที ${report.stuckWallet} รายการ`);
+  if (!problems.length) return null;
+  const adminUrl = siteOrigin ? `${siteOrigin}/admin` : "";
+  return {
+    username: "RTS SPACE TOPUP",
+    allowed_mentions: { parse: [] as string[] },
+    embeds: [
+      {
+        title: "⚠️ ร้านต้องการแอดมิน",
+        url: adminUrl || undefined,
+        color: 0xef4444,
+        description: cut(problems.join("\n"), 3500),
+        footer: { text: "ตรวจอัตโนมัติทุกชั่วโมง" },
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}

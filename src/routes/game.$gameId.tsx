@@ -40,6 +40,7 @@ export const Route = createFileRoute("/game/$gameId")({
     return {
       meta: [
         { title },
+        { name: "description", content: `เติม ${game.name} ราคาถูก จ่าย QR พร้อมเพย์ ไม่ต้องสมัครสมาชิก ได้ของไว ที่ ${siteName}` },
         ...shareMeta({
           origin: shop.siteOrigin ?? "",
           siteName,

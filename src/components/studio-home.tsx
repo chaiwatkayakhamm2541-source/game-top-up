@@ -26,8 +26,8 @@ export function StudioHero({ globe = true, pageGlobe = false }: { globe?: boolea
       </h1>
       <p className="ls-sub">
         {tx(
-          "เลือกแพ็ก จ่าย QR ส่ง UID แล้วรอรับในเกม ไม่ต้องให้รหัสเกม ทุกขั้นตอนดูสถานะได้แบบเรียลไทม์",
-          "Pick a pack, pay by QR, send your UID and get it in game. No game password. Follow every step live.",
+          "เลือกแพ็ก จ่าย QR หรือ R coin แล้วรอรับในเกม ไม่ต้องสมัครสมาชิกก็ซื้อได้ ทุกขั้นตอนดูสถานะได้แบบเรียลไทม์",
+          "Pick a pack, pay by QR or R coin and get it in game. No sign-up needed. Follow every step live.",
         )}
       </p>
       <div className="brief-actions ls-actions">
@@ -122,8 +122,13 @@ export function StudioBento() {
       </article>
       <article className="ls-card">
         <small>SAFE</small>
-        <h2>{tx("ไม่ต้องให้รหัสเกม", "No game password")}</h2>
-        <p>{tx("ใช้แค่ UID หรือลิงก์ Razer Gold", "Just your UID or a Razer Gold link")}</p>
+        <h2>{tx("ข้อมูลเกมปลอดภัย", "Your account stays safe")}</h2>
+        <p>
+          {tx(
+            "ส่วนใหญ่ใช้แค่ UID หรือลิงก์ Razer Gold เกมที่ต้องใช้รหัส เราเข้ารหัสไว้และลบทิ้งเมื่อเติมเสร็จ",
+            "Most games need only a UID or a Razer Gold link. Where a password is needed, it is encrypted and deleted once done.",
+          )}
+        </p>
       </article>
       <article className="ls-card">
         <small>PAY</small>

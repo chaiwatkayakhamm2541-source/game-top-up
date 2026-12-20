@@ -39,3 +39,23 @@ test("daily report lists totals and open work, no mentions", async () => {
   assert.match(quiet.embeds[0].fields.find((f) => f.name === "งานค้าง")!.value, /ไม่มีงานค้าง/);
   assert.equal(quiet.embeds[0].url, undefined);
 });
+
+test("hourly health check stays quiet when nothing needs an admin", async () => {
+  const { healthAlert } = await import("./discord.ts");
+  assert.equal(healthAlert({ sellableGames: 2, stuckPaid: [], stuckSlips: 0, stuckWallet: 0 }, "https://s.example"), null);
+});
+
+test("hourly health check lists stuck orders and a shop with nothing to sell", async () => {
+  const { healthAlert } = await import("./discord.ts");
+  const stuckPaid = Array.from({ length: 7 }, (_, i) => ({ id: `ORD-W-2612-0000${i}`, minutes: 40 + i }));
+  const body = healthAlert({ sellableGames: 0, stuckPaid, stuckSlips: 2, stuckWallet: 1 }, "https://s.example");
+  assert.ok(body);
+  const text = body.embeds[0].description;
+  assert.match(text, /ไม่มีเกมที่ลูกค้าซื้อได้/);
+  assert.match(text, /ORD-W-2612-00000 \(40 นาที\)/);
+  assert.match(text, /และอีก 2/);
+  assert.match(text, /สลิปรอแอดมินตรวจ.* 2 ออเดอร์/);
+  assert.match(text, /R coin .* 1 รายการ/);
+  assert.equal(body.embeds[0].url, "https://s.example/admin");
+  assert.deepEqual(body.allowed_mentions.parse, []);
+});

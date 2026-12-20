@@ -1,0 +1,39 @@
+# Checks the live shop from outside every 3 hours (plan item 8, 2026-12-21).
+# Catches what the Worker can't see about itself: the site down, Cloudflare "Error 1102"
+# (CPU limit), or the home page / a game page not loading. A failed run makes GitHub
+# email the owner. Read-only: never orders, pays or signs in.
+# Every 3 hours (not hourly) to stay well inside the private repo's free Actions minutes.
+name: live-check
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      SITE: ${{ vars.LIVE_URL || 'https://game-top-up.chaiwatkayakhamm-2541.workers.dev' }}
+    steps:
+      - name: Home, a game page, sitemap
+        run: |
+          set -u
+          fail=0
+          check() {
+            path="$1"; want="$2"
+            code=$(curl -sS -o body.html -w '%{http_code}' --max-time 20 "$SITE$path" || echo 000)
+            if [ "$code" != "200" ]; then echo "::error::$path HTTP $code"; fail=1; return; fi
+            if grep -q "Error 1102\|Worker exceeded resource limits\|Error 1101" body.html; then echo "::error::$path Cloudflare worker error"; fail=1; return; fi
+            if ! grep -q "$want" body.html; then echo "::error::$path missing '$want'"; fail=1; return; fi
+            echo "ok $path"
+          }
+          check / "RTS"
+          check /sitemap.xml "<urlset"
+          game=$(grep -o '/game/[a-z0-9-]*' body.html | head -1)
+          if [ -n "$game" ]; then check "$game" "RTS"; else echo "::error::sitemap lists no game"; fail=1; fi
+          exit $fail

@@ -199,3 +199,57 @@ export async function sendDailyReport(): Promise<{ ok: boolean; note?: string }>
     return { ok: false, note: "failed" };
   }
 }
+
+/**
+ * Hourly check (Cloudflare Cron, /api/cron/shop-health): stuck paid orders, slips, R coin
+ * top-ups, and whether any game can be bought at all. Posts to Discord only when something
+ * needs an admin; the same problem is posted again every hour until it is fixed.
+ */
+export async function checkShopHealth(): Promise<{ ok: boolean; problems: number; sent: boolean; note?: string }> {
+  const { healthAlert, STUCK_MINUTES } = await import("./discord");
+  const sql = await getSql();
+  const [games, paid, counts] = await Promise.all([
+    sql<{ n: number }>`
+      select count(*)::int as n from games g
+      where g.active and not coalesce(g.paused, false)
+        and exists (select 1 from packages p where p.game_id = g.id and p.active)`,
+    sql<{ id: string; minutes: number }>`
+      select id, floor(extract(epoch from (now() - coalesce(paid_at, created_at))) / 60)::int as minutes
+      from orders
+      where status = 'slip_ok' and is_test = false
+        and coalesce(paid_at, created_at) < now() - make_interval(mins => ${STUCK_MINUTES})
+      order by coalesce(paid_at, created_at) limit 20`,
+    sql<{ slips: number; wallet: number }>`
+      select
+        (select count(*)::int from orders o where o.status = 'pending' and o.is_test = false
+           and exists (select 1 from order_slips s where s.order_id = o.id
+                       and s.created_at < now() - make_interval(mins => ${STUCK_MINUTES}))) as slips,
+        (select count(*)::int from wallet_topups where status = 'pending'
+           and coalesce(paid_at, slip_at) < now() - make_interval(mins => ${STUCK_MINUTES})) as wallet`,
+  ]);
+  const body = healthAlert(
+    {
+      sellableGames: Number(games[0]?.n ?? 0),
+      stuckPaid: paid.map((r) => ({ id: r.id, minutes: Number(r.minutes) })),
+      stuckSlips: Number(counts[0]?.slips ?? 0),
+      stuckWallet: Number(counts[0]?.wallet ?? 0),
+    },
+    siteOrigin(),
+  );
+  if (!body) return { ok: true, problems: 0, sent: false };
+  const problems = body.embeds[0].description.split("\n").length;
+  const url = await discordWebhook();
+  if (!url) return { ok: true, problems, sent: false, note: "no discord webhook" };
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    });
+    return { ok: response.ok, problems, sent: response.ok };
+  } catch (error) {
+    console.error("[health] discord failed", String((error as Error)?.message ?? error).slice(0, 120));
+    return { ok: false, problems, sent: false };
+  }
+}

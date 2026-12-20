@@ -94,10 +94,15 @@ const KIND_LABEL: Record<TopupKind, [string, string]> = {
   link: ["เติมผ่านลิงก์ Razer", "By Razer link"],
 };
 
+const FILTER_MIN = 8;
+
 function GameGrid({ games: allGames }: { games: Game[] }) {
   const { tx } = useLang();
   const [view, setView] = useState<GameView>("all");
   const [kind, setKind] = useState<TopupKind | "any">("any");
+  // Filter rows only help once the grid is long (owner 2026-12-21 plan item 7: 4 games under two
+  // rows of chips looked empty). Below FILTER_MIN games the grid shows on its own.
+  const showFilters = allGames.length >= FILTER_MIN;
   const kinds: TopupKind[] = ["uid", "idpass", ...(allGames.some((g) => topupKind(g) === "link") ? (["link"] as const) : [])];
   const games = kind === "any" ? allGames : allGames.filter((g) => topupKind(g) === kind);
   const groups = groupGames(games);
@@ -122,7 +127,7 @@ function GameGrid({ games: allGames }: { games: Game[] }) {
         <span className="space-line" />
       </div>
       {!allGames.length ? <p className="card muted">{tx("ยังไม่มีเกมในร้าน", "No games yet.")}</p> : null}
-      {allGames.length ? (
+      {showFilters ? (
         <div className="cat-filter kind-filter" role="group" aria-label={tx("เลือกวิธีเติม", "Filter by top-up type")}>
           <span className="kind-filter-label">{tx("วิธีเติม", "Top-up")}</span>
           <button type="button" aria-pressed={kind === "any"} onClick={() => setKind("any")}>
@@ -140,7 +145,7 @@ function GameGrid({ games: allGames }: { games: Game[] }) {
           {tx(`ยังไม่มีเกม${KIND_LABEL[kind as TopupKind][0]} เร็วๆ นี้`, `No games ${KIND_LABEL[kind as TopupKind][1].toLowerCase()} yet. Coming soon.`)}
         </p>
       ) : null}
-      {games.length ? (
+      {showFilters && games.length ? (
         <div className="cat-filter" role="group" aria-label={tx("เลือกหมวด", "Filter by category")}>
           <button type="button" aria-pressed={shownView === "all"} onClick={() => setView("all")}>
             {tx("ทั้งหมด", "All")} <small>{games.length}</small>
