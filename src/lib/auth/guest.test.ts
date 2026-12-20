@@ -9,4 +9,5 @@ test("a guest lives GUEST_TTL_HOURS, then counts as signed out", () => {
   assert.equal(guestExpired(new Date(now - (GUEST_TTL_HOURS * 3600_000 + 1000)), now), true);
   assert.equal(guestExpired(null, now), true);
   assert.equal(guestExpired("not a date", now), true);
+
 });

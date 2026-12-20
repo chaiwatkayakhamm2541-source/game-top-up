@@ -2,7 +2,6 @@ import { anonymousClient, genericOAuthClient, twoFactorClient } from "better-aut
 import { createAuthClient } from "better-auth/react";
 import { runPreSignInSignOut, runSignOut } from "../../../scripts/sign-out-plan.mjs";
 import { GROK_PROVIDERS } from "./providers";
-import { guestExpired } from "./guest";
 
 /**
  * Better Auth client for this React SPA (browser-side).
@@ -278,8 +277,10 @@ export function ensureGuestSession(): Promise<boolean> {
     try {
       const current = await authClient.getSession();
       const user = current.data?.user as { isAnonymous?: boolean; createdAt?: Date | string } | undefined;
-      if (user && !(user.isAnonymous && guestExpired(user.createdAt))) return true;
-      // An old guest (shared device): end it, then start a fresh one.
+      if (user && !user.isAnonymous) return true;
+      // A guest: still alive on the server? (expires GUEST_TTL_HOURS after its creation
+      // or latest order). An expired one (shared device) is ended and a fresh one made.
+      if (user && (await guestAlive())) return true;
       if (user) await authClient.signOut().catch(() => null);
       const { error } = await authClient.signIn.anonymous();
       if (error) return false;
@@ -298,4 +299,13 @@ export function ensureGuestSession(): Promise<boolean> {
 export async function endGuestSession(): Promise<void> {
   await authClient.signOut().catch(() => null);
   if (typeof window !== "undefined") window.location.assign("/");
+}
+
+async function guestAlive(): Promise<boolean> {
+  try {
+    const { guestCheck } = await import("./guest-fns");
+    return (await guestCheck()).ok === true;
+  } catch {
+    return false;
+  }
 }

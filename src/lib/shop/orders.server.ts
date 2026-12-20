@@ -354,11 +354,20 @@ export async function adminCreateTestOrder(userId: string, gameId: string, packa
  * the price + random satang. PlernPay sees that exact amount arrive in the bank.
  * Link games send their Razer link after paying (setOrderLink).
  */
+const MAX_LIVE_QR = 3;
+
 export async function startAutoOrder(userId: string, input: OrderInput) {
   const { createTopup, plernPayConfigured } = await import("./plernpay.server");
   if (!plernPayConfigured()) return { ok: false as const, error: "off" as const };
   const prepared = await prepareOrder(input, false);
   if (!prepared.ok) return prepared;
+  // At most MAX_LIVE_QR unpaid PlernPay QRs per buyer at once (security review 2026-12-21:
+  // guest checkout made extra buyers cheap, and every live QR is polled at PlernPay, whose
+  // limit is shop-wide). A real customer finishes or lets one expire first.
+  const live = await (await getSql())<{ n: number }>`
+    select count(*)::int as n from orders
+    where user_id = ${userId} and status = 'pending' and pay_ref is not null and pay_expires_at > now()`;
+  if (Number(live[0]?.n ?? 0) >= MAX_LIVE_QR) return { ok: false as const, error: "busy" as const };
   const topup = await createTopup(prepared.found.pack.price, `${prepared.found.game.name} ${prepared.found.pack.label}`);
   if (!topup) return { ok: false as const, error: "pay" as const };
   return { ok: true as const, id: await insertWebOrder(userId, input, prepared, topup) };

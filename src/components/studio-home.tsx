@@ -125,7 +125,7 @@ export function StudioBento() {
         <h2>{tx("ไอดีปลอดภัย", "Your account stays safe")}</h2>
         <p>
           {tx(
-            "ใช้แค่ UID หรือลิงก์ Razer เกมไหนต้องใช้รหัส เราเก็บแบบเข้ารหัส และลบทิ้งเมื่อเติมเสร็จ",
+            "ใช้แค่ UID หรือลิงก์ Razer ถ้าต้องใช้รหัส เราเข้ารหัสและลบทิ้งหลังเติม",
             "Most games need only a UID or a Razer Gold link. Where a password is needed, it is encrypted and deleted once done.",
           )}
         </p>

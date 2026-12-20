@@ -104,7 +104,7 @@ and other agents (Codex, Cursor) follow the same rules.
 | /admin is dark (owner 2026-12-08: "สบายตา"), scoped to `.page:has(.tabs)` | "Owner 2026-12-08 round" block at the end of `src/styles.css` |
 | 404 page (unknown links and unknown games) inside the shop header/footer | `src/components/not-found.tsx`, `notFoundComponent` in `__root.tsx` |
 | Step-1 "next" bar shows the chosen pack + price and sticks to the bottom on phones (`StepNav summary`) | `src/components/razer-link-order.tsx`, `.step-nav.is-sticky` in `src/styles.css` |
-| Link-share card (owner 2026-12-10: "ลิงค์เวลาวางหรือแชร์ทำให้ขึ้นเป็นภาพ"): og/twitter tags from `shareMeta` (absolute URLs from `siteOrigin`, full URL from `BETTER_AUTH_URL` or Vercel's production domain). Shop card `public/brand/og-v2.jpg` (owner's logo + slogan, 1200x630); owner picked this card for every link, game pages too (migration 0032 cleared the per-game cards). A game can still get its own card in `games.share_image` (migration 0031, /admin → เกมและราคา "รูปตอนแชร์ลิงก์"; unused files `public/og/game-<id>-v1.jpg`: cover + logo + game name). The Grok template middleware used to strip these tags and write "TopUp Shop" with no picture: `injectGrokPwaHead` now keeps a page's own og:image (`hasOwnShareCard`). Tags sit in the root head, so crawlers get them during maintenance too. New picture = new file name (week cache); Discord/Facebook cache cards, use Facebook's Sharing Debugger to refresh | `src/lib/share-meta.ts` (pure), `src/routes/__root.tsx`, `head` in `game.$gameId.tsx`, `scripts/grok-pwa-shared.mjs` |
+| Link-share card (owner 2026-12-10: "ลิงค์เวลาวางหรือแชร์ทำให้ขึ้นเป็นภาพ"): og/twitter tags from `shareMeta` (absolute URLs from `siteOrigin`, full URL from `BETTER_AUTH_URL` or Vercel's production domain). Shop card `public/brand/og-v2.jpg` (owner's logo + slogan, 1200x630); owner picked this card for every link, game pages too (migration 0032 cleared the per-game cards). A game can still get its own card in `games.share_image` (migration 0031, /admin → เกมและราคา "รูปตอนแชร์ลิงก์"; unused files `public/og/game-<id>-v1.jpg`: cover + logo + game name). (The Grok template middleware that used to rewrite these tags was removed 2026-12-20.) Tags sit in the root head, so crawlers get them during maintenance too. New picture = new file name (week cache); Discord/Facebook cache cards, use Facebook's Sharing Debugger to refresh | `src/lib/share-meta.ts` (pure), `src/routes/__root.tsx`, `head` in `game.$gameId.tsx`, `scripts/grok-pwa-shared.mjs` |
 | Page background (older note): plain dark gray `#313338` everywhere (text on the page is light, white cards keep dark text); **login page** (owner 2026-12-08) shows the site's space theme, not game covers: the global starfield + drifting nebula glows, twinkles and a rare meteor (transform/opacity only, still for reduced motion) | `src/components/page-backdrop.tsx` (used in `login.tsx`) + `.login-space` / `.ls-*` at the end of `src/styles.css` |
 | Brand (owner 2026-12-07): shop "RTS SPACE TOPUP". Header shows the owner's logo image (mascot + wordmark) instead of the text name; favicon/apple icon = mascot head; share image `og-v1.png`; login mascot + home hero glass orb (desktop only) use the cleaned mascot cutouts. Files have a version in the name (`-v1`): to change one, add `-v2`, don't overwrite (week-long cache). Original files + character sheet: project files `brand/` and `mascot/` | `public/brand/`, `brand-logo-full` in `shop-shell.tsx`, `.hero-orb` in `src/routes/index.tsx`, icons/og in `__root.tsx` |
 | Colours (owner 2026-12-07: "ล้ำยุคแบบ SpaceX", built on the Holo Glass layout): black space, faint 64px grid (Magic UI Grid Pattern), white/silver hairlines, one ice-blue accent `#9fd8ff`, white "active" chips with black text, border beam round the mission panel + track bar, silver sweep on section titles. Buttons keep the old red slanted style (owner's pick). Customer-page cards are dark glass (colour tokens flipped inside `.card`). Game picker and globe deliberately unchanged; /admin keeps white cards | last two blocks of `src/styles.css` ("RTS SPACE TOPUP rebrand" + "SpaceX-style Magic UI touches") |
@@ -229,11 +229,29 @@ Add a test in `e2e/` when you add a customer flow. Against a real site
 
 ## Leftovers from the original template
 
-`public/__grok/`, `server/middleware/`, `scripts/grok-pwa-*`, `scripts/preview*`,
-`scripts/brand-check*` and the `src/lib/app-data/` connector code came from the
-Grok app-builder template WEB-RTS was made with. They are not used by the shop
-and their tests (`npm run test:template`) expect the old `.grok/` folder. They
-can be removed in a cleanup.
+The grok.com script, Grok PWA middleware and `public/__grok/` were removed 2026-12-20
+(the shop's own manifest is `public/brand/manifest-v1.webmanifest`). Still left and unused:
+`scripts/preview*` and `src/lib/app-data/` (`npm run test:template`).
+
+## Guest checkout, SEO and health checks (owner 2026-12-20, six-habits round)
+
+- **Guest checkout**: at the pay step `useBuyer` makes a Better Auth anonymous session
+  (`"user"."isAnonymous"`, migration 0038; email `guest-…@guest.invalid`, never mailed).
+  Guests can buy with QR/slip and follow orders on that device for 6 h after their latest
+  order (`GUEST_TTL_HOURS`, sliding, `getSessionUser`), then the session is dead. Guests get no
+  R coin, chat, profile or receipt email (`memberMiddleware`, `requireMemberId`). Guest orders
+  are **never moved** into an account on sign-in (login-CSRF risk); "ล้างข้อมูลผู้ซื้อในเครื่องนี้"
+  ends the guest session. If a guest later asks for help, an admin checks ownership by slip
+  payer name / amount / time, not by what they claim. Extra limits: per-IP (`allowActionFromIp`,
+  IPv6 grouped by /64 in `ip-key.ts`) and at most 3 live unpaid PlernPay QRs per buyer
+  (`MAX_LIVE_QR`). Files: `src/lib/auth/guest*.ts`, `use-buyer.ts`, `src/components/guest-note.tsx`.
+- **SEO**: `/robots.txt` and `/sitemap.xml` (games with packs only) from `src/lib/seo.ts`;
+  game pages have a meta description.
+- **Shop health**: hourly cron `/api/cron/shop-health` posts to Discord only when something is
+  wrong (no sellable game, paid orders stuck > 30 min, slips / R coin top-ups waiting);
+  `.github/workflows/live-check.yml` loads the live site every 3 h and fails on errors (1101/1102).
+- **Catalog cache**: `getShopData` keeps settings + games for 15 s per Worker; every admin save
+  calls `invalidateShopData()`. Home filters show only from 8 games (`FILTER_MIN`).
 
 ## Security headers (security review 2026-12-09)
 

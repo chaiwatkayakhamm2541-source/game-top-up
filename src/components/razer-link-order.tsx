@@ -425,6 +425,7 @@ export function RazerLinkOrder({
             )}
           />
           <SentOrderStatus orderId={sentOrder} onDone={() => setOrderDone(true)} />
+          {guest ? <GuestNote clear /> : null}
         </section>
       ) : null}
     </form>

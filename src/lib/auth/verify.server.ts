@@ -1,7 +1,7 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { gateIdentityEnabled } from "./gate-identity.server";
 import { auth, authConfigured } from "./server";
-import { guestExpired } from "./guest";
+import { GUEST_TTL_HOURS, guestExpired } from "./guest";
 
 /**
  * Server-side session resolution (server-only).
@@ -70,7 +70,7 @@ export async function getSessionUser(
   if (!session?.user) return null;
   // Guest checkout: a guest older than GUEST_TTL_HOURS is signed out (shared devices).
   const guest = (session.user as { isAnonymous?: boolean | null }).isAnonymous === true;
-  if (guest && guestExpired(session.user.createdAt)) return null;
+  if (guest && guestExpired(session.user.createdAt) && !(await guestOrderedRecently(session.user.id))) return null;
   return { id: session.user.id, email: session.user.email ?? null, guest };
 }
 
@@ -106,4 +106,15 @@ export async function requireMemberId(bearerToken?: string): Promise<string> {
   const user = await getSessionUser(bearerToken);
   if (!user || user.guest) throw new UnauthorizedError();
   return user.id;
+}
+
+/** A guest stays signed in GUEST_TTL_HOURS after its latest order (sliding expiry). */
+async function guestOrderedRecently(userId: string): Promise<boolean> {
+  const { getSql } = await import("../db");
+  const sql = await getSql();
+  const rows = await sql<{ one: number }>`
+    select 1 as one from orders
+    where user_id = ${userId} and created_at > now() - make_interval(hours => ${GUEST_TTL_HOURS})
+    limit 1`;
+  return rows.length > 0;
 }

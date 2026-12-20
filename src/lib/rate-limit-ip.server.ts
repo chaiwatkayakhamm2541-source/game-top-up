@@ -1,12 +1,13 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { consumeRate, RATE_RULES, type RateAction } from "./rate-limit";
 import { visitorIpHeaders } from "./runtime";
+import { ipKey } from "./ip-key";
 
 /**
  * Per-visitor-IP limit on top of the per-user one (security review 2026-12-21): guest
  * checkout makes a new user cheaply, so per-user counters alone could be multiplied.
  * IP_FACTOR x the per-user limit leaves room for many phones behind one mobile-network
- * IP. IPv6 is grouped by /64. No IP found (local dev) = not limited. Fails open like
+ * IP. IPv6 is grouped by /64 (ip-key.ts). No IP found (local dev) = not limited. Fails open like
  * allowAction.
  */
 const IP_FACTOR = 4;
@@ -17,8 +18,7 @@ function visitorIp(): string {
   for (const name of visitorIpHeaders()) {
     const raw = request.headers.get(name)?.split(",")[0]?.trim() ?? "";
     if (!raw) continue;
-    if (raw.includes(":")) return raw.split(":").slice(0, 4).join(":") + "::/64";
-    return raw;
+    return ipKey(raw);
   }
   return "";
 }
