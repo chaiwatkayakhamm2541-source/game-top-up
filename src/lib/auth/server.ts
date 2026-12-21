@@ -341,6 +341,9 @@ export const auth = betterAuth({
       "/request-password-reset": { window: 900, max: 3 },
       "/send-verification-email": { window: 900, max: 3 },
       "/reset-password": { window: 600, max: 10 },
+      // Google step-up routes (google-2fa.server.ts): each one writes 2FA / password rows.
+      "/two-factor/enable-google": { window: 900, max: 5 },
+      "/password/set-google": { window: 900, max: 5 },
     },
   },
 

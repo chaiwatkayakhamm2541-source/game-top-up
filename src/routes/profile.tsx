@@ -357,7 +357,12 @@ function PasswordCard({ profile }: { profile: MyProfile }) {
                 `การยืนยัน Google หมดเวลา (เกิน ${FRESH_MINUTES} นาที) กดยืนยันอีกครั้ง`,
                 `The Google check expired. Confirm again.`,
               )
-            : tx("ตั้งรหัสผ่านไม่สำเร็จ ลองอีกครั้ง", "Couldn't set the password. Try again."),
+            : why === "TWO_FACTOR_ON"
+              ? tx(
+                  "บัญชีนี้เปิด 2FA อยู่ ใช้ลิงก์รีเซ็ตทางอีเมลแทน",
+                  "2FA is on for this account. Use the email reset link instead.",
+                )
+              : tx("ตั้งรหัสผ่านไม่สำเร็จ ลองอีกครั้ง", "Couldn't set the password. Try again."),
       });
     setNext("");
     setViaGoogle(false);
@@ -482,7 +487,8 @@ function PasswordCard({ profile }: { profile: MyProfile }) {
           )}
         </p>
       )}
-      {profile.hasGoogle && !viaGoogle ? (
+      {/* Not while 2FA is on: a password set via Google could then turn 2FA off. */}
+      {profile.hasGoogle && !viaGoogle && !profile.twoFactorEnabled ? (
         <button
           type="button"
           className="btn btn-outline profile-google"

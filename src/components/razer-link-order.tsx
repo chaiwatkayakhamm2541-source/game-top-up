@@ -267,7 +267,7 @@ export function RazerLinkOrder({
             ? { bad: true, text: tx(USED_TEXT.th, USED_TEXT.en) }
             : check === "busy"
               ? { bad: true, text: tx(BUSY_TEXT.th, BUSY_TEXT.en) }
-              : { bad: false, text: "✓ " + tx("ลิงก์ถูกต้อง ยังไม่เคยใช้", "Link looks right and is unused") };
+              : { bad: false, text: "✓ " + tx("รูปแบบลิงก์ถูกต้อง และยังไม่เคยใช้กับร้านนี้", "Link format is right and not used here yet") };
 
   return (
     <form className="order-form" onSubmit={onSubmit}>

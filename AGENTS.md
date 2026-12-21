@@ -317,3 +317,20 @@ Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-
   the old picture for up to a week.
 - Load animations are short (0.3 s) and no longer use `filter: blur()`.
 - A missing file under those folders gets a plain 404 with `no-store` (`server/middleware/asset-404.ts`), never the week-long cache: otherwise a phone that asks for a new picture before the deployment holding it goes live (migrations run during the build) keeps the broken picture for a week.
+
+## Razer link first + Google step-up (owner 2026-12-21)
+
+- **Link games** (`razer-link-order.tsx`): 1 pack → 2 paste the Razer Gold link → 3 pay → 4 done.
+  The link is checked (`razerLinkProblem` format, `checkRazerLink` = not used on another order) and the
+  customer ticks "the link's pack matches" before the QR is made; kept 2 h in sessionStorage, warned
+  after 15 min. Step 2 has the big "open the game's pay page" button (`games.topup_url`, C9 =
+  `/pay/index`, migration 0041), an 8-step guide (open while no link) and fixes. The check does NOT
+  read the amount inside the link (pay.gold.razer.com isn't reachable from here): admins compare it.
+- **One link = one order**: `razer_link_claims` (migration 0042, token primary key) — every path that
+  stores a link (`createOrder`, `startAutoOrder`, `startCoinOrder`, `setOrderLink`, `setCartLinks`)
+  claims the token in one statement; a lost race rejects the new unpaid order (slip flow: admin note).
+  Lookups are whole-token equality, never a search inside stored links.
+- **Google instead of the password** (`google-2fa.server.ts`): `/two-factor/enable-google` and
+  `/password/set-google` need a Google sign-in < 10 min old (`freshGoogleProof`). 2FA state is read from
+  the DB (never the cookie cache); a verified authenticator is never replaced, and set-google is refused
+  while 2FA is on (else a stolen cookie → password → 2FA off). Both rate-limited 5 / 15 min.

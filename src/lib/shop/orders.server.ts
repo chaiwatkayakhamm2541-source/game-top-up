@@ -214,19 +214,58 @@ type OrderInput = { gameId: string; packageId: string; fields: string[]; razerLi
  * pays for one top-up, so a link that was paid, sent or is waiting on someone else's order
  * is refused. The same customer's own unpaid tries (QR left to expire) don't count, so they
  * can start again with the same fresh link. userId null = nobody's unpaid tries count.
- * `exceptId` = the order being edited.
+ * `exceptId` = the order being edited. Whole-token equality on `razer_link_claims`
+ * (migration 0042), never a search inside stored links (security review 2026-12-21).
  */
 export async function razerLinkInUse(userId: string | null, links: string[], exceptId = "") {
   const tokens = links.map(razerLinkToken).filter(Boolean);
   if (!tokens.length) return false;
   const sql = await getSql();
   const rows = await sql<{ id: string }>`
-    select id from orders
-    where razer_link is not null and status <> 'rejected' and id <> ${exceptId}
-      and exists (select 1 from unnest(${tokens}::text[]) t where position(t in razer_link) > 0)
-      and not ((${userId}::text is null or user_id = ${userId}) and status = 'pending' and paid_at is null and slip_hash is null)
+    select o.id from razer_link_claims c join orders o on o.id = c.order_id
+    where c.token = any(${tokens}::text[]) and o.status <> 'rejected' and o.id <> ${exceptId}
+      and not ((${userId}::text is null or o.user_id = ${userId}) and o.status = 'pending' and o.paid_at is null and o.slip_hash is null)
     limit 1`;
   return rows.length > 0;
+}
+
+/**
+ * Claim every link's token for this order, in one statement. A token held by a rejected
+ * order, by this customer's own unpaid try, or by this order is taken over; one held by any
+ * other live order is not. Returns false (and lets go of what it took) when any token stayed
+ * with another order: two orders made at the same moment can't both keep a link.
+ */
+async function claimRazerLinks(userId: string, orderId: string, links: string[]) {
+  const tokens = [...new Set(links.map(razerLinkToken).filter(Boolean))];
+  if (!tokens.length) return true;
+  const sql = await getSql();
+  const got = await sql<{ token: string }>`
+    insert into razer_link_claims (token, order_id)
+    select t, ${orderId} from unnest(${tokens}::text[]) as t
+    on conflict (token) do update set order_id = excluded.order_id, claimed_at = now()
+    where razer_link_claims.order_id = ${orderId}
+      or not exists (
+        select 1 from orders o where o.id = razer_link_claims.order_id and o.status <> 'rejected'
+          and not (o.user_id = ${userId} and o.status = 'pending' and o.paid_at is null and o.slip_hash is null))
+    returning token`;
+  if (got.length === tokens.length) return true;
+  await sql`delete from razer_link_claims where order_id = ${orderId} and token = any(${tokens}::text[])`;
+  return false;
+}
+
+/** Lost the claim race right after the order was made: close it before any money moves. */
+async function dropRaceOrder(id: string) {
+  const sql = await getSql();
+  const rows = await sql<{ pay_ref: string | null }>`
+    update orders set status = 'rejected', admin_note = ${"ลิงก์ Razer ซ้ำกับออเดอร์อื่น (ระบบยกเลิกเอง ไม่มีเงินเข้า)"}, updated_at = now()
+    where id = ${id} and status = 'pending' and paid_at is null and slip_hash is null
+    returning pay_ref`;
+  const ref = rows[0]?.pay_ref;
+  if (ref) {
+    const { cancelTopup } = await import("./plernpay.server");
+    await cancelTopup(ref).catch(() => undefined);
+  }
+  await deleteSecrets(sql, id);
 }
 
 /** Check what the customer sent and work out the order's fields. */
@@ -315,6 +354,13 @@ export async function createOrder(userId: string, input: OrderInput, test = fals
   const prepared = await prepareOrder(input, true, true);
   if (!prepared.ok) return prepared;
   const id = await insertWebOrder(userId, input, prepared, null);
+  // Money was sent before this call, so a lost link race never drops the order: an admin checks.
+  if (input.razerLink && !(await claimRazerLinks(userId, id, [input.razerLink]))) {
+    const sql = await getSql();
+    await sql`
+      update orders set admin_note = coalesce(admin_note || ' / ', '') || ${"ลิงก์ Razer ซ้ำกับออเดอร์อื่น ตรวจก่อนเติม"}, updated_at = now()
+      where id = ${id}`;
+  }
   if (test) await markTest(id, "ข้ามการจ่ายเงินตอนสั่ง");
   else if (prepared.found.game.paused) {
     const sql = await getSql();
@@ -402,7 +448,12 @@ export async function startAutoOrder(userId: string, input: OrderInput) {
   if (Number(live[0]?.n ?? 0) >= MAX_LIVE_QR) return { ok: false as const, error: "busy" as const };
   const topup = await createTopup(prepared.found.pack.price, `${prepared.found.game.name} ${prepared.found.pack.label}`);
   if (!topup) return { ok: false as const, error: "pay" as const };
-  return { ok: true as const, id: await insertWebOrder(userId, input, prepared, topup) };
+  const id = await insertWebOrder(userId, input, prepared, topup);
+  if (input.razerLink && !(await claimRazerLinks(userId, id, [input.razerLink]))) {
+    await dropRaceOrder(id);
+    return { ok: false as const, error: "linkUsed" as const };
+  }
+  return { ok: true as const, id };
 }
 
 /**
@@ -418,6 +469,10 @@ export async function startCoinOrder(userId: string, input: OrderInput) {
   const price = prepared.found.pack.price;
   if (balance < price) return { ok: false as const, error: "coins" as const, balance, price };
   const id = await insertWebOrder(userId, input, prepared, null);
+  if (input.razerLink && !(await claimRazerLinks(userId, id, [input.razerLink]))) {
+    await dropRaceOrder(id);
+    return { ok: false as const, error: "linkUsed" as const };
+  }
   return finishCoinOrder(userId, id);
 }
 
@@ -478,6 +533,11 @@ export async function setOrderLink(userId: string, id: string, link: string) {
   if (!link) return { ok: false as const, error: "link" as const };
   if (await razerLinkInUse(userId, [link], id)) return { ok: false as const, error: "linkUsed" as const };
   const sql = await getSql();
+  const mine = await sql<{ id: string }>`
+    select id from orders
+    where id = ${id} and user_id = ${userId} and status in ('pending', 'slip_ok') and razer_link is null`;
+  if (!mine.length) return { ok: false as const, error: "closed" as const };
+  if (!(await claimRazerLinks(userId, id, [link]))) return { ok: false as const, error: "linkUsed" as const };
   const rows = await sql<{ id: string }>`
     update orders set razer_link = ${link}, updated_at = now()
     where id = ${id} and user_id = ${userId} and status in ('pending', 'slip_ok') and razer_link is null
@@ -694,6 +754,8 @@ export async function setCartLinks(userId: string, id: string, links: string[][]
   const all = items.flatMap((line) => line.links);
   if (new Set(all.map(razerLinkToken)).size !== all.length) return { ok: false as const, error: "same" as const };
   if (await razerLinkInUse(userId, all, id)) return { ok: false as const, error: "linkUsed" as const };
+  if (row.razer_link) return { ok: true as const };
+  if (!(await claimRazerLinks(userId, id, all))) return { ok: false as const, error: "linkUsed" as const };
   const summary = items.map((l) => ({
     label: `${l.gameName} · ${l.packageLabel} ×${l.qty}`,
     value: l.fields ? l.fields.map((f) => f.value).join(" · ") : l.links.join("\n"),
