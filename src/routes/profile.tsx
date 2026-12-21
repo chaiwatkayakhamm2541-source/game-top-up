@@ -7,7 +7,7 @@ import { LoginLink } from "@/components/login-link";
 import { PasswordField } from "@/components/auth-panel";
 import { NumberTicker } from "@/components/magic/number-ticker";
 import { RCoinAmount } from "@/components/rcoin-amount";
-import { authClient, signIn } from "@/lib/auth/client";
+import { authClient, confirmWithGoogle } from "@/lib/auth/client";
 import { FRESH_MINUTES } from "@/lib/auth/google-2fa";
 import { SignOutButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -297,6 +297,34 @@ function Fact({ label, value, tone }: { label: string; value: ReactNode; tone?: 
   );
 }
 
+/**
+ * Back from Google with an error (?google=failed&card=…, Better Auth adds &error=…): true once
+ * for that card, and the address is cleaned. (Better Auth refuses a callback URL with "#", which
+ * is why the card is a query value.) Usually a different Google
+ * account (the email must be the account's) or Google was cancelled; still signed in.
+ */
+function takeGoogleFailure(card: "pw" | "2fa") {
+  if (typeof window === "undefined") return false;
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("google") !== "failed" || url.searchParams.get("card") !== card)
+    return false;
+  url.searchParams.delete("google");
+  url.searchParams.delete("card");
+  url.searchParams.delete("error");
+  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  return true;
+}
+
+/** Back from Google: bring the card into view (the return address can't carry "#card"). */
+function showCard(id: string) {
+  window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "center" }), 300);
+}
+
+const GOOGLE_FAILED = {
+  th: "Google ยืนยันไม่สำเร็จ ต้องเลือกบัญชี Google ที่อีเมลตรงกับบัญชีนี้ (ยังเข้าสู่ระบบอยู่ ลองอีกครั้งได้)",
+  en: "Google couldn't confirm. Pick the Google account with this account's email (you're still signed in).",
+};
+
 /** Change the password, or get a reset link by email (also sets one for Google-only accounts). */
 function PasswordCard({ profile }: { profile: MyProfile }) {
   const { tx } = useLang();
@@ -309,8 +337,13 @@ function PasswordCard({ profile }: { profile: MyProfile }) {
   const [viaGoogle, setViaGoogle] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (takeGoogleFailure("pw")) {
+      showCard("pf-pw-card");
+      return setMessage({ ok: false, text: tx(GOOGLE_FAILED.th, GOOGLE_FAILED.en) });
+    }
     const url = new URL(window.location.href);
     if (url.searchParams.get("pw") !== "google") return;
+    showCard("pf-pw-card");
     url.searchParams.delete("pw");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     setViaGoogle(true);
@@ -319,16 +352,15 @@ function PasswordCard({ profile }: { profile: MyProfile }) {
   function googleFirst() {
     setBusy(true);
     setMessage(null);
-    signIn("grok-google", {
-      callbackURL: "/profile?pw=google#pf-pw-card",
-      errorCallbackURL: "/profile",
-    }).catch(() => {
-      setBusy(false);
-      setMessage({
-        ok: false,
-        text: tx("เปิดหน้า Google ไม่สำเร็จ ลองอีกครั้ง", "Couldn't open Google. Try again."),
-      });
-    });
+    confirmWithGoogle("password", "/profile?pw=google", "/profile?google=failed&card=pw").catch(
+      () => {
+        setBusy(false);
+        setMessage({
+          ok: false,
+          text: tx("เปิดหน้า Google ไม่สำเร็จ ลองอีกครั้ง", "Couldn't open Google. Try again."),
+        });
+      },
+    );
   }
 
   async function saveViaGoogle(event: FormEvent) {
@@ -572,25 +604,31 @@ function TwoFactorCard({ profile }: { profile: MyProfile }) {
     setBusy(false);
   }
 
-  // Confirm with Google (owner 2026-12-21): sign in with Google again, come back here with
-  // ?twofa=google, and the server starts the setup if that Google sign-in is fresh.
+  // Confirm with Google (owner 2026-12-21): Google confirms the signed-in account (no sign-out),
+  // we come back here with ?twofa=google, and the server starts the setup if it was just now.
   function viaGoogle() {
     setError("");
     setBusy(true);
-    signIn("grok-google", {
-      callbackURL: "/profile?twofa=google#pf-2fa-card",
-      errorCallbackURL: "/profile",
-    }).catch(() => {
-      setBusy(false);
-      setError(tx("เปิดหน้า Google ไม่สำเร็จ ลองอีกครั้ง", "Couldn't open Google. Try again."));
-    });
+    confirmWithGoogle("2fa", "/profile?twofa=google", "/profile?google=failed&card=2fa").catch(
+      () => {
+        setBusy(false);
+        setError(tx("เปิดหน้า Google ไม่สำเร็จ ลองอีกครั้ง", "Couldn't open Google. Try again."));
+      },
+    );
   }
   const googleTried = useRef(false);
   useEffect(() => {
     if (googleTried.current || on || typeof window === "undefined") return;
+    if (takeGoogleFailure("2fa")) {
+      googleTried.current = true;
+      showCard("pf-2fa-card");
+      setError(tx(GOOGLE_FAILED.th, GOOGLE_FAILED.en));
+      return;
+    }
     const url = new URL(window.location.href);
     if (url.searchParams.get("twofa") !== "google") return;
     googleTried.current = true;
+    showCard("pf-2fa-card");
     url.searchParams.delete("twofa");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     setBusy(true);

@@ -52,6 +52,12 @@ export default defineConfig({
         timeout: 180_000,
         // No DATABASE_URL: the app uses a throwaway in-memory database.
         // PROMPTPAY_ID is a made-up number so the pay step can draw a QR; nobody pays it.
-        env: { DATABASE_URL: "", PROMPTPAY_ID: "0800000000" },
+        // Made-up Google keys: the Google page itself is never opened (tests stop at the redirect).
+        env: {
+          DATABASE_URL: "",
+          PROMPTPAY_ID: "0800000000",
+          GOOGLE_CLIENT_ID: "e2e-only.apps.googleusercontent.com",
+          GOOGLE_CLIENT_SECRET: "e2e-only",
+        },
       },
 });

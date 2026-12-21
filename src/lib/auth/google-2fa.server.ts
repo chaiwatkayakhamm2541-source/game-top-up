@@ -1,29 +1,30 @@
 /**
- * Turn on 2FA after a fresh Google sign-in instead of typing the password (owner 2026-12-21:
- * "ทำยืนยันด้วย google ด้วยสิ"). Better Auth's own /two-factor/enable asks for the account
- * password, which Google-first customers (the owner too) often don't remember.
+ * "Confirm with Google" instead of typing the password (owner 2026-12-21: "ทำยืนยันด้วย google
+ * ด้วยสิ"): turn on 2FA, or set a new password, after Google confirms the person.
  *
- * Proof needed (same strength as the password, better in practice):
- *   - this session was made by a Google sign-in less than FRESH_MINUTES ago: the session is
- *     new AND the account's Google row was refreshed at the same time (Better Auth stores the
- *     new Google tokens on every Google sign-in), so an old stolen cookie can't do it;
- *   - 2FA is still off (an attacker can't replace a working authenticator with this route);
- *   - not a guest session.
- * It only STARTS the setup: 2FA turns on when the customer types a code from the new app
- * (Better Auth's /two-factor/verify-totp), exactly like the password route.
- * 2FA state is read from the DATABASE, never the session cookie cache (up to 5 min old), so a
- * working authenticator (a verified row) is never replaced. /password/set-google is refused
- * while 2FA is on: otherwise a stolen fresh cookie could set a password and then turn 2FA off
- * with it (security review 2026-12-21). Accounts with 2FA reset the password by email.
+ * Flow (fixed 2026-12-21 after the owner was signed out on iPhone): the page calls
+ * /google-step-up/start (a row bound to THIS session), then LINKS Google to the signed-in
+ * account (`confirmWithGoogle` → `authClient.linkSocial`): no sign-out, so the session stays
+ * even if Google is cancelled. Better Auth's link callback refuses another person's Google
+ * (the email must match; a Google account linked to someone else is refused) and rewrites
+ * the account's Google row. Proof = that row was rewritten after this session's start row,
+ * within FRESH_MINUTES (`googleStepUpProven`); the start row is used once.
  *
+ *   - 2FA state is read from the DATABASE, never the session cookie cache (up to 5 min old),
+ *     so a working authenticator (a verified row) is never replaced;
+ *   - /password/set-google is refused while 2FA is on: otherwise a stolen cookie could set a
+ *     password and then turn 2FA off with it (security review 2026-12-21);
+ *   - not for guest sessions.
+ * 2FA turns on only when the customer types a code from the new app (/two-factor/verify-totp).
  * The setup mirrors better-auth 1.6 `twoFactor().enableTwoFactor` (secret + backup codes,
- * encrypted with the auth secret). The freshness rule is pure and tested in `google-2fa.ts`.
+ * encrypted with the auth secret).
  */
 import { APIError, createAuthEndpoint, sessionMiddleware } from "better-auth/api";
 import { generateRandomString, symmetricEncrypt } from "better-auth/crypto";
 import { createOTP } from "@better-auth/utils/otp";
 import type { BetterAuthPlugin } from "better-auth";
-import { freshGoogleProof } from "./google-2fa";
+import { getSql } from "@/lib/db";
+import { googleStepUpProven, STEP_UP_PURPOSES, type StepUpPurpose } from "./google-2fa";
 
 const ISSUER = "RTS SPACE TOPUP";
 
@@ -34,8 +35,12 @@ export function makeBackupCodes() {
   );
 }
 
+type Finder = (args: {
+  model: string;
+  where: { field: string; value: unknown }[];
+}) => Promise<unknown>;
+type Ctx = { context: { adapter: { findOne: Finder; findMany: Finder } } };
 type AccountRow = { providerId: string; updatedAt?: Date | string | null };
-type Ctx = { context: { adapter: { findOne: Function; findMany: Function } } };
 
 /** 2FA as stored now: user flag, or any twoFactor row that isn't an unfinished setup. */
 async function twoFactorOn(ctx: Ctx, userId: string) {
@@ -53,10 +58,57 @@ async function twoFactorOn(ctx: Ctx, userId: string) {
   return rows.some((r) => r.verified !== false);
 }
 
+/**
+ * Use this session's newest start row for `purpose` (deleted either way, so once only) and
+ * check that the account's Google row was rewritten after it.
+ */
+async function stepUpProven(
+  sessionToken: string,
+  userId: string,
+  purpose: StepUpPurpose,
+  accounts: AccountRow[],
+) {
+  const google = accounts.filter((a) => a.providerId === "google");
+  if (!google.length) return "NO_GOOGLE" as const;
+  const sql = await getSql();
+  const rows = await sql<{ created_at: string }>`
+    delete from google_step_ups
+    where id = (
+      select id from google_step_ups
+      where session_token = ${sessionToken} and user_id = ${userId} and purpose = ${purpose}
+      order by created_at desc limit 1)
+    returning created_at`;
+  const started = rows[0]?.created_at;
+  const now = Date.now();
+  return google.some((a) => googleStepUpProven(now, started, a.updatedAt))
+    ? ("OK" as const)
+    : ("NOT_FRESH" as const);
+}
+
 export const googleTwoFactor = () =>
   ({
     id: "google-two-factor",
     endpoints: {
+      /** The signed-in session asks for a Google confirmation (then the page links Google). */
+      startGoogleStepUp: createAuthEndpoint(
+        "/google-step-up/start",
+        { method: "POST", use: [sessionMiddleware] },
+        async (ctx) => {
+          const { user, session } = ctx.context.session;
+          if ((user as { isAnonymous?: boolean }).isAnonymous)
+            throw new APIError("FORBIDDEN", { message: "GUEST" });
+          const purpose = (ctx.body as { purpose?: unknown } | undefined)?.purpose;
+          if (!STEP_UP_PURPOSES.includes(purpose as StepUpPurpose))
+            throw new APIError("BAD_REQUEST", { message: "PURPOSE" });
+          const sql = await getSql();
+          await sql`delete from google_step_ups where user_id = ${user.id} and created_at < now() - interval '1 hour'`;
+          await sql`
+            insert into google_step_ups (id, session_token, user_id, purpose)
+            values (${generateRandomString(24)}, ${session.token}, ${user.id}, ${purpose as string})`;
+          return ctx.json({ ok: true });
+        },
+      ),
+
       enableTwoFactorWithGoogle: createAuthEndpoint(
         "/two-factor/enable-google",
         { method: "POST", use: [sessionMiddleware] },
@@ -69,10 +121,9 @@ export const googleTwoFactor = () =>
           const accounts = (await ctx.context.internalAdapter.findAccounts(
             user.id,
           )) as AccountRow[];
-          const google = accounts.find((a) => a.providerId === "google");
-          if (!google) throw new APIError("BAD_REQUEST", { message: "NO_GOOGLE" });
-          if (!freshGoogleProof(Date.now(), session.createdAt, google.updatedAt))
-            throw new APIError("FORBIDDEN", { message: "NOT_FRESH" });
+          const proof = await stepUpProven(session.token, user.id, "2fa", accounts);
+          if (proof === "NO_GOOGLE") throw new APIError("BAD_REQUEST", { message: "NO_GOOGLE" });
+          if (proof !== "OK") throw new APIError("FORBIDDEN", { message: "NOT_FRESH" });
 
           const secret = generateRandomString(32);
           const codes = makeBackupCodes();
@@ -121,10 +172,9 @@ export const googleTwoFactor = () =>
           const accounts = (await ctx.context.internalAdapter.findAccounts(
             user.id,
           )) as AccountRow[];
-          const google = accounts.find((a) => a.providerId === "google");
-          if (!google) throw new APIError("BAD_REQUEST", { message: "NO_GOOGLE" });
-          if (!freshGoogleProof(Date.now(), session.createdAt, google.updatedAt))
-            throw new APIError("FORBIDDEN", { message: "NOT_FRESH" });
+          const proof = await stepUpProven(session.token, user.id, "password", accounts);
+          if (proof === "NO_GOOGLE") throw new APIError("BAD_REQUEST", { message: "NO_GOOGLE" });
+          if (proof !== "OK") throw new APIError("FORBIDDEN", { message: "NOT_FRESH" });
           const hash = await ctx.context.password.hash(next);
           if (accounts.some((a) => a.providerId === "credential")) {
             await ctx.context.internalAdapter.updatePassword(user.id, hash);
