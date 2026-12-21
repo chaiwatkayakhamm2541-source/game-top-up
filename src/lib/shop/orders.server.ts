@@ -11,6 +11,7 @@ import { anyGamePaused, findActivePackage, getCostSettings, getPaymentSettings, 
 import type { ReceiptLine } from "../auth/mailer.server";
 import type { CreatedTopup } from "./plernpay";
 import { unavailableCheck, type SlipCheck } from "./slipok";
+import { razerLinkToken } from "./razer-link";
 import type { OrderFulfilState } from "./fulfil";
 import { buildDashboard, type DashLine, type DashOrder, type Dashboard, type DashRange } from "./dashboard";
 import type { CartLine, Order, OrderStatus, OrderView } from "./types";
@@ -208,6 +209,65 @@ export async function packageQr(gameId: string, packageId: string) {
 
 type OrderInput = { gameId: string; packageId: string; fields: string[]; razerLink: string };
 
+/**
+ * A Razer link already on another order (owner 2026-12-21: "กันพลาดทุกอย่าง"): one link
+ * pays for one top-up, so a link that was paid, sent or is waiting on someone else's order
+ * is refused. The same customer's own unpaid tries (QR left to expire) don't count, so they
+ * can start again with the same fresh link. userId null = nobody's unpaid tries count.
+ * `exceptId` = the order being edited. Whole-token equality on `razer_link_claims`
+ * (migration 0042), never a search inside stored links (security review 2026-12-21).
+ */
+export async function razerLinkInUse(userId: string | null, links: string[], exceptId = "") {
+  const tokens = links.map(razerLinkToken).filter(Boolean);
+  if (!tokens.length) return false;
+  const sql = await getSql();
+  const rows = await sql<{ id: string }>`
+    select o.id from razer_link_claims c join orders o on o.id = c.order_id
+    where c.token = any(${tokens}::text[]) and o.status <> 'rejected' and o.id <> ${exceptId}
+      and not ((${userId}::text is null or o.user_id = ${userId}) and o.status = 'pending' and o.paid_at is null and o.slip_hash is null)
+    limit 1`;
+  return rows.length > 0;
+}
+
+/**
+ * Claim every link's token for this order, in one statement. A token held by a rejected
+ * order, by this customer's own unpaid try, or by this order is taken over; one held by any
+ * other live order is not. Returns false (and lets go of what it took) when any token stayed
+ * with another order: two orders made at the same moment can't both keep a link.
+ */
+async function claimRazerLinks(userId: string, orderId: string, links: string[]) {
+  const tokens = [...new Set(links.map(razerLinkToken).filter(Boolean))];
+  if (!tokens.length) return true;
+  const sql = await getSql();
+  const got = await sql<{ token: string }>`
+    insert into razer_link_claims (token, order_id)
+    select t, ${orderId} from unnest(${tokens}::text[]) as t
+    on conflict (token) do update set order_id = excluded.order_id, claimed_at = now()
+    where razer_link_claims.order_id = ${orderId}
+      or not exists (
+        select 1 from orders o where o.id = razer_link_claims.order_id and o.status <> 'rejected'
+          and not (o.user_id = ${userId} and o.status = 'pending' and o.paid_at is null and o.slip_hash is null))
+    returning token`;
+  if (got.length === tokens.length) return true;
+  await sql`delete from razer_link_claims where order_id = ${orderId} and token = any(${tokens}::text[])`;
+  return false;
+}
+
+/** Lost the claim race right after the order was made: close it before any money moves. */
+async function dropRaceOrder(id: string) {
+  const sql = await getSql();
+  const rows = await sql<{ pay_ref: string | null }>`
+    update orders set status = 'rejected', admin_note = ${"ลิงก์ Razer ซ้ำกับออเดอร์อื่น (ระบบยกเลิกเอง ไม่มีเงินเข้า)"}, updated_at = now()
+    where id = ${id} and status = 'pending' and paid_at is null and slip_hash is null
+    returning pay_ref`;
+  const ref = rows[0]?.pay_ref;
+  if (ref) {
+    const { cancelTopup } = await import("./plernpay.server");
+    await cancelTopup(ref).catch(() => undefined);
+  }
+  await deleteSecrets(sql, id);
+}
+
 /** Check what the customer sent and work out the order's fields. */
 async function prepareOrder(input: OrderInput, linkRequired: boolean, allowPaused = false) {
   const found = await findActivePackage(input.gameId, input.packageId);
@@ -288,11 +348,19 @@ export async function adminRevealSecrets(userId: string, id: string) {
 
 export async function createOrder(userId: string, input: OrderInput, test = false) {
   if (test) await requireAdmin(userId);
+  if (input.razerLink && (await razerLinkInUse(userId, [input.razerLink]))) return { ok: false as const, error: "linkUsed" as const };
   // Slip flow: the customer transfers BEFORE this call, so a game closed in the
   // meantime still gets its order (left for an admin), never money with no record.
   const prepared = await prepareOrder(input, true, true);
   if (!prepared.ok) return prepared;
   const id = await insertWebOrder(userId, input, prepared, null);
+  // Money was sent before this call, so a lost link race never drops the order: an admin checks.
+  if (input.razerLink && !(await claimRazerLinks(userId, id, [input.razerLink]))) {
+    const sql = await getSql();
+    await sql`
+      update orders set admin_note = coalesce(admin_note || ' / ', '') || ${"ลิงก์ Razer ซ้ำกับออเดอร์อื่น ตรวจก่อนเติม"}, updated_at = now()
+      where id = ${id}`;
+  }
   if (test) await markTest(id, "ข้ามการจ่ายเงินตอนสั่ง");
   else if (prepared.found.game.paused) {
     const sql = await getSql();
@@ -360,15 +428,17 @@ export async function adminCreateTestOrder(userId: string, gameId: string, packa
 /**
  * Automatic payment (PlernPay): the order is made BEFORE paying, with a QR for
  * the price + random satang. PlernPay sees that exact amount arrive in the bank.
- * Link games send their Razer link after paying (setOrderLink).
+ * Link games bring their Razer link with them (step 2 comes before paying since 2026-12-21).
  */
 const MAX_LIVE_QR = 3;
 
 export async function startAutoOrder(userId: string, input: OrderInput) {
   const { createTopup, plernPayConfigured } = await import("./plernpay.server");
   if (!plernPayConfigured()) return { ok: false as const, error: "off" as const };
-  const prepared = await prepareOrder(input, false);
+  // Link games: the link comes first now (owner 2026-12-21), so the QR is never made without it.
+  const prepared = await prepareOrder(input, true);
   if (!prepared.ok) return prepared;
+  if (input.razerLink && (await razerLinkInUse(userId, [input.razerLink]))) return { ok: false as const, error: "linkUsed" as const };
   // At most MAX_LIVE_QR unpaid PlernPay QRs per buyer at once (security review 2026-12-21:
   // guest checkout made extra buyers cheap, and every live QR is polled at PlernPay, whose
   // limit is shop-wide). A real customer finishes or lets one expire first.
@@ -378,22 +448,31 @@ export async function startAutoOrder(userId: string, input: OrderInput) {
   if (Number(live[0]?.n ?? 0) >= MAX_LIVE_QR) return { ok: false as const, error: "busy" as const };
   const topup = await createTopup(prepared.found.pack.price, `${prepared.found.game.name} ${prepared.found.pack.label}`);
   if (!topup) return { ok: false as const, error: "pay" as const };
-  return { ok: true as const, id: await insertWebOrder(userId, input, prepared, topup) };
+  const id = await insertWebOrder(userId, input, prepared, topup);
+  if (input.razerLink && !(await claimRazerLinks(userId, id, [input.razerLink]))) {
+    await dropRaceOrder(id);
+    return { ok: false as const, error: "linkUsed" as const };
+  }
+  return { ok: true as const, id };
 }
 
 /**
  * Pay with R coin (owner 2026-12-11): the order is made and paid in one go, no
- * QR and no slip. Link games send their Razer link next (setOrderLink), like
- * after PlernPay. The balance is checked first so a short wallet makes no order.
+ * QR and no slip. Link games bring their Razer link (asked before paying). The balance is checked first so a short wallet makes no order.
  */
 export async function startCoinOrder(userId: string, input: OrderInput) {
-  const prepared = await prepareOrder(input, false);
+  const prepared = await prepareOrder(input, true);
   if (!prepared.ok) return prepared;
+  if (input.razerLink && (await razerLinkInUse(userId, [input.razerLink]))) return { ok: false as const, error: "linkUsed" as const };
   const { walletBalance } = await import("./coins.server");
   const balance = await walletBalance(await getSql(), userId);
   const price = prepared.found.pack.price;
   if (balance < price) return { ok: false as const, error: "coins" as const, balance, price };
   const id = await insertWebOrder(userId, input, prepared, null);
+  if (input.razerLink && !(await claimRazerLinks(userId, id, [input.razerLink]))) {
+    await dropRaceOrder(id);
+    return { ok: false as const, error: "linkUsed" as const };
+  }
   return finishCoinOrder(userId, id);
 }
 
@@ -406,13 +485,24 @@ export async function payExistingWithCoins(userId: string, id: string) {
   if (await anyGamePaused(orderGameIds(row))) return { ok: false as const, error: "paused" as const };
   // The money may have arrived by QR a moment ago: count that instead of taking coins too.
   if (row.pay_ref) {
+    // Short wallet: say so before touching the QR, so the customer can still pay it.
+    const { walletBalance } = await import("./coins.server");
+    const balance = await walletBalance(sql, userId);
+    const price = Number(row.price);
+    if (balance < price) return { ok: false as const, error: "coins" as const, balance, price };
     // Close the QR first, then look once more: money that arrived counts instead of coins.
     const { cancelTopup, topupState } = await import("./plernpay.server");
     await cancelTopup(row.pay_ref).catch(() => undefined);
-    if ((await topupState(row.pay_ref)) === "confirmed") {
+    const state = await topupState(row.pay_ref);
+    if (state === "confirmed") {
       await markPaid(sql, row);
       return { ok: true as const, id, balance: null };
     }
+    // The QR is (being) cancelled: never leave it on screen as if it could still be paid.
+    await sql`update orders set pay_expires_at = least(pay_expires_at, now()) where id = ${id}`;
+    // Take coins only once PlernPay says the QR is closed. "pending" (cancel didn't go through),
+    // "failed" or no answer: a transfer may still land, so coins too could charge twice.
+    if (state !== "cancelled" && state !== "expired") return { ok: false as const, error: "pay" as const };
     return finishCoinOrder(userId, id);
   }
   return finishCoinOrder(userId, id);
@@ -441,7 +531,13 @@ async function finishCoinOrder(userId: string, id: string) {
 /** Link games on automatic payment: the customer adds the Razer link after paying. */
 export async function setOrderLink(userId: string, id: string, link: string) {
   if (!link) return { ok: false as const, error: "link" as const };
+  if (await razerLinkInUse(userId, [link], id)) return { ok: false as const, error: "linkUsed" as const };
   const sql = await getSql();
+  const mine = await sql<{ id: string }>`
+    select id from orders
+    where id = ${id} and user_id = ${userId} and status in ('pending', 'slip_ok') and razer_link is null`;
+  if (!mine.length) return { ok: false as const, error: "closed" as const };
+  if (!(await claimRazerLinks(userId, id, [link]))) return { ok: false as const, error: "linkUsed" as const };
   const rows = await sql<{ id: string }>`
     update orders set razer_link = ${link}, updated_at = now()
     where id = ${id} and user_id = ${userId} and status in ('pending', 'slip_ok') and razer_link is null
@@ -469,7 +565,11 @@ export async function renewPayment(userId: string, id: string) {
   if (await anyGamePaused(orderGameIds(row))) return { ok: false as const, error: "paused" as const };
   await cancelTopup(row.pay_ref);
   const topup = await createTopup(Number(row.price), `${row.game_name ?? row.game_id} ${row.package_label}`);
-  if (!topup) return { ok: false as const, error: "pay" as const };
+  if (!topup) {
+    // The old QR is cancelled at PlernPay: never leave it on screen as if it could be paid.
+    await sql`update orders set pay_expires_at = least(pay_expires_at, now()), updated_at = now() where id = ${id}`;
+    return { ok: false as const, error: "pay" as const };
+  }
   await sql`
     update orders set pay_ref = ${topup.ref}, pay_amount = ${topup.amount}, pay_qr = ${topup.qr},
       pay_expires_at = ${topup.expiresAt}, pay_checked_at = null, updated_at = now()
@@ -504,7 +604,7 @@ async function markPaid(sql: Sql, row: Row) {
 }
 
 /** Ask PlernPay whether the money arrived (at most every 10 s per order). */
-async function refreshPayment(sql: Sql, row: Row) {
+async function refreshPayment(sql: Sql, row: Row, quiet = false) {
   if (row.status !== "pending" || !row.pay_ref || row.paid_at) return false;
   const claimed = await sql<{ id: string }>`
     update orders set pay_checked_at = now()
@@ -513,9 +613,31 @@ async function refreshPayment(sql: Sql, row: Row) {
   `;
   if (!claimed.length) return false;
   const { topupState } = await import("./plernpay.server");
-  if ((await topupState(row.pay_ref)) !== "confirmed") return false;
+  if ((await topupState(row.pay_ref, quiet)) !== "confirmed") return false;
   await markPaid(sql, row);
   return true;
+}
+
+/**
+ * Background check (Cloudflare Cron, hourly at :37, its own run so it can't use up the other jobs'
+ * request budget; audit 2026-12-21): ask PlernPay about unpaid QRs that expired in the last 2 hours, so a payment counts even when the customer closed the page. Hourly, not
+ * every few minutes: Neon's free plan would never sleep (100 CU-hours a month). While the page is
+ * open it polls every few seconds, and reopening the pay step resumes the same order.
+ */
+export async function refreshPendingPayments() {
+  const sql = await getSql();
+  const rows = await sql<Row>`
+    select * from orders
+    where status = 'pending' and pay_ref is not null and paid_at is null
+      -- live QRs are polled by the open page; this catches the ones nobody is watching any more
+      and pay_expires_at < now() - interval '2 minutes'
+      and pay_expires_at > now() - interval '2 hours' and created_at > now() - interval '1 day'
+    order by pay_checked_at nulls first, created_at desc limit 6`;
+  let paid = 0;
+  for (const row of rows) if (await refreshPayment(sql, row, true).catch(() => false)) paid++;
+  const { refreshPendingTopups } = await import("./wallet.server");
+  const wallet = await refreshPendingTopups();
+  return { checked: rows.length, paid, wallet };
 }
 
 export type CartInput = {
@@ -581,8 +703,9 @@ export async function createCartOrder(userId: string, input: CartInput, payWith:
     const balance = await walletBalance(await getSql(), userId);
     if (balance < total) return { ok: false as const, error: "coins" as const, balance, price: total };
   } else if (plernPayConfigured()) {
+    // PlernPay refused (recorded + Discord in plernpay.server): the cart still works with the
+    // shop's own PromptPay QR + slip, like single packs, instead of stopping every sale.
     pay = await createTopup(total, `ตะกร้า ${lines.length} รายการ`);
-    if (!pay) return { ok: false as const, error: "pay" as const };
   }
 
   const sql = await getSql();
@@ -629,7 +752,10 @@ export async function setCartLinks(userId: string, id: string, links: string[][]
     return { ok: false as const, error: "link" as const };
   }
   const all = items.flatMap((line) => line.links);
-  if (new Set(all).size !== all.length) return { ok: false as const, error: "same" as const };
+  if (new Set(all.map(razerLinkToken)).size !== all.length) return { ok: false as const, error: "same" as const };
+  if (await razerLinkInUse(userId, all, id)) return { ok: false as const, error: "linkUsed" as const };
+  if (row.razer_link) return { ok: true as const };
+  if (!(await claimRazerLinks(userId, id, all))) return { ok: false as const, error: "linkUsed" as const };
   const summary = items.map((l) => ({
     label: `${l.gameName} · ${l.packageLabel} ×${l.qty}`,
     value: l.fields ? l.fields.map((f) => f.value).join(" · ") : l.links.join("\n"),

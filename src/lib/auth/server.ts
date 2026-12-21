@@ -32,6 +32,7 @@
 import { betterAuth } from "better-auth";
 import { anonymous, bearer, genericOAuth, twoFactor } from "better-auth/plugins";
 import { GUEST_EMAIL_DOMAIN } from "./guest.server";
+import { googleTwoFactor } from "./google-2fa.server";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { createHash, randomBytes } from "node:crypto";
@@ -340,6 +341,9 @@ export const auth = betterAuth({
       "/request-password-reset": { window: 900, max: 3 },
       "/send-verification-email": { window: 900, max: 3 },
       "/reset-password": { window: 600, max: 10 },
+      // Google step-up routes (google-2fa.server.ts): each one writes 2FA / password rows.
+      "/two-factor/enable-google": { window: 900, max: 5 },
+      "/password/set-google": { window: 900, max: 5 },
     },
   },
 
@@ -375,6 +379,8 @@ export const auth = betterAuth({
     // email + password. Turned on per account in /profile (needs the password).
     // Google sign-ins are protected by Google's own 2-step check.
     twoFactor({ issuer: "RTS SPACE TOPUP" }),
+    // ...or after a fresh Google sign-in instead of the password (owner 2026-12-21).
+    googleTwoFactor(),
 
     // Guest checkout (plan item 3, 2026-12-21, like Codashop): the pay step makes a
     // guest session ("user".isAnonymous, migration 0038) so a customer can pay without

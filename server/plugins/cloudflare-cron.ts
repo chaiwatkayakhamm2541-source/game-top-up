@@ -4,6 +4,7 @@
  * internet. The request never leaves the Worker: it goes straight to the app
  * with a token that only exists in this Worker's memory (cron-auth.server.ts).
  *
+ *   "37 * * * *" every hour  → unpaid PlernPay QRs that expired unwatched, asked once more (orders + R coin)
  *   "7 * * * *"  every hour  → SuperSix rate, automatic top-up status (+ old game passwords),
  *                             shop health (stuck paid orders / slips / R coin, no game for sale → Discord)
  *   "0 1 * * *"  08:00 BKK   → morning Discord report (+ old game passwords)
@@ -13,6 +14,7 @@ import { useNitroApp as getNitroApp, useNitroHooks as getNitroHooks } from "nitr
 import { internalCronToken } from "../../src/lib/cron-auth.server";
 
 export const CRON_JOBS: Record<string, string[]> = {
+  "37 * * * *": ["/api/cron/payments"],
   "7 * * * *": ["/api/cron/supplier-rate", "/api/cron/supplier-orders", "/api/cron/shop-health"],
   "0 1 * * *": ["/api/cron/daily-report"],
 };

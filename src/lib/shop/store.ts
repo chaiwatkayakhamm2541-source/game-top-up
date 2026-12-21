@@ -325,6 +325,15 @@ export const adminRemoveAdmin = createServerFn({ method: "POST" })
     });
   });
 
+/** /admin → แดชบอร์ด: PlernPay status + packs at a loss / thin margin (audit 2026-12-21). */
+export const adminPayHealth = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await admin(context.userId);
+    const { payHealth } = await import("./pay-health.server");
+    return payHealth();
+  });
+
 /** Supplier (SuperSix) cost rate sync: status, check now, on/off, acknowledge. */
 export const adminGetRateStatus = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

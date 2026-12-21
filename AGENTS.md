@@ -286,6 +286,23 @@ The grok.com script, Grok PWA middleware and `public/__grok/` were removed 2026-
   ones end with "✗ <error>". Add `auditResult(...)` when you add an admin action that moves
   money, prices or customer data.
 
+## Payment health (owner 2026-12-21: "ไล่เช็คทุกแพ็คและการชำระเงิน ... ทำให้เป็นระบบอัตโนมัติ")
+
+- Every PlernPay QR create (ok / refused / network) and failed status read goes to `pay_events`
+  (migration 0040, kept 30 days); a refused QR also posts to Discord (at most once per 30 min).
+  `plernPayHint(code)` turns the code into Thai advice (1012 = no credit, 1022 = bot not linked).
+- /admin → แดชบอร์ด starts with "สถานะระบบจ่ายเงิน" (`PayHealthCard`, `payHealth()` in
+  `pay-health.server.ts`): PlernPay last OK / last error, packs sold below cost and under 2 % margin.
+  The hourly shop-health cron adds the same failures and loss packs (names only, no costs) to Discord.
+- `/api/cron/payments` (own Cloudflare cron `37 * * * *`) checks expired, unpaid PlernPay QRs
+  (orders max 6, R coin top-ups max 3 per run) so a customer who closed the page is still paid.
+  Not more often: Neon free plan compute hours.
+- The pay step remembers its order 20 min in sessionStorage (`use-auto-order.ts`), so a reload
+  shows the same QR instead of a new one; reused only while the order is pending and unexpired.
+- Cart checkout falls back to plain PromptPay + slip when PlernPay refuses (no dead end).
+- Paying a pending QR order with R coin: the QR is cancelled first and coins are taken only when
+  PlernPay says cancelled/expired; if it was paid, the order is marked paid instead.
+
 ## Security headers (security review 2026-12-09)
 
 Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-ancestors 'self'`, `x-content-type-options: nosniff` and `referrer-policy: strict-origin-when-cross-origin` (`routeRules["/**"]` in `vite.config.ts`), so no other site can show /admin inside a frame.
@@ -300,3 +317,20 @@ Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-
   the old picture for up to a week.
 - Load animations are short (0.3 s) and no longer use `filter: blur()`.
 - A missing file under those folders gets a plain 404 with `no-store` (`server/middleware/asset-404.ts`), never the week-long cache: otherwise a phone that asks for a new picture before the deployment holding it goes live (migrations run during the build) keeps the broken picture for a week.
+
+## Razer link first + Google step-up (owner 2026-12-21)
+
+- **Link games** (`razer-link-order.tsx`): 1 pack → 2 paste the Razer Gold link → 3 pay → 4 done.
+  The link is checked (`razerLinkProblem` format, `checkRazerLink` = not used on another order) and the
+  customer ticks "the link's pack matches" before the QR is made; kept 2 h in sessionStorage, warned
+  after 15 min. Step 2 has the big "open the game's pay page" button (`games.topup_url`, C9 =
+  `/pay/index`, migration 0041), an 8-step guide (open while no link) and fixes. The check does NOT
+  read the amount inside the link (pay.gold.razer.com isn't reachable from here): admins compare it.
+- **One link = one order**: `razer_link_claims` (migration 0042, token primary key) — every path that
+  stores a link (`createOrder`, `startAutoOrder`, `startCoinOrder`, `setOrderLink`, `setCartLinks`)
+  claims the token in one statement; a lost race rejects the new unpaid order (slip flow: admin note).
+  Lookups are whole-token equality, never a search inside stored links.
+- **Google instead of the password** (`google-2fa.server.ts`): `/two-factor/enable-google` and
+  `/password/set-google` need a Google sign-in < 10 min old (`freshGoogleProof`). 2FA state is read from
+  the DB (never the cookie cache); a verified authenticator is never replaced, and set-google is refused
+  while 2FA is on (else a stolen cookie → password → 2FA off). Both rate-limited 5 / 15 min.

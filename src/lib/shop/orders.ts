@@ -141,6 +141,21 @@ export const payWithCoins = createServerFn({ method: "POST" })
     return orderId ? payExistingWithCoins(context.userId, orderId) : startCoinOrder(context.userId, input);
   });
 
+/**
+ * Step 2 of link games (owner 2026-12-21): is this pasted Razer link usable? Says why not
+ * ("format" / "used") before the customer pays. No sign-in needed yet; limited per IP.
+ */
+export const checkRazerLink = createServerFn({ method: "POST" })
+  .validator((data: unknown) => ({ link: razerLinkOf((data as { link?: unknown })?.link) }))
+  .handler(async ({ data }) => {
+    if (!data.link) return { ok: false as const, error: "format" as const };
+    if (!(await fromIp("link"))) return { ok: false as const, error: "busy" as const };
+    const { razerLinkInUse } = await import("./orders.server");
+    // Before sign-in: only links already paid / sent count (an unpaid try is checked again at paying).
+    const used = await razerLinkInUse(null, [data.link]);
+    return used ? { ok: false as const, error: "used" as const } : { ok: true as const };
+  });
+
 export const setOrderLink = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => {

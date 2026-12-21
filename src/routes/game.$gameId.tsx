@@ -136,8 +136,8 @@ function GamePage() {
         <p className="muted">
           {game.topupUrl
             ? tx(
-                "โอนเงิน → ส่งลิงค์ Razer Gold → แอดมินเติมให้ภายใน 15 นาที",
-                "Pay → send a Razer Gold link → topped up within 15 minutes",
+                "เลือกแพ็ก → วางลิงก์ Razer Gold → โอนเงิน → แอดมินเติมให้ภายใน 15 นาที",
+                "Pick a pack → paste a Razer Gold link → pay → topped up within 15 minutes",
               )
             : game.topupType === "idpass"
               ? tx(

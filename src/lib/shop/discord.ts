@@ -156,6 +156,11 @@ export type HealthReport = {
   stuckSlips: number;
   /** R coin top-ups paid or with a slip, still not credited after STUCK_MINUTES. */
   stuckWallet: number;
+  /** PlernPay refused QRs in the last hour (customers got a plain QR + slip instead). */
+  payFailsHour?: number;
+  payFailText?: string;
+  /** Shown packs sold at or below cost. */
+  lossPacks?: string[];
 };
 
 export const STUCK_MINUTES = 30;
@@ -174,6 +179,12 @@ export function healthAlert(report: HealthReport, siteOrigin: string) {
   }
   if (report.stuckSlips) problems.push(`• สลิปรอแอดมินตรวจเกิน ${STUCK_MINUTES} นาที ${report.stuckSlips} ออเดอร์`);
   if (report.stuckWallet) problems.push(`• เติม R coin รอเกิน ${STUCK_MINUTES} นาที ${report.stuckWallet} รายการ`);
+  if (report.payFailsHour)
+    problems.push(
+      `• PlernPay ไม่ยอมสร้าง QR ${report.payFailsHour} ครั้งในชั่วโมงที่ผ่านมา${report.payFailText ? `: ${report.payFailText}` : ""} (ลูกค้าได้ QR ธรรมดา + ต้องแนบสลิป)`,
+    );
+  if (report.lossPacks?.length)
+    problems.push(`• แพ็กที่ราคาขายไม่คุ้มทุน: ${report.lossPacks.slice(0, 5).join(", ")}${report.lossPacks.length > 5 ? ` และอีก ${report.lossPacks.length - 5}` : ""}`);
   if (!problems.length) return null;
   const adminUrl = siteOrigin ? `${siteOrigin}/admin` : "";
   return {

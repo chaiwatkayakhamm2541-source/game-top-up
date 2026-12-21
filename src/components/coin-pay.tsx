@@ -85,6 +85,15 @@ export function PayMethodPicker({
                 ? tx("เข้าสู่ระบบก่อนจึงจะใช้ R coin ได้", "Sign in to pay with R coin.")
               : r.error === "maintenance"
                 ? tx("ร้านกำลังปรับปรุง ยังสั่งซื้อไม่ได้", "The shop is under maintenance.")
+              : r.error === "linkUsed"
+                ? tx("ลิงก์ Razer นี้มีออเดอร์อื่นใช้ไปแล้ว กลับไปขั้นที่ 2 สร้างลิงก์ใหม่", "This Razer link is already on another order. Go back to step 2 and make a new one.")
+              : r.error === "link"
+                ? tx("ยังไม่มีลิงก์ Razer กลับไปวางลิงก์ในขั้นที่ 2", "No Razer link yet. Paste it in step 2.")
+              : r.error === "pay"
+                ? tx(
+                    "ยังยืนยันกับธนาคารไม่ได้ว่า QR นี้ยังไม่ถูกจ่าย จึงยังไม่หัก R coin (กันจ่ายซ้ำ) ถ้าโอนไปแล้วไม่ต้องทำอะไร รอสักครู่ ถ้ายังไม่โอน ลองกดอีกครั้งใน 1 นาที",
+                    "We couldn't confirm this QR is unpaid yet, so no R coin was taken (to avoid paying twice). If you already transferred, just wait; otherwise try again in a minute.",
+                  )
                 : tx("จ่ายด้วย R coin ไม่สำเร็จ ลองอีกครั้ง", "Couldn't pay with R coin. Try again."),
       );
     } catch {

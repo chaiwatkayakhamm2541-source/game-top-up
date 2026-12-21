@@ -59,3 +59,24 @@ test("hourly health check lists stuck orders and a shop with nothing to sell", a
   assert.equal(body.embeds[0].url, "https://s.example/admin");
   assert.deepEqual(body.allowed_mentions.parse, []);
 });
+
+test("hourly health check reports PlernPay refusals and packs sold below cost", async () => {
+  const { healthAlert } = await import("./discord.ts");
+  const body = healthAlert(
+    {
+      sellableGames: 1,
+      stuckPaid: [],
+      stuckSlips: 0,
+      stuckWallet: 0,
+      payFailsHour: 3,
+      payFailText: "1012 Insufficient balance → เครดิต PlernPay ไม่พอ เติมเครดิตก่อน",
+      lossPacks: ["Conquest 328 โทเคน"],
+    },
+    "https://s.example",
+  );
+  assert.ok(body);
+  const text = body.embeds[0].description;
+  assert.match(text, /PlernPay ไม่ยอมสร้าง QR 3 ครั้ง/);
+  assert.match(text, /1012/);
+  assert.match(text, /ราคาขายไม่คุ้มทุน: Conquest 328/);
+});

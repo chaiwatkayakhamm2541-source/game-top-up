@@ -76,7 +76,9 @@ function CartPage() {
   const linkCount = lines.filter((l) => l.game.topupUrl).reduce((sum, l) => sum + l.qty, 0);
 
   const valuesOf = (game: Game) => values[game.id] ?? gameFields(game).map(() => "");
-  const filled = uidGames.every((game) => checkFieldValues(gameFields(game), valuesOf(game)) !== null);
+  const filled = uidGames.every(
+    (game) => checkFieldValues(gameFields(game), valuesOf(game)) !== null,
+  );
   // Outside open hours the cart fills up but cannot be paid (owner 2026-12-08).
   const hours = useShopHours();
   // A game switched to "ปิดปรับปรุง" stays in the cart but blocks paying (owner 2026-12-13).
@@ -102,21 +104,22 @@ function CartPage() {
         result.error === "busy"
           ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
           : result.error === "closed"
-          ? tx(CLOSED_TEXT.th, CLOSED_TEXT.en)
-          : result.error === "paused"
-          ? tx(PAUSED_TEXT.th, PAUSED_TEXT.en)
-          : result.error === "secret"
-          ? tx("ตอนนี้รับรหัสผ่านเกมไม่ได้ ทักแชทแอดมินก่อนนะครับ", "We can't take game passwords right now. Please chat with us.")
-          : result.error === "player"
-          ? tx("กรอกข้อมูลไอดีให้ครบทุกเกม", "Fill in the account details for every game")
-          : result.error === "package"
-            ? tx(
-                "มีแพ็กที่ปิดขายไปแล้ว ลองโหลดหน้าใหม่",
-                "A pack is no longer on sale. Reload the page.",
-              )
-            : result.error === "pay"
-              ? tx("สร้าง QR ไม่สำเร็จ ลองอีกครั้ง", "Couldn't make the QR. Try again.")
-              : tx("ตะกร้าว่าง", "Your cart is empty"),
+            ? tx(CLOSED_TEXT.th, CLOSED_TEXT.en)
+            : result.error === "paused"
+              ? tx(PAUSED_TEXT.th, PAUSED_TEXT.en)
+              : result.error === "secret"
+                ? tx(
+                    "ตอนนี้รับรหัสผ่านเกมไม่ได้ ทักแชทแอดมินก่อนนะครับ",
+                    "We can't take game passwords right now. Please chat with us.",
+                  )
+                : result.error === "player"
+                  ? tx("กรอกข้อมูลไอดีให้ครบทุกเกม", "Fill in the account details for every game")
+                  : result.error === "package"
+                    ? tx(
+                        "มีแพ็กที่ปิดขายไปแล้ว ลองโหลดหน้าใหม่",
+                        "A pack is no longer on sale. Reload the page.",
+                      )
+                    : tx("ตะกร้าว่าง", "Your cart is empty"),
       );
     } catch {
       setError(tx("ส่งไม่สำเร็จ ลองอีกครั้ง", "Couldn't send. Try again."));
@@ -150,7 +153,9 @@ function CartPage() {
                     <Link to="/game/$gameId" params={{ gameId: game.id }}>
                       <strong>{game.name}</strong>
                     </Link>
-                    {game.paused ? <span className="paused-chip">🔧 {tx(PAUSED_BADGE.th, PAUSED_BADGE.en)}</span> : null}
+                    {game.paused ? (
+                      <span className="paused-chip">🔧 {tx(PAUSED_BADGE.th, PAUSED_BADGE.en)}</span>
+                    ) : null}
                   </header>
                   {game.paused ? (
                     <p className="paused-note" role="alert">
@@ -206,7 +211,12 @@ function CartPage() {
                             return { ...all, [game.id]: next };
                           });
                         return (
-                          <GameFieldInput key={`${field.label}-${i}`} field={field} value={valuesOf(game)[i]} onChange={set} />
+                          <GameFieldInput
+                            key={`${field.label}-${i}`}
+                            field={field}
+                            value={valuesOf(game)[i]}
+                            onChange={set}
+                          />
                         );
                       })}
                     </div>
@@ -268,7 +278,11 @@ function CartPage() {
                 onPay={async () => {
                   const r = await checkoutCart({
                     data: {
-                      lines: lines.map((l) => ({ gameId: l.game.id, packageId: l.pack.id, qty: l.qty })),
+                      lines: lines.map((l) => ({
+                        gameId: l.game.id,
+                        packageId: l.pack.id,
+                        qty: l.qty,
+                      })),
                       fields: Object.fromEntries(uidGames.map((g) => [g.id, valuesOf(g)])),
                       payWith: "rcoin",
                     },
@@ -282,21 +296,21 @@ function CartPage() {
                 }}
               />
               {method === "rcoin" ? null : (
-              <button
-                type="button"
-                className="btn btn-primary btn-lg"
-                disabled={!ready || busy}
-                onClick={() => void pay()}
-              >
-                {busy
-                  ? tx("กำลังสร้าง QR…", "Making the QR…")
-                  : !hours.open
-                    ? tx("ร้านปิด ชำระได้เมื่อร้านเปิด", "Closed: pay when we open")
-                    : pausedGames.length
-                      ? tx("มีเกมปิดปรับปรุงในตะกร้า", "A game in your cart is closed")
-                    : tx("จ่ายรวม QR เดียว", "Pay all with one QR")}{" "}
-                · <Baht value={total} />
-              </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg"
+                  disabled={!ready || busy}
+                  onClick={() => void pay()}
+                >
+                  {busy
+                    ? tx("กำลังสร้าง QR…", "Making the QR…")
+                    : !hours.open
+                      ? tx("ร้านปิด ชำระได้เมื่อร้านเปิด", "Closed: pay when we open")
+                      : pausedGames.length
+                        ? tx("มีเกมปิดปรับปรุงในตะกร้า", "A game in your cart is closed")
+                        : tx("จ่ายรวม QR เดียว", "Pay all with one QR")}{" "}
+                  · <Baht value={total} />
+                </button>
               )}
             </SignInGate>
             {!filled ? (
@@ -337,11 +351,16 @@ function GuestCheckoutStart() {
           setFailed(!ok);
         }}
       >
-        {busy ? tx("กำลังเตรียม…", "Getting ready…") : tx("สั่งซื้อเลย (ไม่ต้องสมัคร)", "Check out (no sign-up)")}
+        {busy
+          ? tx("กำลังเตรียม…", "Getting ready…")
+          : tx("สั่งซื้อเลย (ไม่ต้องสมัคร)", "Check out (no sign-up)")}
       </button>
       {failed ? (
         <p className="hint">
-          {tx("ตอนนี้สั่งแบบไม่สมัครไม่ได้ เข้าสู่ระบบเพื่อจ่ายต่อ", "Guest checkout is busy right now. Sign in to pay.")}
+          {tx(
+            "ตอนนี้สั่งแบบไม่สมัครไม่ได้ เข้าสู่ระบบเพื่อจ่ายต่อ",
+            "Guest checkout is busy right now. Sign in to pay.",
+          )}
         </p>
       ) : null}
       <LoginLink className="guest-note-link">{tx("หรือเข้าสู่ระบบ", "or sign in")}</LoginLink>
