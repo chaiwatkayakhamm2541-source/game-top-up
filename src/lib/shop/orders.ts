@@ -65,8 +65,8 @@ export const createOrder = createServerFn({ method: "POST" })
       if (why) return { ok: false as const, error: why };
       if (!(await allowAction("order", context.userId)) || !(await fromIp("order"))) return { ok: false as const, error: "busy" as const };
     }
-    const { createOrder: create, isAdminUser } = await import("./orders.server");
-    if (test && !(await isAdminUser(context.userId))) return { ok: false as const, error: "forbidden" as const };
+    const { createOrder: create, requireAdmin } = await import("./orders.server");
+    if (test && !(await requireAdmin(context.userId).then(() => true, () => false))) return { ok: false as const, error: "forbidden" as const };
     return create(context.userId, input, test);
   });
 
@@ -75,8 +75,10 @@ export const adminSkipPayment = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => ({ id: str((data as { id?: unknown })?.id, 32) }))
   .handler(async ({ data, context }) => {
-    const { adminSkipPayment: skip } = await import("./orders.server");
-    return skip(context.userId, data.id);
+    const { adminSkipPayment: skip, requireAdmin } = await import("./orders.server");
+    const email = await requireAdmin(context.userId);
+    const { auditResult } = await import("@/lib/auth/admin-guard.server");
+    return auditResult(email, "skipPayment", data.id, await skip(context.userId, data.id));
   });
 
 /** /admin → ออเดอร์: send a paid test order for one pack. */
@@ -87,8 +89,10 @@ export const adminCreateTestOrder = createServerFn({ method: "POST" })
     return { gameId: str(row.gameId, 64), packageId: str(row.packageId, 64) };
   })
   .handler(async ({ data, context }) => {
-    const { adminCreateTestOrder: create } = await import("./orders.server");
-    return create(context.userId, data.gameId, data.packageId);
+    const { adminCreateTestOrder: create, requireAdmin } = await import("./orders.server");
+    const email = await requireAdmin(context.userId);
+    const { auditResult } = await import("@/lib/auth/admin-guard.server");
+    return auditResult(email, "testOrder", `${data.gameId}/${data.packageId}`, await create(context.userId, data.gameId, data.packageId));
   });
 
 /** Is automatic payment (PlernPay) on? Public: no secrets, just yes/no. */
@@ -274,8 +278,12 @@ export const adminExportCsv = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(orderFilter)
   .handler(async ({ data, context }) => {
-    const { adminExportCsv: run } = await import("./orders.server");
-    return run(context.userId, data);
+    const { adminExportCsv: run, requireAdmin } = await import("./orders.server");
+    const email = await requireAdmin(context.userId);
+    const { auditResult } = await import("@/lib/auth/admin-guard.server");
+    const csv = await run(context.userId, data);
+    await auditResult(email, "exportCsv", JSON.stringify(data).slice(0, 200), null);
+    return csv;
   });
 
 export const adminSalesSummary = createServerFn({ method: "GET" })

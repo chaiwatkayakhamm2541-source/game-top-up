@@ -13,7 +13,7 @@ import { WalletTab } from "@/components/admin/wallet-tab";
 import { ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang, usePageTitle } from "@/lib/i18n";
-import { amIAdmin } from "@/lib/shop/orders";
+import { AdminLockGate, LockNowButton } from "@/components/admin/admin-lock";
 import { adminChatUnread } from "@/lib/chat/chat-fns";
 import { usePoll } from "@/components/chat/chat-bits";
 
@@ -48,33 +48,35 @@ function AdminPage() {
 
 function AdminBody() {
   const { tx } = useLang();
+  const [key, setKey] = useState(0);
+  return (
+    <AdminLockGate
+      key={key}
+      notAdmin={
+        <p className="card">
+          {tx(
+            "บัญชีนี้ไม่ใช่แอดมิน ให้แอดมินเพิ่มอีเมลคุณในแท็บ \"แอดมิน\" หรือใส่ใน ADMIN_EMAILS ของไฟล์ .env",
+            "This account isn't an admin. Ask an admin to add your email, or put it in ADMIN_EMAILS in .env.",
+          )}
+        </p>
+      }
+    >
+      {() => <AdminTools onLocked={() => setKey((k) => k + 1)} />}
+    </AdminLockGate>
+  );
+}
+
+function AdminTools({ onLocked }: { onLocked: () => void }) {
+  const { tx } = useLang();
   const { tab = "orders" } = Route.useSearch();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  useEffect(() => {
-    amIAdmin()
-      .then(setAllowed)
-      .catch(() => setAllowed(false));
-  }, []);
 
   // Unread chats on the แชท tab (checked every 20 s while this page is visible).
   const [unread, setUnread] = useState(0);
   const checkUnread = () => adminChatUnread().then((c) => setUnread(c.unread));
   useEffect(() => {
-    if (allowed) void checkUnread().catch(() => {});
-  }, [allowed]);
-  usePoll(checkUnread, 20000, Boolean(allowed) && tab !== "chat");
-
-  if (allowed === null) return <p className="muted">{tx("กำลังโหลด…", "Loading…")}</p>;
-  if (!allowed)
-    return (
-      <p className="card">
-        {tx(
-          "บัญชีนี้ไม่ใช่แอดมิน ให้แอดมินเพิ่มอีเมลคุณในแท็บ \"แอดมิน\" หรือใส่ใน ADMIN_EMAILS ของไฟล์ .env",
-          "This account isn't an admin. Ask an admin to add your email, or put it in ADMIN_EMAILS in .env.",
-        )}
-      </p>
-    );
-
+    void checkUnread().catch(() => {});
+  }, []);
+  usePoll(checkUnread, 20000, tab !== "chat");
   const tabs: { id: Tab; label: string; badge?: number }[] = [
     { id: "dashboard", label: tx("แดชบอร์ด", "Dashboard") },
     { id: "orders", label: tx("ออเดอร์", "Orders") },
@@ -101,6 +103,7 @@ function AdminBody() {
             {item.badge ? <em className="tab-badge">{item.badge}</em> : null}
           </Link>
         ))}
+        <LockNowButton onLocked={onLocked} />
       </nav>
       <RateChangeBanner />
       {tab === "orders" ? <AdminOrders /> : null}

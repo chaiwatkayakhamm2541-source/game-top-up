@@ -5,7 +5,8 @@ import { isIos, isStandalone, PushToggle, registerChatWorker, useInstall } from 
 import { LoginLink } from "@/components/login-link";
 import { SignInGate } from "@/lib/auth/gates";
 import { useLang } from "@/lib/i18n";
-import { amIAdmin } from "@/lib/shop/orders";
+import { adminAccess } from "@/lib/auth/admin-guard-fns";
+import { AdminLockGate } from "@/components/admin/admin-lock";
 
 /**
  * Admin chat app (owner 2026-12-08): its own installable app (manifest scope
@@ -59,15 +60,15 @@ function ChatAppBody() {
   const { tx } = useLang();
   const { t } = Route.useSearch();
   const navigate = useNavigate();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [allowed, setAllowed] = useState<boolean | "locked" | null>(null);
   const [unread, setUnread] = useState(0);
   const [menu, setMenu] = useState(false);
   const { canPrompt, installed, install } = useInstall();
   const [ios, setIos] = useState(false);
 
   useEffect(() => {
-    amIAdmin()
-      .then(setAllowed)
+    adminAccess()
+      .then((a) => setAllowed(!a.admin ? false : a.lock === "ok" ? true : "locked"))
       .catch(() => setAllowed(false));
     setIos(isIos() && !isStandalone());
     void registerChatWorker()?.catch(() => {});
@@ -98,6 +99,13 @@ function ChatAppBody() {
   const onSelect = useCallback((id: number) => void navigate({ to: "/admin/chat", search: id ? { t: id } : {}, replace: true }), [navigate]);
 
   if (allowed === null) return <p className="chatapp-gate">{tx("กำลังโหลด…", "Loading…")}</p>;
+  if (allowed === "locked") {
+    return (
+      <div className="chatapp-gate chatapp-lock">
+        <AdminLockGate notAdmin={null}>{() => <UnlockedReload onDone={() => setAllowed(true)} />}</AdminLockGate>
+      </div>
+    );
+  }
   if (!allowed) {
     return (
       <div className="chatapp-gate">
@@ -153,4 +161,10 @@ function ChatAppBody() {
       <AdminInbox app initialThread={t ?? 0} onCounts={onCounts} onSelect={onSelect} />
     </>
   );
+}
+
+/** After the 2FA unlock card succeeds: show the inbox. */
+function UnlockedReload({ onDone }: { onDone: () => void }) {
+  useEffect(() => onDone(), [onDone]);
+  return null;
 }

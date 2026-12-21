@@ -5,7 +5,9 @@ import { isDiscordWebhook, orderAlert, type AlertEvent, type AlertOrder } from "
 /** Webhook from /admin → ตั้งค่าร้าน (DB), else DISCORD_WEBHOOK_URL in Vercel. Never sent to customers. */
 export async function discordWebhook(): Promise<string> {
   const sql = await getSql();
-  const rows = await sql<{ value: string }>`select value from shop_settings where key = 'discordWebhook'`;
+  const rows = await sql<{
+    value: string;
+  }>`select value from shop_settings where key = 'discordWebhook'`;
   const url = rows[0]?.value?.trim() || process.env.DISCORD_WEBHOOK_URL?.trim() || "";
   return isDiscordWebhook(url) ? url : "";
 }
@@ -17,7 +19,8 @@ export async function postDiscord(url: string, event: AlertEvent, order: AlertOr
     body: JSON.stringify(orderAlert(event, order, siteOrigin())),
     signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok) throw new Error(`Discord ${response.status} ${(await response.text()).slice(0, 120)}`);
+  if (!response.ok)
+    throw new Error(`Discord ${response.status} ${(await response.text()).slice(0, 120)}`);
 }
 
 type Row = {
@@ -40,7 +43,11 @@ type Row = {
  * Tells the admins' Discord channel that an order needs them. Never throws and
  * never blocks the customer: a failed alert is only logged.
  */
-export async function notifyOrder(id: string, event: Exclude<AlertEvent, "test" | "credit">, extra?: { todo?: string }) {
+export async function notifyOrder(
+  id: string,
+  event: Exclude<AlertEvent, "test" | "credit">,
+  extra?: { todo?: string },
+) {
   try {
     const url = await discordWebhook();
     if (!url) return;
@@ -77,7 +84,10 @@ export async function notifyOrder(id: string, event: Exclude<AlertEvent, "test" 
       todo: extra?.todo,
     });
   } catch (error) {
-    console.error("[notify] discord alert failed", String((error as Error)?.message ?? error).slice(0, 200));
+    console.error(
+      "[notify] discord alert failed",
+      String((error as Error)?.message ?? error).slice(0, 200),
+    );
   }
 }
 
@@ -87,7 +97,13 @@ export async function notifyWallet(id: string, event: "paid" | "slip" | "credite
     const url = await discordWebhook();
     if (!url) return;
     const sql = await getSql();
-    const rows = await sql<{ id: string; amount: string; pay_amount: string | null; paid_at: string | null; credited_amount: string | null }>`
+    const rows = await sql<{
+      id: string;
+      amount: string;
+      pay_amount: string | null;
+      paid_at: string | null;
+      credited_amount: string | null;
+    }>`
       select id, amount, pay_amount, paid_at, credited_amount from wallet_topups where id = ${id}
     `;
     const row = rows[0];
@@ -95,9 +111,13 @@ export async function notifyWallet(id: string, event: "paid" | "slip" | "credite
     if (event === "credited") {
       await postDiscord(url, "paid", {
         id: row.id,
-        lines: [`เติม R coin ${Number(row.credited_amount ?? row.amount).toLocaleString("en-US")} R (เข้าบัญชีลูกค้าแล้ว)`],
+        lines: [
+          `เติม R coin ${Number(row.credited_amount ?? row.amount).toLocaleString("en-US")} R (เข้าบัญชีลูกค้าแล้ว)`,
+        ],
         price: Number(row.credited_amount ?? row.pay_amount ?? row.amount),
-        payment: row.paid_at ? "PlernPay ยืนยันเงินเข้า เติมเหรียญอัตโนมัติแล้ว" : "SlipOK ยืนยันกับธนาคาร เติมเหรียญอัตโนมัติแล้ว",
+        payment: row.paid_at
+          ? "PlernPay ยืนยันเงินเข้า เติมเหรียญอัตโนมัติแล้ว"
+          : "SlipOK ยืนยันกับธนาคาร เติมเหรียญอัตโนมัติแล้ว",
         needsLink: false,
         hasLink: false,
         todo: "ไม่ต้องทำอะไร (ดูรายการใน /admin → เติม R coin)",
@@ -111,10 +131,13 @@ export async function notifyWallet(id: string, event: "paid" | "slip" | "credite
       payment: row.paid_at ? "PlernPay ยืนยันเงินเข้าแล้ว" : "สลิปรอแอดมินตรวจเอง",
       needsLink: false,
       hasLink: false,
-      todo: "เช็กเงินเข้าธนาคาร แล้วกด \"เติมเหรียญให้\" ใน /admin → เติม R coin",
+      todo: 'เช็กเงินเข้าธนาคาร แล้วกด "เติมเหรียญให้" ใน /admin → เติม R coin',
     });
   } catch (error) {
-    console.error("[notify] wallet alert failed", String((error as Error)?.message ?? error).slice(0, 200));
+    console.error(
+      "[notify] wallet alert failed",
+      String((error as Error)?.message ?? error).slice(0, 200),
+    );
   }
 }
 
@@ -138,17 +161,23 @@ export async function notifySupplierCredit(balance: number, min: number, urgent:
     }
     await postDiscord(url, "credit", {
       id: "SuperSix",
-      lines: [`เครดิตเหลือ ฿${balance.toLocaleString("en-US", { maximumFractionDigits: 2 })}`, `แจ้งเตือนเมื่อต่ำกว่า ฿${min.toLocaleString("en-US")}`],
+      lines: [
+        `เครดิตเหลือ ฿${balance.toLocaleString("en-US", { maximumFractionDigits: 2 })}`,
+        `แจ้งเตือนเมื่อต่ำกว่า ฿${min.toLocaleString("en-US")}`,
+      ],
       price: balance,
       payment: urgent ? "มีออเดอร์รอเครดิตอยู่" : "-",
       needsLink: false,
       hasLink: false,
       todo: urgent
-        ? "เติมเครดิต SuperSix แล้วกด \"ส่งใหม่\" ที่ออเดอร์ใน /admin (หรือเติมเอง)"
+        ? 'เติมเครดิต SuperSix แล้วกด "ส่งใหม่" ที่ออเดอร์ใน /admin (หรือเติมเอง)'
         : "เติมเครดิต SuperSix ก่อนหมด ไม่งั้นออเดอร์จะตกมาให้แอดมินเติมเอง",
     });
   } catch (error) {
-    console.error("[notify] credit alert failed", String((error as Error)?.message ?? error).slice(0, 200));
+    console.error(
+      "[notify] credit alert failed",
+      String((error as Error)?.message ?? error).slice(0, 200),
+    );
   }
 }
 
@@ -162,7 +191,12 @@ export async function sendDailyReport(): Promise<{ ok: boolean; note?: string }>
     const summary = await salesSummary();
     const pick = (key: string) => {
       const t = summary.ranges.find((r) => r.key === key)?.totals;
-      return { orders: t?.orders ?? 0, sales: t?.sales ?? 0, profit: t?.profit ?? 0, missingCost: t?.missingCost ?? 0 };
+      return {
+        orders: t?.orders ?? 0,
+        sales: t?.sales ?? 0,
+        profit: t?.profit ?? 0,
+        missingCost: t?.missingCost ?? 0,
+      };
     };
     const sql = await getSql();
     const open = await sql<{ to_top_up: number; slips: number; wallet: number }>`
@@ -182,7 +216,9 @@ export async function sendDailyReport(): Promise<{ ok: boolean; note?: string }>
         toTopUp: Number(counts.to_top_up),
         slipsToCheck: Number(counts.slips),
         walletWaiting: Number(counts.wallet),
-        topPackages: summary.topPackages.slice(0, 3).map((p) => ({ label: p.label, gameName: p.gameName, count: p.count })),
+        topPackages: summary.topPackages
+          .slice(0, 3)
+          .map((p) => ({ label: p.label, gameName: p.gameName, count: p.count })),
       },
       siteOrigin(),
     );
@@ -195,7 +231,10 @@ export async function sendDailyReport(): Promise<{ ok: boolean; note?: string }>
     if (!response.ok) return { ok: false, note: `discord ${response.status}` };
     return { ok: true };
   } catch (error) {
-    console.error("[notify] daily report failed", String((error as Error)?.message ?? error).slice(0, 200));
+    console.error(
+      "[notify] daily report failed",
+      String((error as Error)?.message ?? error).slice(0, 200),
+    );
     return { ok: false, note: "failed" };
   }
 }
@@ -206,7 +245,12 @@ export async function sendDailyReport(): Promise<{ ok: boolean; note?: string }>
  * needs an admin; the same problem is posted again every hour until it is fixed (for up to
  * 3 days, so an abandoned order doesn't ping forever).
  */
-export async function checkShopHealth(): Promise<{ ok: boolean; problems: number; sent: boolean; note?: string }> {
+export async function checkShopHealth(): Promise<{
+  ok: boolean;
+  problems: number;
+  sent: boolean;
+  note?: string;
+}> {
   const { healthAlert, STUCK_MINUTES } = await import("./discord");
   const sql = await getSql();
   const [games, paid, counts] = await Promise.all([
@@ -256,7 +300,29 @@ export async function checkShopHealth(): Promise<{ ok: boolean; problems: number
     });
     return { ok: response.ok, problems, sent: response.ok };
   } catch (error) {
-    console.error("[health] discord failed", String((error as Error)?.message ?? error).slice(0, 120));
+    console.error(
+      "[health] discord failed",
+      String((error as Error)?.message ?? error).slice(0, 120),
+    );
     return { ok: false, problems, sent: false };
+  }
+}
+
+/** Admin security alert (wrong 2FA codes on /admin). Email + IP only, never the code. Never throws. */
+export async function notifyAdminSecurity(text: string) {
+  try {
+    const url = await discordWebhook();
+    if (!url) return;
+    await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        content: `🔐 ${text}`.slice(0, 1900),
+        allowed_mentions: { parse: [] },
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (error) {
+    console.error("[admin-security] alert failed", error);
   }
 }

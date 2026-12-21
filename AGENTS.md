@@ -265,6 +265,27 @@ The grok.com script, Grok PWA middleware and `public/__grok/` were removed 2026-
   through sRGB, which lifts small values a lot: keep twilight/night tints tiny (0.01-0.05) or they
   show as a wide brown band. Use `x*x`, not `pow(negative, 2.0)`.
 
+## Admin look + admin 2FA lock (owner 2026-12-21: "หลังบ้านออกแบบให้เหมือนหน้าบ้าน ... ความปลอดภัยของบัญชีแอดมินต้องมี")
+
+- **Look**: /admin uses the shop's HUD style ("Admin = shop look" block at the end of `src/styles.css`):
+  slanted glass tabs, HUD cards with ice corner brackets, white active chips. Settings has a sticky
+  jump row to each section (`section-jump.tsx`); its save bar floats and is opaque.
+- **2FA step-up**: on the live shop every admin session must type a 6-digit authenticator code
+  every 12 h (`ADMIN_UNLOCK_HOURS`) before any admin tool works; Google sign-in skips Better Auth's
+  2FA prompt, so it is checked per session (`admin_unlocks`, migration 0039, tied to the session
+  AND the `twoFactor` row, so turning 2FA off/on ends old unlocks). `requireAdmin` throws
+  `AdminNeeds2FA` / `AdminLocked`; the order page counts an admin as admin only once unlocked.
+  Accounts without 2FA see "ไปตั้ง 2FA ที่โปรไฟล์". 5 tries / 15 min + 15 / day, fails closed;
+  a code works once (`admin_totp_used`); each wrong code posts to the Discord webhook.
+  "🔒 ล็อกหลังร้าน" locks now; the แอดมิน tab shows devices signed in + "ออกจากระบบเครื่องอื่นทั้งหมด".
+  `ADMIN_2FA=off` (Cloudflare variable) = emergency switch (red banner while off on the live
+  shop); `ADMIN_2FA=on` tests it locally. Steps for the owner: `docs/cloudflare-deploy.md`.
+- **Admin log** (`admin_audit`, 180 days, แอดมิน tab): settings (PromptPay old → new), games, packs
+  and prices, admins, order status, manual orders, R coin decisions / changes, SuperSix sends,
+  test orders, CSV export, game passwords viewed, unlocks. Written after the action; refused
+  ones end with "✗ <error>". Add `auditResult(...)` when you add an admin action that moves
+  money, prices or customer data.
+
 ## Security headers (security review 2026-12-09)
 
 Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-ancestors 'self'`, `x-content-type-options: nosniff` and `referrer-policy: strict-origin-when-cross-origin` (`routeRules["/**"]` in `vite.config.ts`), so no other site can show /admin inside a frame.

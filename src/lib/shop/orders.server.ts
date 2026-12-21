@@ -150,9 +150,16 @@ export async function isAdminUser(userId: string) {
   return isAdminEmail(await adminCandidateEmail(userId));
 }
 
+/**
+ * Every admin tool goes through here: a confirmed admin email AND (live shop) a session
+ * unlocked with a 2FA code (`admin-guard.server.ts`, owner 2026-12-21).
+ */
 export async function requireAdmin(userId: string) {
   const email = await adminCandidateEmail(userId);
   if (!(await isAdminEmail(email))) throw new Error("Forbidden");
+  const { adminLockState } = await import("@/lib/auth/admin-guard.server");
+  const lock = await adminLockState(userId);
+  if (lock !== "ok") throw new Error(lock === "need2fa" ? "AdminNeeds2FA" : "AdminLocked");
   return email as string;
 }
 
@@ -274,6 +281,7 @@ async function keepSecrets(sql: Sql, id: string, secrets: SecretEntry[]) {
 /** /admin → ออเดอร์ → "ดูรหัสผ่าน": the order's passwords, admins only, each look counted. */
 export async function adminRevealSecrets(userId: string, id: string) {
   const email = await requireAdmin(userId);
+  await (await import("@/lib/auth/admin-guard.server")).auditAdmin(email, "revealPassword", id);
   const sql = await getSql();
   return revealSecrets(sql, id, email);
 }
@@ -656,10 +664,16 @@ export type ManualOrderInput = {
   bonusCredit: boolean;
 };
 
-/** Admin records an order that came in through LINE, Discord or the shop. */
 export async function adminCreateOrder(userId: string, input: ManualOrderInput) {
   const email = await requireAdmin(userId);
-  const found = await findActivePackage(input.gameId, input.packageId, true);
+  const result = await adminCreateOrderRun(email, userId, input);
+  const { auditResult } = await import("@/lib/auth/admin-guard.server");
+  return auditResult(email, "createOrder", `${input.channel} ${input.gameId}/${input.packageId} x${input.quantity}${input.done ? " done" : ""}`, result);
+}
+
+/** Admin records an order that came in through LINE, Discord or the shop. */
+async function adminCreateOrderRun(email: string, userId: string, input: ManualOrderInput) {
+    const found = await findActivePackage(input.gameId, input.packageId, true);
   if (!found) return { ok: false as const, error: "package" as const };
   if (input.done && !input.bankChecked) return { ok: false as const, error: "bank" as const };
   const unitPrice = input.unitPrice ?? found.pack.price;
@@ -684,7 +698,11 @@ export async function getOrderView(userId: string, id: string): Promise<OrderVie
   const sql = await getSql();
   let rows = await sql<Row>`select * from orders where id = ${id}`;
   if (!rows[0]) return null;
-  const admin = await isAdminUser(userId);
+  // An admin's session counts as admin here only once unlocked (2FA step-up), so a
+  // stolen cookie can't read other customers' orders by walking order numbers.
+  const admin =
+    (await isAdminUser(userId)) &&
+    (await (await import("@/lib/auth/admin-guard.server")).adminLockState(userId)) === "ok";
   if (rows[0].user_id !== userId && !admin) return null;
   if (await refreshPayment(sql, rows[0])) rows = await sql<Row>`select * from orders where id = ${id}`;
   // Supplier still topping up: ask it (at most every 15 s per order).
@@ -873,14 +891,21 @@ export async function adminListOrders(userId: string, filter: OrderFilter) {
   return queryOrders(filter, 300);
 }
 
-export async function adminSetStatus(
+export async function adminSetStatus(userId: string, id: string, status: OrderStatus, note: string, bankChecked: boolean) {
+  const email = await requireAdmin(userId);
+  const result = await adminSetStatusRun(email, userId, id, status, note, bankChecked);
+  const { auditResult } = await import("@/lib/auth/admin-guard.server");
+  return auditResult(email, "orderStatus", `${id} → ${status}${bankChecked ? " (bank ✓)" : ""}`, result);
+}
+
+async function adminSetStatusRun(
+  email: string,
   userId: string,
   id: string,
   status: OrderStatus,
   note: string,
   bankChecked: boolean,
 ) {
-  const email = await requireAdmin(userId);
   const sql = await getSql();
   // Slips can be faked: "done" requires the admin to confirm the money is in the bank.
   // Test orders (no money) may skip that step.
