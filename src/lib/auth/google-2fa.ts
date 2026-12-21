@@ -7,23 +7,46 @@ export type StepUpPurpose = "2fa" | "password";
 export const STEP_UP_PURPOSES: readonly StepUpPurpose[] = ["2fa", "password"];
 
 /**
- * Pure rule, tested: did Google confirm this person AFTER this session asked for it?
- * `startedAt` = when this signed-in session pressed "confirm with Google" (a row only it
- * can make); `googleUpdatedAt` = the account's Google row, rewritten by Better Auth every
- * time a Google OAuth for this account completes (link or sign-in). Both within the window,
- * and Google after the start.
+ * Pure rule, tested: the step-up row this session made was proven by ITS OWN Google round
+ * (`provenAt`, set by the OAuth callback for that row's state), and is still within the window.
  */
 export function googleStepUpProven(
   now: number,
-  startedAt: Date | string | null | undefined,
-  googleUpdatedAt: Date | string | null | undefined,
+  createdAt: Date | string | null | undefined,
+  provenAt: Date | string | null | undefined,
 ) {
-  if (!startedAt || !googleUpdatedAt) return false;
-  const start = new Date(startedAt).getTime();
-  const google = new Date(googleUpdatedAt).getTime();
-  if (!Number.isFinite(start) || !Number.isFinite(google)) return false;
-  const limit = FRESH_MINUTES * 60_000;
-  return now - start <= limit && google >= start && google <= now + 60_000;
+  if (!createdAt || !provenAt) return false;
+  const made = new Date(createdAt).getTime();
+  const proven = new Date(provenAt).getTime();
+  if (!Number.isFinite(made) || !Number.isFinite(proven)) return false;
+  return now - made <= FRESH_MINUTES * 60_000 && proven >= made && proven <= now + 60_000;
+}
+
+/** The OAuth `state` inside the Google sign-in URL that Better Auth made ("" when none). */
+export function oauthStateOf(url: unknown) {
+  if (typeof url !== "string") return "";
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname !== "accounts.google.com") return "";
+    return parsed.searchParams.get("state") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Did the OAuth callback succeed? It redirects to the callback URL on success and to the error
+ * URL (ours carries `google=failed`, Better Auth adds `error=`) otherwise.
+ */
+export function callbackSucceeded(location: string | null | undefined) {
+  if (!location) return false;
+  try {
+    const url = new URL(location, "https://shop.invalid");
+    if (url.searchParams.has("error") || url.searchParams.get("google") === "failed") return false;
+    return url.pathname === "/profile";
+  } catch {
+    return false;
+  }
 }
 
 /** Drop a "#fragment": Better Auth refuses callback URLs that carry one (the owner was left

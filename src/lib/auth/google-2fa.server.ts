@@ -6,9 +6,11 @@
  * /google-step-up/start (a row bound to THIS session), then LINKS Google to the signed-in
  * account (`confirmWithGoogle` → `authClient.linkSocial`): no sign-out, so the session stays
  * even if Google is cancelled. Better Auth's link callback refuses another person's Google
- * (the email must match; a Google account linked to someone else is refused) and rewrites
- * the account's Google row. Proof = that row was rewritten after this session's start row,
- * within FRESH_MINUTES (`googleStepUpProven`); the start row is used once.
+ * (the email must match; a Google account linked to someone else is refused). Proof: the
+ * after-hooks bind the row to the OAuth `state` of this session's link URL and mark it
+ * `proven_at` only when THAT round's callback succeeds (security review 2026-12-21: a Google
+ * sign-in on another device, or an account row rewritten some other way, never counts).
+ * Used once, within FRESH_MINUTES (`googleStepUpProven`).
  *
  *   - 2FA state is read from the DATABASE, never the session cookie cache (up to 5 min old),
  *     so a working authenticator (a verified row) is never replaced;
@@ -19,12 +21,23 @@
  * The setup mirrors better-auth 1.6 `twoFactor().enableTwoFactor` (secret + backup codes,
  * encrypted with the auth secret).
  */
-import { APIError, createAuthEndpoint, sessionMiddleware } from "better-auth/api";
+import {
+  APIError,
+  createAuthEndpoint,
+  createAuthMiddleware,
+  sessionMiddleware,
+} from "better-auth/api";
 import { generateRandomString, symmetricEncrypt } from "better-auth/crypto";
 import { createOTP } from "@better-auth/utils/otp";
 import type { BetterAuthPlugin } from "better-auth";
 import { getSql } from "@/lib/db";
-import { googleStepUpProven, STEP_UP_PURPOSES, type StepUpPurpose } from "./google-2fa";
+import {
+  callbackSucceeded,
+  googleStepUpProven,
+  oauthStateOf,
+  STEP_UP_PURPOSES,
+  type StepUpPurpose,
+} from "./google-2fa";
 
 const ISSUER = "RTS SPACE TOPUP";
 
@@ -59,31 +72,42 @@ async function twoFactorOn(ctx: Ctx, userId: string) {
 }
 
 /**
- * Use this session's newest start row for `purpose` (deleted either way, so once only) and
- * check that the account's Google row was rewritten after it.
+ * Use this session's newest row for `purpose` that ITS OWN Google round proved (deleted, so once
+ * only). A Google sign-in anywhere else never counts: `proven_at` is set only by the OAuth
+ * callback whose state this session's link request made (hooks below).
  */
 async function stepUpProven(
-  sessionToken: string,
+  sessionId: string,
   userId: string,
   purpose: StepUpPurpose,
   accounts: AccountRow[],
 ) {
-  const google = accounts.filter((a) => a.providerId === "google");
-  if (!google.length) return "NO_GOOGLE" as const;
+  if (!accounts.some((a) => a.providerId === "google")) return "NO_GOOGLE" as const;
   const sql = await getSql();
-  const rows = await sql<{ created_at: string }>`
+  const rows = await sql<{ created_at: string; proven_at: string | null }>`
     delete from google_step_ups
     where id = (
       select id from google_step_ups
-      where session_token = ${sessionToken} and user_id = ${userId} and purpose = ${purpose}
+      where session_id = ${sessionId} and user_id = ${userId} and purpose = ${purpose}
+        and proven_at is not null
       order by created_at desc limit 1)
-    returning created_at`;
-  const started = rows[0]?.created_at;
-  const now = Date.now();
-  return google.some((a) => googleStepUpProven(now, started, a.updatedAt))
+    returning created_at, proven_at`;
+  const row = rows[0];
+  return googleStepUpProven(Date.now(), row?.created_at, row?.proven_at)
     ? ("OK" as const)
     : ("NOT_FRESH" as const);
 }
+
+type HookCtx = {
+  path?: string;
+  params?: Record<string, string | undefined>;
+  query?: Record<string, unknown>;
+  context: {
+    returned?: unknown;
+    responseHeaders?: Headers;
+    session?: { session: { id: string; userId: string } } | null;
+  };
+};
 
 export const googleTwoFactor = () =>
   ({
@@ -101,10 +125,13 @@ export const googleTwoFactor = () =>
           if (!STEP_UP_PURPOSES.includes(purpose as StepUpPurpose))
             throw new APIError("BAD_REQUEST", { message: "PURPOSE" });
           const sql = await getSql();
-          await sql`delete from google_step_ups where user_id = ${user.id} and created_at < now() - interval '1 hour'`;
+          // One live row per session; old rows of anyone go too (cheap, indexed).
           await sql`
-            insert into google_step_ups (id, session_token, user_id, purpose)
-            values (${generateRandomString(24)}, ${session.token}, ${user.id}, ${purpose as string})`;
+            delete from google_step_ups
+            where session_id = ${session.id} or created_at < now() - interval '1 hour'`;
+          await sql`
+            insert into google_step_ups (id, session_id, user_id, purpose)
+            values (${generateRandomString(24)}, ${session.id}, ${user.id}, ${purpose as string})`;
           return ctx.json({ ok: true });
         },
       ),
@@ -121,7 +148,7 @@ export const googleTwoFactor = () =>
           const accounts = (await ctx.context.internalAdapter.findAccounts(
             user.id,
           )) as AccountRow[];
-          const proof = await stepUpProven(session.token, user.id, "2fa", accounts);
+          const proof = await stepUpProven(session.id, user.id, "2fa", accounts);
           if (proof === "NO_GOOGLE") throw new APIError("BAD_REQUEST", { message: "NO_GOOGLE" });
           if (proof !== "OK") throw new APIError("FORBIDDEN", { message: "NOT_FRESH" });
 
@@ -172,7 +199,7 @@ export const googleTwoFactor = () =>
           const accounts = (await ctx.context.internalAdapter.findAccounts(
             user.id,
           )) as AccountRow[];
-          const proof = await stepUpProven(session.token, user.id, "password", accounts);
+          const proof = await stepUpProven(session.id, user.id, "password", accounts);
           if (proof === "NO_GOOGLE") throw new APIError("BAD_REQUEST", { message: "NO_GOOGLE" });
           if (proof !== "OK") throw new APIError("FORBIDDEN", { message: "NOT_FRESH" });
           const hash = await ctx.context.password.hash(next);
@@ -194,5 +221,43 @@ export const googleTwoFactor = () =>
           return ctx.json({ ok: true });
         },
       ),
+    },
+    hooks: {
+      after: [
+        {
+          // The link URL for Google was made for this session: remember its OAuth state on
+          // the session's newest unbound row.
+          matcher: (ctx: HookCtx) => ctx.path === "/link-social",
+          handler: createAuthMiddleware(async (ctx) => {
+            const c = ctx as unknown as HookCtx;
+            const state = oauthStateOf((c.context.returned as { url?: unknown } | undefined)?.url);
+            const sid = c.context.session?.session.id;
+            if (!state || !sid) return;
+            const sql = await getSql();
+            await sql`
+              update google_step_ups set state = ${state}
+              where id = (
+                select id from google_step_ups
+                where session_id = ${sid} and state is null and proven_at is null
+                  and created_at > now() - interval '10 minutes'
+                order by created_at desc limit 1)`;
+          }),
+        },
+        {
+          // That Google round came back and Better Auth linked it (same email, not someone
+          // else's Google): mark the row proven. Any error redirect leaves it unproven.
+          matcher: (ctx: HookCtx) => ctx.path === "/callback/:id" && ctx.params?.id === "google",
+          handler: createAuthMiddleware(async (ctx) => {
+            const c = ctx as unknown as HookCtx;
+            const state = typeof c.query?.state === "string" ? c.query.state : "";
+            if (!state || !callbackSucceeded(c.context.responseHeaders?.get("location"))) return;
+            const sql = await getSql();
+            await sql`
+              update google_step_ups set proven_at = now()
+              where state = ${state} and proven_at is null
+                and created_at > now() - interval '10 minutes'`;
+          }),
+        },
+      ],
     },
   }) satisfies BetterAuthPlugin;

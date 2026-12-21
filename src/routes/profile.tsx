@@ -298,32 +298,64 @@ function Fact({ label, value, tone }: { label: string; value: ReactNode; tone?: 
 }
 
 /**
- * Back from Google with an error (?google=failed&card=…, Better Auth adds &error=…): true once
- * for that card, and the address is cleaned. (Better Auth refuses a callback URL with "#", which
- * is why the card is a query value.) Usually a different Google
- * account (the email must be the account's) or Google was cancelled; still signed in.
+ * Back from Google with an error (?google=failed&card=…, Better Auth adds &error=…): the error
+ * code once for that card (else null), and the address is cleaned. (Better Auth refuses a
+ * callback URL with "#", which is why the card is a query value.) Still signed in either way.
  */
 function takeGoogleFailure(card: "pw" | "2fa") {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") return null;
   const url = new URL(window.location.href);
   if (url.searchParams.get("google") !== "failed" || url.searchParams.get("card") !== card)
-    return false;
-  url.searchParams.delete("google");
-  url.searchParams.delete("card");
-  url.searchParams.delete("error");
+    return null;
+  const code = url.searchParams.get("error") ?? "";
+  for (const key of ["google", "card", "error", "error_description"]) url.searchParams.delete(key);
   window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-  return true;
+  return code;
 }
 
-/** Back from Google: bring the card into view (the return address can't carry "#card"). */
+/** Back from Google: bring the card's message (else the card) into view; the address can't
+ * carry "#card", and on small phones the bottom menu would cover a message at the card's end. */
 function showCard(id: string) {
-  window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "center" }), 300);
+  window.setTimeout(() => {
+    const card = document.getElementById(id);
+    const note = card?.querySelector(".error, .profile-msg, [role=alert]");
+    (note ?? card)?.scrollIntoView({ block: "center" });
+  }, 350);
 }
 
-const GOOGLE_FAILED = {
-  th: "Google ยืนยันไม่สำเร็จ ต้องเลือกบัญชี Google ที่อีเมลตรงกับบัญชีนี้ (ยังเข้าสู่ระบบอยู่ ลองอีกครั้งได้)",
-  en: "Google couldn't confirm. Pick the Google account with this account's email (you're still signed in).",
-};
+/** Thai/English text for Better Auth's OAuth error codes. */
+function googleFailText(code: string, tx: (th: string, en: string) => string) {
+  if (code === "access_denied")
+    return tx(
+      "ยกเลิกที่หน้า Google แล้ว ยังเข้าสู่ระบบอยู่ กดยืนยันใหม่ได้",
+      "Cancelled at Google. You're still signed in.",
+    );
+  if (code === "account_already_linked_to_different_user")
+    return tx(
+      "บัญชี Google นี้ผูกกับบัญชีอื่นของร้านอยู่ เลือก Google ที่ใช้กับบัญชีนี้",
+      "That Google account belongs to another shop account.",
+    );
+  if (code === "email_doesn't_match")
+    return tx(
+      "อีเมล Google ไม่ตรงกับบัญชีนี้ เลือกบัญชี Google ที่อีเมลตรงกัน (ยังเข้าสู่ระบบอยู่)",
+      "That Google email isn't this account's. Pick the matching one (you're still signed in).",
+    );
+  return tx(
+    "Google ยืนยันไม่สำเร็จ ลองอีกครั้ง (ยังเข้าสู่ระบบอยู่)",
+    "Google couldn't confirm. Try again (you're still signed in).",
+  );
+}
+
+/** Safari keeps the page when Back comes from Google: un-stick the "busy" button then. */
+function useResetOnBack(reset: () => void) {
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) reset();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [reset]);
+}
 
 /** Change the password, or get a reset link by email (also sets one for Google-only accounts). */
 function PasswordCard({ profile }: { profile: MyProfile }) {
@@ -332,14 +364,16 @@ function PasswordCard({ profile }: { profile: MyProfile }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState(false);
+  useResetOnBack(useCallback(() => setBusy(false), []));
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   // Back from a fresh Google sign-in (?pw=google): type a new password, no email or old password.
   const [viaGoogle, setViaGoogle] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (takeGoogleFailure("pw")) {
+    const failed = takeGoogleFailure("pw");
+    if (failed !== null) {
       showCard("pf-pw-card");
-      return setMessage({ ok: false, text: tx(GOOGLE_FAILED.th, GOOGLE_FAILED.en) });
+      return setMessage({ ok: false, text: googleFailText(failed, tx) });
     }
     const url = new URL(window.location.href);
     if (url.searchParams.get("pw") !== "google") return;
@@ -568,6 +602,7 @@ function TwoFactorCard({ profile }: { profile: MyProfile }) {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  useResetOnBack(useCallback(() => setBusy(false), []));
   const [error, setError] = useState("");
   const [codes, setCodes] = useState<string[] | null>(null);
   const on = profile.twoFactorEnabled;
@@ -619,10 +654,11 @@ function TwoFactorCard({ profile }: { profile: MyProfile }) {
   const googleTried = useRef(false);
   useEffect(() => {
     if (googleTried.current || on || typeof window === "undefined") return;
-    if (takeGoogleFailure("2fa")) {
+    const failed = takeGoogleFailure("2fa");
+    if (failed !== null) {
       googleTried.current = true;
       showCard("pf-2fa-card");
-      setError(tx(GOOGLE_FAILED.th, GOOGLE_FAILED.en));
+      setError(googleFailText(failed, tx));
       return;
     }
     const url = new URL(window.location.href);

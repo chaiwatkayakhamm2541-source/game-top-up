@@ -60,7 +60,7 @@ for (const view of ["mobile", "desktop-view"] as const) {
 
     // Back from Google with an error (cancelled / other account): still signed in, told why.
     await open(page, "/profile?google=failed&card=2fa&error=email_doesn't_match");
-    await expect(page.locator("#pf-2fa-card")).toContainText("Google ยืนยันไม่สำเร็จ");
+    await expect(page.locator("#pf-2fa-card")).toContainText("อีเมล Google ไม่ตรงกับบัญชีนี้");
     await expect(page.locator("#pf-2fa-card")).toContainText("ยังเข้าสู่ระบบอยู่");
     const after = await page.evaluate(() => fetch("/api/auth/get-session").then((r) => r.json()));
     expect(Boolean(after?.user)).toBe(true);
