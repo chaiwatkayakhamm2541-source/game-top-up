@@ -115,10 +115,10 @@ export function StudioBento() {
           <Nw>{tx("เติมเสร็จ|ใน 15 นาที", "Done in 15 minutes")}</Nw>
         </h2>
         <p>
-          {tx(
-            "จ่ายแล้วระบบเช็กยอดเอง แอดมินเห็นทันทีผ่านแจ้งเตือน มีนาฬิกานับถอยหลังบนหน้าออเดอร์",
+          <Nw>{tx(
+            "จ่ายแล้ว|ระบบ|เช็กยอด|เอง |แอดมิน|เห็น|ทันที|ผ่าน|แจ้งเตือน |มี|นาฬิกา|นับถอยหลัง|บน|หน้า|ออเดอร์",
             "The site checks your payment, the admin is alerted at once, and the order page counts down.",
-          )}
+          )}</Nw>
         </p>
         <div className="ls-meter">
           <i />
@@ -130,33 +130,39 @@ export function StudioBento() {
           <Nw>{tx("ไอดี|ปลอดภัย", "Your account stays safe")}</Nw>
         </h2>
         <p>
-          {tx(
-            "ใช้แค่ UID หรือลิงก์ Razer ถ้าต้องใช้รหัส เราเข้ารหัสและลบทิ้งหลังเติม",
-            "Most games need only a UID or a Razer Gold link. Where a password is needed, it is encrypted and deleted once done.",
-          )}
+          <Nw>{tx(
+            "ใช้แค่ UID |หรือ|ลิงก์ Razer |ถ้า|ต้องใช้|รหัส |เรา|เข้ารหัส|และ|ลบทิ้ง|หลังเติม",
+            "UID or Razer link only. Any password is encrypted, then deleted.",
+          )}</Nw>
         </p>
       </article>
       <article className="ls-card">
         <small>PAY</small>
         <h2>QR PromptPay</h2>
-        <p>{tx("สแกนจ่ายได้ทุกธนาคาร", "Scan and pay from any bank")}</p>
+        <p>
+          <Nw>{tx("สแกน|จ่าย|ได้|ทุกธนาคาร", "Scan and pay from any bank")}</Nw>
+        </p>
       </article>
       <Link to="/wallet" className="ls-card ls-coin">
         <small>WALLET</small>
         <h2>
           <RCoin size={28} /> R coin
         </h2>
-        <p>{tx("เติมเก็บไว้ 1 R = 1 บาท", "Keep a balance, 1 R = 1 baht")}</p>
+        <p>
+          <Nw>{tx("เติม|เก็บไว้ |1 R = 1 บาท", "Keep a balance, 1 R = 1 baht")}</Nw>
+        </p>
       </Link>
-      <ContactAdmin className="ls-card ls-link">
+      <article className="ls-card ls-link">
         <small>SUPPORT</small>
         <h2>
-          <Nw>{tx("แชทกับ|แอดมิน →", "Chat with us →")}</Nw>
+          <ContactAdmin className="ls-stretch">
+            <Nw>{tx("แชทกับ|แอดมิน", "Chat with us")}</Nw> <span aria-hidden="true">→</span>
+          </ContactAdmin>
         </h2>
         <p>
           <Nw>{tx("ตอบไว |กดเปิดแชท|ได้เลย", "Tap to open the chat")}</Nw>
         </p>
-      </ContactAdmin>
+      </article>
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { Fragment } from "react";
  * whole and the line can only break between pieces.
  */
 export function Nw({ children }: { children: string }) {
+  if (!children.includes("|")) return <>{children}</>;
   const parts = children.split("|");
   return (
     <span className="nw-group">

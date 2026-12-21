@@ -253,6 +253,18 @@ The grok.com script, Grok PWA middleware and `public/__grok/` were removed 2026-
 - **Catalog cache**: `getShopData` keeps settings + games for 15 s per Worker; every admin save
   calls `invalidateShopData()`. Home filters show only from 8 games (`FILTER_MIN`).
 
+## UX pass + Earth realism (owner 2026-12-21: "10 หน้าให้เหลือ 1 หน้า", premium, no lag)
+
+- Phones (<560px): packs two per row (game page 4,625 → 2,054 px). Home: no stats row, no red help
+  banner (the SUPPORT bento card opens the chat; stretched `.ls-stretch` button inside the `<h2>`).
+- Thai text in cards: write break points as `|` and wrap in `<Nw>` (`src/components/nw.tsx`), so
+  lines never break inside a word; text without `|` (English) wraps normally.
+- Earth shader (`page-earth.tsx`): warm low sun only near the day/night line, cloud shadows (one
+  extra `auxMap` read, 7 reads per pixel), broad + sharp ocean glint, deeper ocean tint,
+  `smoothstep` crisper clouds, blue haze towards the rim, ACES-style tone curve. The output goes
+  through sRGB, which lifts small values a lot: keep twilight/night tints tiny (0.01-0.05) or they
+  show as a wide brown band. Use `x*x`, not `pow(negative, 2.0)`.
+
 ## Security headers (security review 2026-12-09)
 
 Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-ancestors 'self'`, `x-content-type-options: nosniff` and `referrer-policy: strict-origin-when-cross-origin` (`routeRules["/**"]` in `vite.config.ts`), so no other site can show /admin inside a frame.

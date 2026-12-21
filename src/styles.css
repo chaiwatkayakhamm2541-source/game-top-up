@@ -319,8 +319,6 @@ h1, h2, h3 { font-family: var(--font-display); }
 .track-row input { flex: 1; min-width: 0; padding: .6rem .8rem; border-radius: .6rem; border: 1px solid var(--color-line); font: inherit; }
 .track-row input:focus { outline: 2px solid var(--color-ink); outline-offset: 1px; }
 .small-link { display: inline-block; margin-top: .6rem; font-size: .85rem; }
-.help-card { display: flex; flex-direction: column; gap: .2rem; padding: 1rem 1.25rem; border-radius: 1rem; background: var(--color-ink); color: #fff; text-decoration: none; }
-.help-card span { color: #cfd2d7; font-size: .9rem; }
 .footer { margin-top: 2rem; background: #fff; }
 
 /* ── More dark gray + red (owner asked 2026-12-06: page was "mostly white") ── */
@@ -366,8 +364,6 @@ html, body { background: var(--color-bg); }
 .track-card h3 { color: #fff; }
 .track-card .muted, .track-card .small-link { color: #cfd2d7; }
 .track-row input { border-color: transparent; }
-.help-card { background: var(--color-red); }
-.help-card span { color: #ffe1e4; }
 
 /* Footer: dark gray */
 .footer { background: var(--color-ink-2); color: #b0b4bb; border-top: 3px solid var(--color-red); }
@@ -616,7 +612,7 @@ body { background: transparent; }
 .section-head .muted { color: #b5bac1; }
 /* Login card: a light rim so the dark card doesn't melt into the dark page */
 .auth-wrap { box-shadow: 0 0 0 1px #ffffff1f, 0 24px 60px -20px #000c; }
-.track-card :is(h1, h2, h3), .help-card :is(h1, h2, h3) { color: #fff; }
+.track-card :is(h1, h2, h3) { color: #fff; }
 
 /* Automatic payment (PlernPay): waiting for the money, countdown */
 .auto-pay { display: grid; gap: 10px; justify-items: center; align-content: center; text-align: center; padding: 18px; border: 1px dashed var(--color-line); border-radius: 14px; }
@@ -854,7 +850,6 @@ html { background: #05060b url("/stars.svg") repeat; background-size: 640px; }
 .page-wide .how-steps li { background: #11141bcc; border: 1px solid #ffffff1a; border-radius: 0; }
 .how-num { border-radius: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); font-family: var(--font-tech); }
 .track-card { background: linear-gradient(160deg, #151a24, #0b0d13); border: 1px solid #ffffff1a; border-radius: 0; }
-.help-card { border-radius: 0; }
 
 /* Footer: same dark glass as the header */
 .footer { background: #0b0d13; border-top: 1px solid #dc263888; }
@@ -1683,7 +1678,6 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .contact-btn.is-live:hover { border-color: #9fd8ff; }
 .contact-live { width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 3px #3ddc8433; }
 /* ContactAdmin renders a button when the chat is on: look like the link it replaces. */
-button.help-card { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
 .footer button.footer-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .footer button.footer-link:hover { text-decoration: underline; }
 @media (width < 760px) {
@@ -2337,7 +2331,6 @@ a.wallet { min-width: 0; }
 .ls-strip-row a:hover img { filter: none; border-color: #9fd8ff88; }
 .ls-strip:hover .ls-strip-row { animation-play-state: paused; }
 .page-inner .ls-bento { width: auto; }
-.page-inner .ls-stats { margin: 2.5rem 0 1rem; }
 .ls-coin { text-decoration: none; color: inherit; }
 .ls-coin:hover { border-color: #f5b82e99; }
 /* Thai marks on the gradient line (owner 2026-12-10: "สั่ง" lost its ไม้เอก, "ขึ้น" its ไม้โท): a gradient clipped to the
@@ -2583,10 +2576,11 @@ a.wallet { min-width: 0; }
 
 /* ── UX pass (owner 2026-12-21: "10 หน้าให้เหลือ 1 หน้า", premium but light) ── */
 .nw { white-space: nowrap; }
-button.ls-link { display: block; width: 100%; font: inherit; text-align: left; color: inherit; cursor: pointer; }
 .ls-link { transition: border-color .2s, transform .2s; }
 .ls-link:hover { border-color: #9fd8ff66; transform: translateY(-2px); }
-.ls-link:focus-visible { outline: 2px solid var(--ls-ice); outline-offset: 2px; }
+.ls-stretch { all: unset; cursor: pointer; }
+.ls-stretch::after { content: ""; position: absolute; inset: 0; }
+.ls-link:has(.ls-stretch:focus-visible) { outline: 2px solid var(--ls-ice); outline-offset: 2px; }
 .ls-card h2 { flex-wrap: wrap; text-wrap: balance; }
 @media (width < 760px) {
   .ls-card { padding: 1rem .95rem 1.1rem; }

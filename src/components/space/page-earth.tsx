@@ -115,7 +115,7 @@ const EARTH_FRAG = /* glsl */ `
     vec3 h = normalize(sunW + v);
     float nh = max(dot(g, h), 0.0);
     float fr = 0.02 + 0.98 * pow(1.0 - max(dot(h, v), 0.0), 5.0);
-    float glint = (pow(nh, 60.0) * 0.55 + pow(nh, 700.0) * 2.2) * (0.25 + fr) * ocean * smoothstep(0.0, 0.15, dg);
+    float glint = (pow(nh, 60.0) * 0.55 + pow(nh, 300.0) * 1.6) * (0.25 + fr) * ocean * smoothstep(0.0, 0.15, dg);
     col += sunCol * vec3(1.0, 0.95, 0.85) * glint * (1.0 - cloud);
     vec3 cloudCol = sunCol * (0.05 + 1.05 * max(dg, 0.0));
     col = mix(col, cloudCol * 0.97, cloud * 0.7);
@@ -125,7 +125,8 @@ const EARTH_FRAG = /* glsl */ `
     col = mix(nightCol, col, dayMix);
 
     // thin warm line only: the sRGB output lifts small values a lot, so keep it faint
-    float twilight = exp(-pow((dg - 0.02) * 22.0, 2.0));
+    float tw = (dg - 0.02) * 22.0;
+    float twilight = exp(-tw * tw);
     col += vec3(1.0, 0.42, 0.15) * twilight * 0.012;
     float edge = 1.0 - max(dot(g, v), 0.0);
     float haze = pow(edge, 3.4) * 0.45;
