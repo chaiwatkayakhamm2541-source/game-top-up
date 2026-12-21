@@ -70,7 +70,7 @@ function MaintenanceScreen() {
   return (
     <main className="maint">
       <div className="maint-card">
-        <img className="maint-logo" src="/brand/logo-v1-640.webp" alt={lang === "en" ? settings.nameEn : settings.nameTh} width={220} height={123} />
+        <img className="maint-logo" src="/brand/logo-v3-640.webp" alt={lang === "en" ? settings.nameEn : settings.nameTh} width={220} height={123} />
         <p className="maint-kick">
           <i aria-hidden="true" /> SYSTEM UPGRADE
         </p>

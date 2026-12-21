@@ -10,7 +10,7 @@ export function isAvatarDataUrl(value: unknown): value is string {
   );
 }
 
-/** Member number shown on the profile, e.g. 100001 → "RTS-100001". */
+/** Member number shown on the profile, e.g. 100001 → "SPACE-100001". */
 export function formatUid(uid: number | string | null | undefined) {
-  return uid == null || uid === "" ? "" : `RTS-${uid}`;
+  return uid == null || uid === "" ? "" : `SPACE-${uid}`;
 }

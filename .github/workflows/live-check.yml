@@ -32,8 +32,8 @@ jobs:
             if ! grep -q "$want" body.html; then echo "::error::$path missing '$want'"; fail=1; return; fi
             echo "ok $path"
           }
-          check / "RTS"
+          check / "SPACE TOPUP"
           check /sitemap.xml "<urlset"
           game=$(grep -o '/game/[a-z0-9-]*' body.html | head -1)
-          if [ -n "$game" ]; then check "$game" "RTS"; else echo "::error::sitemap lists no game"; fail=1; fi
+          if [ -n "$game" ]; then check "$game" "SPACE TOPUP"; else echo "::error::sitemap lists no game"; fail=1; fi
           exit $fail

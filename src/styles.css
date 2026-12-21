@@ -729,7 +729,7 @@ a.cover-card.is-live { box-shadow: 0 10px 30px -12px #dc263899; }
   font-family: var(--font-display); font-size: 1.15rem; color: var(--color-ink); border-bottom: 1px solid var(--color-line); }
 .admin-form fieldset.card > legend + * { clear: both; }
 
-/* ══ Space + RTS command center theme (owner 2026-12-07, "ทำเลย") ══
+/* ══ Space + strategy-game command center theme (owner 2026-12-07, "ทำเลย") ══
    Black space with a static star tile (public/stars.svg, no animation),
    red + gold accents, cut-corner panels. Home hero: night globe
    (src/components/space/globe.tsx) + Magic UI meteors. Every effect stops
@@ -1055,7 +1055,7 @@ html { background: #05060b url("/stars.svg") repeat; background-size: 640px; }
 .promo-static { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.6rem; padding: .7rem 1rem; }
 .promo-static .promo-item { white-space: normal; }
 
-/* "วิธีเติม" is the RTS SPACE mission route: see the last block. */
+/* "วิธีเติม" is the SPACE mission route: see the last block. */
 
 /* R coin wallet: header button "R 0.00 +" and the top-up pages (owner 2026-12-07). */
 a.wallet { cursor: pointer; text-decoration: none; padding: .2rem .35rem .2rem .2rem; border: 1px solid transparent; transition: border-color .15s, background .15s; }
@@ -1095,8 +1095,8 @@ a.wallet:hover, a.wallet:focus-visible { border-color: #f5c84a66; background: #f
 }
 @media (width < 360px) { .brand-text { display: none; } }
 
-/* ══ RTS SPACE TOPUP rebrand: current space theme + "Holo Glass" (owner 2026-12-07) ══
-   Owner's logo (public/brand/logo-v1-*.webp) in the header. Colours (owner
+/* ══ SPACE TOPUP rebrand: current space theme + "Holo Glass" (owner 2026-12-07) ══
+   Owner's logo (public/brand/logo-v3-*.webp) in the header. Colours (owner
    2026-12-07 "ล้ำยุคแบบ SpaceX"): black space, white/silver hairlines, one
    ice-blue accent, white "active" chips with black text. Buttons keep the old
    red slanted style (owner's pick). Gold stays for prices / R coin.
@@ -1335,7 +1335,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .profile-out { justify-content: center; color: #ff7a88; }
 @media (prefers-reduced-motion: reduce) { .profile-avatar::before { animation: none; } }
 
-/* "วิธีเติม" as an RTS SPACE mission route (owner 2026-12-07): 4 phases on one
+/* "วิธีเติม" as a SPACE mission route (owner 2026-12-07): 4 phases on one
    flight path. Orbit nodes with a slow dashed radar ring and line icons, HUD
    panels with corner brackets, a Magic UI "Animated Beam" light that flies
    along the path, the last phase gold (mission complete). Phones: vertical route. */

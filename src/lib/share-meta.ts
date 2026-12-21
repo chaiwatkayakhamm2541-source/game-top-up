@@ -3,7 +3,7 @@
  * Pure: used by the root route (shop card) and the game page (game card).
  * Apps only fetch absolute https URLs, so every path is joined to the site origin.
  */
-export const SHOP_SHARE_IMAGE = "/brand/og-v2.jpg";
+export const SHOP_SHARE_IMAGE = "/brand/og-v3.jpg";
 
 export type ShareCard = {
   origin: string;

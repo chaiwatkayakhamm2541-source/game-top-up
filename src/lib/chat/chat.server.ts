@@ -167,7 +167,7 @@ export async function adminListThreads(userId: string, filter: ChatFilter, q: st
   await admin(userId);
   const sql = await getSql();
   const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : "";
-  const uidQ = /^(rts-)?\d+$/i.test(q) ? q.replace(/^rts-/i, "") : "";
+  const uidQ = /^((space|rts)-)?\d+$/i.test(q) ? q.replace(/^(space|rts)-/i, "") : "";
   const rows = await sql<ThreadRow>`
     select t.id, t.user_id, u."name", u.email, p.uid, p.avatar, u.image, t.status, t.last_message_at,
            t.last_preview, t.last_sender, t.admin_unread

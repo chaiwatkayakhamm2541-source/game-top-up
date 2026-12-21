@@ -132,7 +132,7 @@ export function ContactWidget() {
   if (hidden) return null;
   const fb = settings.facebookUrl || settings.contactUrl;
   const online = !hours.enforced || hours.open;
-  const mascot = <img src="/brand/mascot-thumbs-v2-260.webp" alt="" width={28} height={28} />;
+  const mascot = <img src="/brand/mascot-thumbs-v3-260.webp" alt="" width={28} height={28} />;
 
   const intro = (
     <div className="chat-row is-them is-tail">
@@ -140,8 +140,8 @@ export function ContactWidget() {
       <div className="chat-bubble">
         <p>
           {tx(
-            "สวัสดีครับ 👋 แอดมิน RTS SPACE TOPUP ยินดีให้บริการ พิมพ์คำถามหรือเลขออเดอร์ทิ้งไว้ได้เลยครับ",
-            "Hi 👋 This is RTS SPACE TOPUP. Type your question or order number and we'll reply here.",
+            "สวัสดีครับ 👋 แอดมิน SPACE TOPUP ยินดีให้บริการ พิมพ์คำถามหรือเลขออเดอร์ทิ้งไว้ได้เลยครับ",
+            "Hi 👋 This is SPACE TOPUP. Type your question or order number and we'll reply here.",
           )}
         </p>
       </div>
@@ -155,11 +155,11 @@ export function ContactWidget() {
           <ShineBorder width={1} duration={12} color={["#9fd8ff", "#ffffff", "#dc2638"]} />
           <header className="chat-head">
             <span className="chat-head-ava">
-              <img src="/brand/mascot-thumbs-v2-260.webp" alt="" width={40} height={40} />
+              <img src="/brand/mascot-thumbs-v3-260.webp" alt="" width={40} height={40} />
               <i className={online ? "is-on" : ""} aria-hidden="true" />
             </span>
             <div>
-              <b>{tx("แอดมิน RTS SPACE", "RTS SPACE admin")}</b>
+              <b>{tx("แอดมิน SPACE TOPUP", "SPACE TOPUP admin")}</b>
               <small>
                 {online
                   ? tx("ออนไลน์ · ปกติตอบภายในไม่กี่นาที", "Online · usually replies in minutes")
@@ -215,7 +215,7 @@ export function ContactWidget() {
       ) : (
         <img
           className="contact-mascot"
-          src="/brand/mascot-thumbs-v2-260.webp"
+          src="/brand/mascot-thumbs-v3-260.webp"
           alt=""
           width={260}
           height={254}

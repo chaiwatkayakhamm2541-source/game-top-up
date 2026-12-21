@@ -25,7 +25,7 @@ export const Route = createRootRoute({
       ...(chatApp ? [] : [{ title: loaderData?.settings.nameTh ?? DEFAULT_SETTINGS.nameTh }]),
       { name: "description", content: (loaderData?.settings.taglineTh ?? DEFAULT_SETTINGS.taglineTh).replaceAll("*", "") },
       ...(chatApp ? [] : [{ name: "theme-color", content: "#0a0f2c" }]),
-      // Link-share card (LINE, Facebook, Discord): public/brand/og-v2.jpg, 1200x630 (owner's logo +
+      // Link-share card (LINE, Facebook, Discord): public/brand/og-v3.jpg, 1200x630 (owner's logo +
       // slogan). Game pages put their own picture over it (game.$gameId.tsx). Absolute URLs.
       ...shareMeta({
         origin: loaderData?.siteOrigin ?? "",
@@ -36,13 +36,13 @@ export const Route = createRootRoute({
       }),
     ],
     links: [
-      { rel: "icon", type: "image/png", href: "/brand/icon-v1-64.png" },
+      { rel: "icon", type: "image/png", href: "/brand/icon-v2-64.png" },
       { rel: "stylesheet", href: appCss },
       ...(chatApp
         ? []
         : [
-            { rel: "manifest", href: "/brand/manifest-v1.webmanifest" },
-            { rel: "apple-touch-icon", href: "/brand/icon-v1-180.png" },
+            { rel: "manifest", href: "/brand/manifest-v2.webmanifest" },
+            { rel: "apple-touch-icon", href: "/brand/icon-v2-180.png" },
           ]),
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },

@@ -45,7 +45,7 @@ function ShopHeader() {
         <Link to="/" className="brand" aria-label={lang === "en" ? settings.nameEn : settings.nameTh}>
           {/* Owner's logo (2026-12-07). New file name = no stale week-long cache. */}
           {/* 260 px copy (27 KB instead of 121 KB) is sharp at the 118 px header size on 2x screens. */}
-          <img src="/brand/logo-v2-260.webp" alt={lang === "en" ? settings.nameEn : settings.nameTh} className="brand-logo-full" width={118} height={66} fetchPriority="high" />
+          <img src="/brand/logo-v3-260.webp" alt={lang === "en" ? settings.nameEn : settings.nameTh} className="brand-logo-full" width={118} height={66} fetchPriority="high" />
         </Link>
         {/* Owner 2026-12-08: bigger tabs that stand out (same colours), one active tab only. */}
         <nav className="topnav" aria-label={tx("เมนูหลัก", "Main menu")}>

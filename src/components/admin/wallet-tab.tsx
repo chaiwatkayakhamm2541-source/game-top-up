@@ -76,7 +76,7 @@ function ManualAdjust() {
       <h2>{tx("เติม / หัก R coin ด้วยมือ", "Add / deduct R coin by hand")}</h2>
       <p className="muted">
         {tx(
-          "ใช้เมื่อ QR มีปัญหา หรือเงินเข้าจากนอกระบบ ค้นหาบัญชี (อีเมล ชื่อ หรือรหัส RTS-…) ใส่ยอดและเหตุผล ทุกรายการบันทึกชื่อแอดมินและเหตุผลไว้ และลูกค้าเห็นในประวัติ R coin",
+          "ใช้เมื่อ QR มีปัญหา หรือเงินเข้าจากนอกระบบ ค้นหาบัญชี (อีเมล ชื่อ หรือรหัส SPACE-…) ใส่ยอดและเหตุผล ทุกรายการบันทึกชื่อแอดมินและเหตุผลไว้ และลูกค้าเห็นในประวัติ R coin",
           "For a failed QR or money received outside the system. Every change is logged with your email and reason.",
         )}
       </p>
@@ -94,7 +94,7 @@ function ManualAdjust() {
               style={{ minWidth: "min(320px, 100%)" }}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={tx("อีเมล / ชื่อ / รหัส RTS-100001", "Email / name / RTS-100001")}
+              placeholder={tx("อีเมล / ชื่อ / รหัส SPACE-100001", "Email / name / SPACE-100001")}
               aria-label={tx("ค้นหาบัญชี", "Find account")}
             />
             <button className="btn btn-sm" type="submit">
