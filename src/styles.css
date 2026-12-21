@@ -2696,3 +2696,8 @@ a.wallet { min-width: 0; }
 .guide-fixes dl { display: grid; gap: .7rem; margin: .8rem 0 0; }
 .guide-fixes dt { font-weight: 700; }
 .guide-fixes dd { margin: .15rem 0 0; color: var(--color-muted); font-size: .9rem; }
+
+/* 2FA with Google (owner 2026-12-21) */
+.profile-google { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; }
+.profile-google .google-mark { background: #fff; border-radius: 999px; padding: 2px; width: 22px; height: 22px; flex: none; }
+.profile-or { font-size: .85rem; margin: .1rem 0 .4rem; }

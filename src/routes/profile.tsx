@@ -1,13 +1,14 @@
 import { useDesktopView } from "@/components/desktop-view";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ContactAdmin } from "@/components/contact-admin";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ShopShell } from "@/components/shop-shell";
 import { LoginLink } from "@/components/login-link";
 import { PasswordField } from "@/components/auth-panel";
 import { NumberTicker } from "@/components/magic/number-ticker";
 import { RCoinAmount } from "@/components/rcoin-amount";
-import { authClient } from "@/lib/auth/client";
+import { authClient, signIn } from "@/lib/auth/client";
+import { FRESH_MINUTES } from "@/lib/auth/google-2fa";
 import { SignOutButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLang, usePageTitle } from "@/lib/i18n";
@@ -304,6 +305,71 @@ function PasswordCard({ profile }: { profile: MyProfile }) {
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Back from a fresh Google sign-in (?pw=google): type a new password, no email or old password.
+  const [viaGoogle, setViaGoogle] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("pw") !== "google") return;
+    url.searchParams.delete("pw");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    setViaGoogle(true);
+  }, []);
+
+  function googleFirst() {
+    setBusy(true);
+    setMessage(null);
+    signIn("grok-google", {
+      callbackURL: "/profile?pw=google#pf-pw-card",
+      errorCallbackURL: "/profile",
+    }).catch(() => {
+      setBusy(false);
+      setMessage({
+        ok: false,
+        text: tx("เปิดหน้า Google ไม่สำเร็จ ลองอีกครั้ง", "Couldn't open Google. Try again."),
+      });
+    });
+  }
+
+  async function saveViaGoogle(event: FormEvent) {
+    event.preventDefault();
+    setMessage(null);
+    if (next.length < 8)
+      return setMessage({
+        ok: false,
+        text: tx("รหัสใหม่ต้องมีอย่างน้อย 8 ตัว", "The new password needs 8+ characters"),
+      });
+    setBusy(true);
+    const r = await authClient
+      .$fetch<{ ok: boolean }>("/password/set-google", {
+        method: "POST",
+        body: { newPassword: next },
+      })
+      .catch(() => null);
+    setBusy(false);
+    const why = (r?.error as { message?: string } | null | undefined)?.message;
+    if (!r?.data?.ok)
+      return setMessage({
+        ok: false,
+        text:
+          why === "NOT_FRESH"
+            ? tx(
+                `การยืนยัน Google หมดเวลา (เกิน ${FRESH_MINUTES} นาที) กดยืนยันอีกครั้ง`,
+                `The Google check expired. Confirm again.`,
+              )
+            : tx("ตั้งรหัสผ่านไม่สำเร็จ ลองอีกครั้ง", "Couldn't set the password. Try again."),
+      });
+    setNext("");
+    setViaGoogle(false);
+    profileChanged();
+    setMessage({
+      ok: true,
+      text: tx(
+        "ตั้งรหัสผ่านใหม่แล้ว ✓ อุปกรณ์อื่นจะต้องเข้าสู่ระบบใหม่",
+        "New password set ✓ Other devices are signed out.",
+      ),
+    });
+  }
 
   async function change(event: FormEvent) {
     event.preventDefault();
@@ -363,13 +429,32 @@ function PasswordCard({ profile }: { profile: MyProfile }) {
   }
 
   return (
-    <section className="card profile-card">
+    <section className="card profile-card" id="pf-pw-card">
       <h2 className="profile-title">
         {profile.hasPassword
           ? tx("เปลี่ยนรหัสผ่าน", "Change password")
           : tx("ตั้งรหัสผ่าน", "Set a password")}
       </h2>
-      {profile.hasPassword ? (
+      {viaGoogle ? (
+        <form className="profile-form" onSubmit={saveViaGoogle}>
+          <p className="profile-ok">
+            {tx(
+              "ยืนยันด้วย Google แล้ว ✓ ตั้งรหัสผ่านใหม่ได้เลย",
+              "Confirmed with Google ✓ Set your new password",
+            )}
+          </p>
+          <PasswordField
+            id="pf-new-google"
+            label={tx("รหัสผ่านใหม่", "New password")}
+            value={next}
+            onChange={setNext}
+            autoComplete="new-password"
+          />
+          <button className="btn btn-primary" type="submit" disabled={busy || !next}>
+            {busy ? tx("กำลังบันทึก…", "Saving…") : tx("บันทึกรหัสผ่านใหม่", "Save new password")}
+          </button>
+        </form>
+      ) : profile.hasPassword ? (
         <form className="profile-form" onSubmit={change}>
           <PasswordField
             id="pf-current"
@@ -392,15 +477,30 @@ function PasswordCard({ profile }: { profile: MyProfile }) {
       ) : (
         <p className="muted">
           {tx(
-            "บัญชีนี้เข้าด้วย Google ยังไม่มีรหัสผ่าน กดส่งลิงก์ไปที่อีเมลเพื่อตั้งรหัสผ่าน (ใช้เข้าด้วยอีเมลได้ และเปิด 2FA ได้)",
-            "This account signs in with Google and has no password. Get a link by email to set one (lets you sign in by email and turn on 2FA).",
+            "บัญชีนี้เข้าด้วย Google ยังไม่มีรหัสผ่าน ตั้งรหัสผ่านไว้เพื่อเข้าด้วยอีเมลได้ด้วย",
+            "This account signs in with Google and has no password. Set one to sign in by email too.",
           )}
         </p>
       )}
-      {passwordReset ? (
+      {profile.hasGoogle && !viaGoogle ? (
         <button
           type="button"
-          className={profile.hasPassword ? "auth-link profile-reset" : "btn btn-outline"}
+          className="btn btn-outline profile-google"
+          onClick={googleFirst}
+          disabled={busy}
+        >
+          <GoogleMark />
+          {profile.hasPassword
+            ? tx("ลืมรหัสเดิม? ตั้งใหม่ด้วย Google", "Forgot it? Set a new one with Google")
+            : tx("ตั้งรหัสผ่านด้วย Google", "Set a password with Google")}
+        </button>
+      ) : null}
+      {passwordReset && !viaGoogle ? (
+        <button
+          type="button"
+          className={
+            profile.hasPassword || profile.hasGoogle ? "auth-link profile-reset" : "btn btn-outline"
+          }
           onClick={() => void sendLink()}
           disabled={busy}
         >
@@ -434,6 +534,13 @@ function TwoFactorCard({ profile }: { profile: MyProfile }) {
   const [codes, setCodes] = useState<string[] | null>(null);
   const on = profile.twoFactorEnabled;
 
+  const showSetup = useCallback(async (data: { totpURI: string; backupCodes: string[] }) => {
+    const { default: QRCode } = await import("qrcode");
+    const qr = await QRCode.toDataURL(data.totpURI, { margin: 1, width: 220 });
+    const secret = new URL(data.totpURI).searchParams.get("secret") ?? "";
+    setSetup({ uri: data.totpURI, qr, secret, backupCodes: data.backupCodes });
+  }, []);
+
   async function start(event: FormEvent) {
     event.preventDefault();
     setError("");
@@ -441,15 +548,75 @@ function TwoFactorCard({ profile }: { profile: MyProfile }) {
     const r = await authClient.twoFactor.enable({ password }).catch(() => null);
     if (!r || r.error || !r.data) {
       setBusy(false);
-      return setError(tx("รหัสผ่านไม่ถูกต้อง", "Wrong password"));
+      // 400 = Better Auth's "invalid password"; anything else is a hiccup, not the password.
+      return setError(
+        !r || r.error?.status !== 400
+          ? tx(
+              "ระบบไม่ตอบ ลองใหม่อีกครั้ง หรือยืนยันด้วย Google แทน",
+              "Something went wrong. Try again, or confirm with Google.",
+            )
+          : tx(
+              'รหัสผ่านไม่ถูกต้อง ลืมรหัส? กด "ยืนยันด้วย Google" แทนได้',
+              'Wrong password. Forgot it? Use "Confirm with Google" instead.',
+            ),
+      );
     }
-    const { default: QRCode } = await import("qrcode");
-    const qr = await QRCode.toDataURL(r.data.totpURI, { margin: 1, width: 220 });
-    const secret = new URL(r.data.totpURI).searchParams.get("secret") ?? "";
-    setSetup({ uri: r.data.totpURI, qr, secret, backupCodes: r.data.backupCodes });
+    await showSetup(r.data);
     setPassword("");
     setBusy(false);
   }
+
+  // Confirm with Google (owner 2026-12-21): sign in with Google again, come back here with
+  // ?twofa=google, and the server starts the setup if that Google sign-in is fresh.
+  function viaGoogle() {
+    setError("");
+    setBusy(true);
+    signIn("grok-google", {
+      callbackURL: "/profile?twofa=google#pf-2fa-card",
+      errorCallbackURL: "/profile",
+    }).catch(() => {
+      setBusy(false);
+      setError(tx("เปิดหน้า Google ไม่สำเร็จ ลองอีกครั้ง", "Couldn't open Google. Try again."));
+    });
+  }
+  const googleTried = useRef(false);
+  useEffect(() => {
+    if (googleTried.current || on || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("twofa") !== "google") return;
+    googleTried.current = true;
+    url.searchParams.delete("twofa");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    setBusy(true);
+    authClient
+      .$fetch<{ totpURI: string; backupCodes: string[] }>("/two-factor/enable-google", {
+        method: "POST",
+        body: {},
+      })
+      .then(async (r) => {
+        if (r.data) return showSetup(r.data);
+        const why = (r.error as { message?: string } | null)?.message;
+        setError(
+          why === "NOT_FRESH"
+            ? tx(
+                `การยืนยัน Google หมดเวลา (เกิน ${FRESH_MINUTES} นาที) กด "ยืนยันด้วย Google" อีกครั้ง`,
+                `The Google check expired (over ${FRESH_MINUTES} minutes). Tap "Confirm with Google" again.`,
+              )
+            : why === "NO_GOOGLE"
+              ? tx("บัญชีนี้ยังไม่ได้เชื่อม Google", "This account isn't linked to Google.")
+              : tx(
+                  "ยืนยันด้วย Google ไม่สำเร็จ ลองอีกครั้ง",
+                  "Couldn't confirm with Google. Try again.",
+                ),
+        );
+      })
+      .catch(() =>
+        setError(
+          tx("ยืนยันด้วย Google ไม่สำเร็จ ลองอีกครั้ง", "Couldn't confirm with Google. Try again."),
+        ),
+      )
+      .finally(() => setBusy(false));
+  }, [on, showSetup, tx]);
 
   async function confirm(event: FormEvent) {
     event.preventDefault();
@@ -484,6 +651,7 @@ function TwoFactorCard({ profile }: { profile: MyProfile }) {
 
   return (
     <section
+      id="pf-2fa-card"
       className={on ? "card profile-card profile-2fa is-on" : "card profile-card profile-2fa"}
     >
       <h2 className="profile-title">
@@ -522,12 +690,17 @@ function TwoFactorCard({ profile }: { profile: MyProfile }) {
           </button>
         </div>
       ) : null}
-      {!profile.hasPassword ? (
+      {!profile.hasPassword && !(profile.hasGoogle && !on) ? (
         <p className="profile-note">
-          {tx(
-            "ตั้งรหัสผ่านก่อน (กล่องด้านบน) แล้วจึงเปิด 2FA ได้",
-            "Set a password first (above), then you can turn on 2FA.",
-          )}
+          {on
+            ? tx(
+                "ปิด 2FA ต้องใช้รหัสผ่าน ตั้งรหัสผ่านในกล่องด้านบนก่อน",
+                "Turning 2FA off needs a password. Set one above first.",
+              )
+            : tx(
+                "ตั้งรหัสผ่านก่อน (กล่องด้านบน) แล้วจึงเปิด 2FA ได้",
+                "Set a password first (above), then you can turn on 2FA.",
+              )}
         </p>
       ) : setup ? (
         <form className="profile-form profile-2fa-setup" onSubmit={confirm}>
@@ -570,24 +743,54 @@ function TwoFactorCard({ profile }: { profile: MyProfile }) {
         </form>
       ) : (
         <form className="profile-form" onSubmit={on ? turnOff : start}>
-          <PasswordField
-            id="pf-2fa"
-            label={tx("ยืนยันด้วยรหัสผ่าน", "Confirm with your password")}
-            value={password}
-            onChange={setPassword}
-            autoComplete="current-password"
-          />
-          <button
-            className={on ? "btn btn-outline" : "btn btn-primary"}
-            type="submit"
-            disabled={busy || !password}
-          >
-            {busy
-              ? tx("กำลังทำ…", "Working…")
-              : on
-                ? tx("ปิด 2FA", "Turn off 2FA")
-                : tx("เปิด 2FA", "Turn on 2FA")}
-          </button>
+          {!on && profile.hasGoogle ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary profile-google"
+                onClick={viaGoogle}
+                disabled={busy}
+              >
+                <GoogleMark />
+                {busy
+                  ? tx("กำลังทำ…", "Working…")
+                  : tx("ยืนยันด้วย Google แล้วเปิด 2FA", "Confirm with Google, then turn on")}
+              </button>
+              <p className="muted profile-or">
+                {profile.hasPassword
+                  ? tx(
+                      "ระบบจะให้ล็อกอิน Google อีกครั้งเพื่อยืนยันว่าเป็นคุณ · หรือใช้รหัสผ่าน",
+                      "You sign in with Google once more to prove it's you · or use your password",
+                    )
+                  : tx(
+                      "ระบบจะให้ล็อกอิน Google อีกครั้งเพื่อยืนยันว่าเป็นคุณ",
+                      "You sign in with Google once more to prove it's you",
+                    )}
+              </p>
+            </>
+          ) : null}
+          {on || profile.hasPassword ? (
+            <>
+              <PasswordField
+                id="pf-2fa"
+                label={tx("ยืนยันด้วยรหัสผ่าน", "Confirm with your password")}
+                value={password}
+                onChange={setPassword}
+                autoComplete="current-password"
+              />
+              <button
+                className={on || profile.hasGoogle ? "btn btn-outline" : "btn btn-primary"}
+                type="submit"
+                disabled={busy || !password}
+              >
+                {busy
+                  ? tx("กำลังทำ…", "Working…")
+                  : on
+                    ? tx("ปิด 2FA", "Turn off 2FA")
+                    : tx("เปิด 2FA ด้วยรหัสผ่าน", "Turn on with password")}
+              </button>
+            </>
+          ) : null}
         </form>
       )}
       {error ? (
@@ -654,7 +857,12 @@ function ProfileMenu({ signedIn, admin }: { signedIn: boolean; admin: boolean })
         <Row icon="💬" text={tx("แชทกับแอดมิน", "Chat with us")} />
       </ContactAdmin>
       {settings.facebookUrl ? (
-        <a className="profile-link" href={settings.facebookUrl} target="_blank" rel="noopener noreferrer">
+        <a
+          className="profile-link"
+          href={settings.facebookUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           <Row icon="📘" text={tx("เพจ Facebook", "Facebook page")} />
         </a>
       ) : null}
@@ -680,5 +888,29 @@ function Row({ icon, text, end }: { icon: string; text: string; end?: ReactNode 
         ›
       </span>
     </>
+  );
+}
+
+/** Google "G" mark for the confirm button (official colours). */
+function GoogleMark() {
+  return (
+    <svg className="google-mark" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
+      <path
+        fill="#FFC107"
+        d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
+      />
+      <path
+        fill="#FF3D00"
+        d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"
+      />
+      <path
+        fill="#4CAF50"
+        d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"
+      />
+      <path
+        fill="#1976D2"
+        d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"
+      />
+    </svg>
   );
 }
