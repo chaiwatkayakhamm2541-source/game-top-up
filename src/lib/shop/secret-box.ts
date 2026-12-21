@@ -7,7 +7,7 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } f
  *
  * Keys, newest first: ORDER_SECRET_KEY (any long random text, Vercel only),
  * ORDER_SECRET_KEY_OLD (the previous one, while changing keys), then a key
- * derived from BETTER_AUTH_SECRET. New values are sealed with the first; opening
+ * derived from BETTER_AUTH_SECRET, then one derived from DATABASE_URL. New values are sealed with the first; opening
  * tries them all, so adding or changing ORDER_SECRET_KEY never loses waiting
  * orders. No key at all = passwords are refused.
  */
@@ -22,7 +22,12 @@ export function secretKeys(env: Env = process.env): Buffer[] {
   const auth = env.BETTER_AUTH_SECRET?.trim();
   const derived =
     auth && auth.length >= 16 ? Buffer.from(hkdfSync("sha256", auth, "rts-order-secrets", "order-secrets-v1", 32)) : null;
-  const keys: (Buffer | null)[] = [ownKey(env.ORDER_SECRET_KEY), ownKey(env.ORDER_SECRET_KEY_OLD), derived];
+  // The live shop runs without BETTER_AUTH_SECRET (auth derives its secret from
+  // DATABASE_URL), so derive one from DATABASE_URL too; it stays last so a key
+  // set later seals new values while older ones still open.
+  const db = env.DATABASE_URL?.trim();
+  const fromDb = db && db.length >= 16 ? Buffer.from(hkdfSync("sha256", db, "rts-order-secrets", "order-secrets-db-v1", 32)) : null;
+  const keys: (Buffer | null)[] = [ownKey(env.ORDER_SECRET_KEY), ownKey(env.ORDER_SECRET_KEY_OLD), derived, fromDb];
   return keys.filter((k): k is Buffer => k !== null);
 }
 

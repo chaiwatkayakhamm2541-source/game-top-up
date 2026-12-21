@@ -251,13 +251,19 @@ export async function adminTopupSlip(userId: string, id: string) {
   return rows[0]?.slip_image ? `data:image/jpeg;base64,${rows[0].slip_image}` : null;
 }
 
+export async function adminDecideTopup(userId: string, id: string, approve: boolean, bankConfirmed: boolean, creditAmount?: number | null) {
+  const email = await requireAdmin(userId);
+  const result = await adminDecideTopupRun(email, userId, id, approve, bankConfirmed, creditAmount);
+  const { auditResult } = await import("@/lib/auth/admin-guard.server");
+  return auditResult(email, "topupDecision", `${id} ${approve ? "approve" : "reject"}${creditAmount ? ` ${creditAmount}` : ""}`, result);
+}
+
 /**
  * Admin decision. Crediting needs the "money is in the bank" tick (owner's rule
  * for orders, kept for coins). One statement, so the coins are added at most once.
  */
-export async function adminDecideTopup(userId: string, id: string, approve: boolean, bankConfirmed: boolean, creditAmount?: number | null) {
-  const email = await requireAdmin(userId);
-  const sql = await getSql();
+async function adminDecideTopupRun(email: string, userId: string, id: string, approve: boolean, bankConfirmed: boolean, creditAmount?: number | null) {
+    const sql = await getSql();
   if (!approve) {
     const rows = await sql<{ id: string }>`
       update wallet_topups set status = 'rejected', decided_by = ${email}, decided_at = now(), updated_at = now()
@@ -289,17 +295,23 @@ export async function adminFindUsers(userId: string, query: string): Promise<Adm
     from "user" u
     left join user_profiles p on p.user_id = u.id
     left join wallet_accounts w on w.user_id = u.id
-    where lower(u.email) like ${like} or lower(u.name) like ${like} or (${digits}::text is not null and p.uid::text = ${digits})
+    where coalesce(u."isAnonymous", false) = false and (lower(u.email) like ${like} or lower(u.name) like ${like} or (${digits}::text is not null and p.uid::text = ${digits}))
     order by u."createdAt" desc
     limit 8
   `;
   return rows.map((r) => ({ id: r.id, name: r.name ?? "", email: r.email, uid: r.uid ? `RTS-${r.uid}` : "", balance: Number(r.balance ?? 0) }));
 }
 
-/** Admin adds (+) or removes (−) R coin on any account, with a required reason. */
 export async function adminAdjustCoins(userId: string, target: string, amount: number | null, note: string, requestId: string) {
   const email = await requireAdmin(userId);
-  const value = parseAdjustAmount(amount);
+  const result = await adminAdjustCoinsRun(email, userId, target, amount, note, requestId);
+  const { auditResult } = await import("@/lib/auth/admin-guard.server");
+  return auditResult(email, "adjustCoins", `${target} ${amount ?? ""} ${note}`, result);
+}
+
+/** Admin adds (+) or removes (−) R coin on any account, with a required reason. */
+async function adminAdjustCoinsRun(email: string, userId: string, target: string, amount: number | null, note: string, requestId: string) {
+    const value = parseAdjustAmount(amount);
   if (value == null) return { ok: false as const, error: "amount" as const };
   const reason = note.trim().slice(0, ADJUST_NOTE_MAX);
   if (reason.length < ADJUST_NOTE_MIN) return { ok: false as const, error: "note" as const };

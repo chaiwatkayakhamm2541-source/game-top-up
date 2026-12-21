@@ -5,6 +5,7 @@ import { adminGetSettings, adminSaveSettings, adminTestDiscord } from "@/lib/sho
 import { SlipOkCard } from "./slipok-card";
 import { SupplierRateCard } from "./supplier-rate-card";
 import { AutoFulfilCard } from "./auto-fulfil-card";
+import { SectionJump } from "./section-jump";
 import type { BadgeSettings } from "@/lib/shop/pack-sales";
 import type { AlertSettings, CostSettings, PaymentSettings, ShopSettings } from "@/lib/shop/types";
 
@@ -76,6 +77,7 @@ export function SettingsTab() {
 
   return (
     <form className="admin-form" onSubmit={onSubmit}>
+      <SectionJump />
       <fieldset className={form.maintenance === "on" ? "card maint-admin-card is-on" : "card maint-admin-card"}>
         <legend>{tx("ปิดปรับปรุงร้าน", "Maintenance mode")}</legend>
         <p className="muted">

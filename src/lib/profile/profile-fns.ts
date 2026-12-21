@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { authMiddleware } from "@/lib/auth/middleware";
+import { memberMiddleware as authMiddleware } from "@/lib/auth/middleware";
 
 const obj = (data: unknown) => (data && typeof data === "object" ? (data as Record<string, unknown>) : {});
 

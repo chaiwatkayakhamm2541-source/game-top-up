@@ -4,7 +4,6 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { LegalFooter } from "@/components/legal-footer";
 import { MagicEffects } from "@/components/magic/magic-effects";
 import { NotFoundPage } from "@/components/not-found";
-import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { DesktopViewDock } from "@/components/desktop-view";
 import { EARLY_VIEW_SCRIPT, MOBILE_VIEWPORT } from "@/lib/desktop-view";
 import { getShopData } from "@/lib/shop/store";
@@ -42,7 +41,7 @@ export const Route = createRootRoute({
       ...(chatApp
         ? []
         : [
-            { rel: "manifest", href: "/__grok/manifest.webmanifest" },
+            { rel: "manifest", href: "/brand/manifest-v1.webmanifest" },
             { rel: "apple-touch-icon", href: "/brand/icon-v1-180.png" },
           ]),
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -73,7 +72,6 @@ function RootComponent() {
           <i className="sf-far" />
           <i className="sf-near" />
         </div>
-        <PreviewHostBridge />
         <AuthProvider>
           <ShopDataProvider value={shop}>
             <LanguageProvider>

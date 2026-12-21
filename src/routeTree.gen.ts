@@ -17,6 +17,8 @@ import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as AdminChatRouteImport } from './routes/admin_.chat'
@@ -27,6 +29,7 @@ import { Route as PreviewSpaceRouteImport } from './routes/preview.space'
 import { Route as TopupTopupIdRouteImport } from './routes/topup.$topupId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDailyReportRouteImport } from './routes/api/cron/daily-report'
+import { Route as ApiCronShopHealthRouteImport } from './routes/api/cron/shop-health'
 import { Route as ApiCronSupplierOrdersRouteImport } from './routes/api/cron/supplier-orders'
 import { Route as ApiCronSupplierRateRouteImport } from './routes/api/cron/supplier-rate'
 
@@ -68,6 +71,16 @@ const ProfileRoute = ProfileRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -120,6 +133,11 @@ const ApiCronDailyReportRoute = ApiCronDailyReportRouteImport.update({
   path: '/api/cron/daily-report',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronShopHealthRoute = ApiCronShopHealthRouteImport.update({
+  id: '/api/cron/shop-health',
+  path: '/api/cron/shop-health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronSupplierOrdersRoute = ApiCronSupplierOrdersRouteImport.update({
   id: '/api/cron/supplier-orders',
   path: '/api/cron/supplier-orders',
@@ -140,6 +158,8 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
   '/admin/chat': typeof AdminChatRoute
@@ -150,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily-report': typeof ApiCronDailyReportRoute
+  '/api/cron/shop-health': typeof ApiCronShopHealthRoute
   '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
@@ -162,6 +183,8 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
   '/admin/chat': typeof AdminChatRoute
@@ -172,6 +195,7 @@ export interface FileRoutesByTo {
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily-report': typeof ApiCronDailyReportRoute
+  '/api/cron/shop-health': typeof ApiCronShopHealthRoute
   '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
@@ -185,6 +209,8 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
   '/admin_/chat': typeof AdminChatRoute
@@ -195,6 +221,7 @@ export interface FileRoutesById {
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily-report': typeof ApiCronDailyReportRoute
+  '/api/cron/shop-health': typeof ApiCronShopHealthRoute
   '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
 }
@@ -209,6 +236,8 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/profile'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/terms'
     | '/wallet'
     | '/admin/chat'
@@ -219,6 +248,7 @@ export interface FileRouteTypes {
     | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/daily-report'
+    | '/api/cron/shop-health'
     | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
   fileRoutesByTo: FileRoutesByTo
@@ -231,6 +261,8 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/profile'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/terms'
     | '/wallet'
     | '/admin/chat'
@@ -241,6 +273,7 @@ export interface FileRouteTypes {
     | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/daily-report'
+    | '/api/cron/shop-health'
     | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
   id:
@@ -253,6 +286,8 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/profile'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/terms'
     | '/wallet'
     | '/admin_/chat'
@@ -263,6 +298,7 @@ export interface FileRouteTypes {
     | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/daily-report'
+    | '/api/cron/shop-health'
     | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
   fileRoutesById: FileRoutesById
@@ -276,6 +312,8 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   WalletRoute: typeof WalletRoute
   AdminChatRoute: typeof AdminChatRoute
@@ -286,6 +324,7 @@ export interface RootRouteChildren {
   TopupTopupIdRoute: typeof TopupTopupIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDailyReportRoute: typeof ApiCronDailyReportRoute
+  ApiCronShopHealthRoute: typeof ApiCronShopHealthRoute
   ApiCronSupplierOrdersRoute: typeof ApiCronSupplierOrdersRoute
   ApiCronSupplierRateRoute: typeof ApiCronSupplierRateRoute
 }
@@ -346,6 +385,20 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -418,6 +471,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronDailyReportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/shop-health': {
+      id: '/api/cron/shop-health'
+      path: '/api/cron/shop-health'
+      fullPath: '/api/cron/shop-health'
+      preLoaderRoute: typeof ApiCronShopHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/supplier-orders': {
       id: '/api/cron/supplier-orders'
       path: '/api/cron/supplier-orders'
@@ -444,6 +504,8 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   WalletRoute: WalletRoute,
   AdminChatRoute: AdminChatRoute,
@@ -454,6 +516,7 @@ const rootRouteChildren: RootRouteChildren = {
   TopupTopupIdRoute: TopupTopupIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDailyReportRoute: ApiCronDailyReportRoute,
+  ApiCronShopHealthRoute: ApiCronShopHealthRoute,
   ApiCronSupplierOrdersRoute: ApiCronSupplierOrdersRoute,
   ApiCronSupplierRateRoute: ApiCronSupplierRateRoute,
 }

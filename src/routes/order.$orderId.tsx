@@ -5,6 +5,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Baht, ShopShell } from "@/components/shop-shell";
 import { SignInGate } from "@/lib/auth/gates";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { GuestNote } from "@/components/guest-note";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { AutoPay } from "@/components/auto-pay";
 import { TopupStatus } from "@/components/topup-status";
@@ -23,7 +25,7 @@ export const Route = createFileRoute("/order/$orderId")({ component: OrderPage }
 function OrderPage() {
   return (
     <ShopShell>
-      <SignInGate fallback={<SignInPrompt />}>
+      <SignInGate allowGuest fallback={<SignInPrompt />}>
         <OrderDetail />
       </SignInGate>
     </ShopShell>
@@ -35,6 +37,12 @@ function SignInPrompt() {
   return (
     <div className="card">
       <p>{tx("เข้าสู่ระบบเพื่อดูออเดอร์", "Sign in to see this order.")}</p>
+      <p className="hint">
+        {tx(
+          "สั่งแบบไม่สมัครไว้? ออเดอร์ดูได้เฉพาะเครื่องที่สั่ง ถ้าดูไม่ได้แล้ว เข้าสู่ระบบแล้วแชทกับแอดมินพร้อมเลขออเดอร์นี้ เราช่วยตามให้",
+          "Ordered as a guest? It shows only on the device you ordered from. If you can't see it, sign in and chat with us with this order number.",
+        )}
+      </p>
       <LoginLink className="btn btn-primary">
         {tx("เข้าสู่ระบบ", "Sign in")}
       </LoginLink>
@@ -46,6 +54,7 @@ function OrderDetail() {
   const { orderId } = Route.useParams();
   const { tx } = useLang();
   const { settings } = useShop();
+  const { guest } = useCurrentUserState();
   usePageTitle(`ออเดอร์ ${orderId}`, `Order ${orderId}`);
   const [view, setView] = useState<OrderView | null | undefined>(undefined);
   const [message, setMessage] = useState("");
@@ -135,11 +144,13 @@ function OrderDetail() {
     Boolean(order.items?.some((line) => line.linkFlow && line.links.length < line.qty)) &&
     (order.status === "slip_ok" || (order.status === "pending" && order.slipReceived));
   // A fresh cart order already lists its lines in accountInfo; that is not "details sent after paying".
-  const showFacts = (order.status === "pending" && !order.slipReceived) || needLinks;
+  // Guests get no receipt email, so they keep the summary on this page.
+  const showFacts = (order.status === "pending" && !order.slipReceived) || needLinks || guest;
   const sentDetails = Boolean(order.razerLink || (order.accountInfo && !order.items));
 
   return (
     <div className="order-layout">
+      {guest ? <GuestNote clear /> : null}
       {needLinks && order.items ? (
         <CartLinksCard orderId={order.id} lines={order.items} onSaved={load} />
       ) : null}

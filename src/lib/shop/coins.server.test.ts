@@ -8,7 +8,7 @@ import { adjustCoins, coinPaid, coinRefunded, creditTopup, payOrderWithCoins, re
 async function db() {
   const pg = new PGlite();
   await pg.exec(`
-    create table "user" (id text primary key);
+    create table "user" (id text primary key, "isAnonymous" boolean default false);
     create table orders (id text primary key, user_id text, price numeric(12,2), status text not null default 'pending',
       is_test boolean not null default false, paid_at timestamptz, slip_amount numeric(12,2), slip_check jsonb,
       bank_checked_by text, bank_checked_at timestamptz, updated_at timestamptz);
@@ -113,6 +113,9 @@ test("admin manual credit and deduction: audit line, no double click, never belo
   assert.deepEqual(await adjustCoins(sql, "u1", -100, "เกินยอด", "admin@x", "req-00000003"), { ok: false, error: "coins" });
   assert.deepEqual(await adjustCoins(sql, "u2", -5, "ไม่มีบัญชี", "admin@x", "req-00000004"), { ok: false, error: "coins" });
   assert.deepEqual(await adjustCoins(sql, "nobody", 5, "x", "admin@x", "req-00000005"), { ok: false, error: "user" });
+  // Guest-checkout users have no wallet: coins given to one could never be used.
+  await pg.query(`insert into "user" (id, "isAnonymous") values ('guest1', true)`);
+  assert.deepEqual(await adjustCoins(sql, "guest1", 5, "x", "admin@x", "req-00000006"), { ok: false, error: "user" });
   assert.equal(await walletBalance(sql, "u1"), 29.5);
   assert.equal(await ledgerSum(pg, "u1"), 29.5);
   const rows = (await pg.query<{ created_by: string; note: string }>(`select created_by, note from wallet_ledger where reason = 'admin'`)).rows;

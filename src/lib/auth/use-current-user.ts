@@ -51,6 +51,8 @@ export type CurrentUserState = {
   user: AppUser | null;
   /** True while the session is still resolving — don't treat `user: null` as signed out yet. */
   isPending: boolean;
+  /** A guest-checkout session (no account): may buy and follow its orders; `user` stays null. */
+  guest: boolean;
 };
 
 /**
@@ -75,7 +77,7 @@ export type CurrentUserState = {
  * call keeps a stable hook order across every render of a given component.
  */
 export function useCurrentUserState(): CurrentUserState {
-  if (!authEnabled) return { user: DEV_USER, isPending: false };
+  if (!authEnabled) return { user: DEV_USER, isPending: false, guest: false };
   // eslint-disable-next-line react-hooks/rules-of-hooks -- authEnabled is constant for the app's lifetime
   const { data, isPending, error, refetch } = authClient.useSession();
   const failed = Boolean(error) && !data;
@@ -85,8 +87,15 @@ export function useCurrentUserState(): CurrentUserState {
     else if (data) sessionRetries = 0;
   }, [failed, data, refetch]);
   const retrying = failed && (sessionRetryTimer !== undefined || sessionRetries < SESSION_RETRY_DELAYS_MS.length);
-  const user = data?.user;
+  const sessionUser = data?.user;
+  // Guest checkout: a guest session is NOT a signed-in customer for the UI (header,
+  // profile, R coin, chat keep showing "เข้าสู่ระบบ"), but it may buy and see its orders.
+  const anonymous = Boolean((sessionUser as { isAnonymous?: boolean } | undefined)?.isAnonymous);
+  // The server decides when a guest has expired (verify.server.ts, sliding expiry).
+  const guest = anonymous;
+  const user = anonymous ? undefined : sessionUser;
   return {
+    guest,
     user: user
       ? {
           id: user.id,

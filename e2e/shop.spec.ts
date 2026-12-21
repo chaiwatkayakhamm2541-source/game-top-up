@@ -32,7 +32,9 @@ test.describe("หน้าร้าน (ดูอย่างเดียว �
     expect(errors).toEqual([]);
   });
 
-  test("เกม UID: เลือกแพ็ก → กรอก UID → ขั้นจ่ายเงินขอให้ล็อกอิน", async ({ page }) => {
+  test("เกม UID: เลือกแพ็ก → กรอก UID → ขั้นจ่ายเงินจ่ายได้เลยโดยไม่ต้องสมัคร (guest)", async ({ page }) => {
+    // Reaching the pay step makes a guest session (and, with PlernPay on, an order): local only.
+    localOnly();
     const errors = watchErrors(page);
     await open(page, "/game/rov");
     await page.locator(".package").first().click();
@@ -44,9 +46,13 @@ test.describe("หน้าร้าน (ดูอย่างเดียว �
     const closed = page.locator(".order-form").getByText("ร้านปิด").first();
     test.skip(await closed.isVisible(), "shop is closed right now (23:00-02:00 Bangkok)");
     await page.getByRole("button", { name: /ถัดไป: ชำระเงิน/ }).click();
-    await expect(page.getByText("เข้าสู่ระบบก่อนโอน")).toBeVisible();
-    await expect(page.locator('.order-form a[href^="/login"]')).toBeVisible();
-    await snap(page, "uid-pay-signed-out");
+    // No sign-in wall: the pay step shows the payment choice, and a quiet guest note with sign-in.
+    await expect(page.getByText("เลือกช่องทางชำระเงิน")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".guest-note")).toBeVisible();
+    await expect(page.locator('.guest-note a[href^="/login"]')).toBeVisible();
+    const session = await page.evaluate(() => fetch("/api/auth/get-session").then((r) => r.json()));
+    expect(session?.user?.isAnonymous).toBe(true);
+    await snap(page, "uid-pay-guest");
     expect(errors).toEqual([]);
   });
 
@@ -121,6 +127,47 @@ test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพ
     await expect(page.getByRole("button", { name: /โอนเงินแล้ว/ })).toBeEnabled();
     await expect(page.locator(".flow-summary .total")).toContainText("฿");
     await snap(page, "uid-pay-signed-in");
+    expect(errors).toEqual([]);
+  });
+
+  test("สั่งแบบไม่สมัคร (guest) เห็นออเดอร์ในเครื่องนี้ และกดล้างข้อมูลเครื่องได้", async ({ page }) => {
+    localOnly();
+    const errors = watchErrors(page);
+    await open(page, "/game/conquest-nine-kingdoms");
+    await page.locator(".package").first().click();
+    const next = page.getByRole("button", { name: /ถัดไป: ชำระเงิน/ });
+    // Picking a pack may already open step 2; otherwise press "next".
+    await page.waitForTimeout(500);
+    if (await next.isVisible()) await next.click();
+    test.skip(await page.getByText("ร้านปิด").first().isVisible(), "shop is closed right now");
+    // Pay step as a guest: pay (made-up PromptPay), attach a slip, paste the Razer link, send.
+    await page.getByRole("button", { name: /โอนเงินแล้ว/ }).click();
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: "slip.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    });
+    await page.getByRole("button", { name: /ถัดไป: ส่งลิงค์/ }).click();
+    await page.locator(".flow-card input:not([type=file])").last().fill("https://pay.gold.razer.com/e2e-test-link");
+    await page.getByRole("button", { name: /ส่งออเดอร์/ }).click();
+    await expect(page.getByText("ส่งออเดอร์แล้ว").first()).toBeVisible({ timeout: 20_000 });
+
+    await open(page, "/orders");
+    await expect(page.locator(".guest-note")).toBeVisible();
+    const orderNo = (await page.getByText(/ORD-W-\d{4}-\d{5}/).first().textContent())?.match(/ORD-W-\d{4}-\d{5}/)?.[0];
+    expect(orderNo).toBeTruthy();
+
+    // Shared-device safety: "clear" ends the guest, so the next person sees nothing.
+    await page.locator(".guest-note-clear").first().click();
+    await page.waitForURL((url) => url.pathname === "/", { timeout: 15_000 });
+    const session = await page.evaluate(() => fetch("/api/auth/get-session").then((r) => r.json()));
+    expect(session?.user ?? null).toBeNull();
+    await open(page, "/orders");
+    await expect(page.getByText(orderNo!)).toHaveCount(0);
+    await snap(page, "guest-cleared");
     expect(errors).toEqual([]);
   });
 

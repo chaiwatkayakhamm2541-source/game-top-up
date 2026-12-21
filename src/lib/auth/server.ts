@@ -30,7 +30,8 @@
  * a verified id via `@/lib/auth/middleware`.
  */
 import { betterAuth } from "better-auth";
-import { bearer, genericOAuth, twoFactor } from "better-auth/plugins";
+import { anonymous, bearer, genericOAuth, twoFactor } from "better-auth/plugins";
+import { GUEST_EMAIL_DOMAIN } from "./guest.server";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { createHash, randomBytes } from "node:crypto";
@@ -331,6 +332,10 @@ export const auth = betterAuth({
       "/sign-in/email": { window: 300, max: 15 },
       "/sign-in/social": { window: 60, max: 10 },
       "/sign-up/email": { window: 900, max: 5 },
+      // Guest checkout (plan item 3, 2026-12-21): each guest is a new user row. Loose enough
+      // for many phones behind one Thai mobile-network IP; orders, slips and new QRs also
+      // have per-IP limits (rate-limit.ts allowActionIp), so extra guests don't add up.
+      "/sign-in/anonymous": { window: 3600, max: 60 },
       // Each one sends a Gmail email (Gmail allows ~500 a day).
       "/request-password-reset": { window: 900, max: 3 },
       "/send-verification-email": { window: 900, max: 3 },
@@ -370,6 +375,22 @@ export const auth = betterAuth({
     // email + password. Turned on per account in /profile (needs the password).
     // Google sign-ins are protected by Google's own 2-step check.
     twoFactor({ issuer: "RTS SPACE TOPUP" }),
+
+    // Guest checkout (plan item 3, 2026-12-21, like Codashop): the pay step makes a
+    // guest session ("user".isAnonymous, migration 0038) so a customer can pay without
+    // signing up. Orders stay scoped by user id exactly as for accounts. Guests may only
+    // buy and follow their orders (memberMiddleware refuses chat, profile, R coin), live
+    // GUEST_TTL_HOURS (verify.server.ts), and are NEVER deleted ("user" deletes cascade to
+    // orders). Their orders are NOT moved into an account on a later sign-in: the security
+    // review found that a crafted email-confirmation link, or the next person on a shared
+    // device, could take them that way.
+    anonymous({
+      disableDeleteAnonymousUser: true,
+      generateName: () => "ลูกค้าทั่วไป (ไม่สมัคร)",
+      // A reserved domain that can never receive mail (RFC 2606); mailer.server.ts and
+      // sendReceipt also skip it.
+      generateRandomEmail: () => `guest-${randomBytes(9).toString("hex")}@${GUEST_EMAIL_DOMAIN}`,
+    }),
 
     // One genericOAuth provider per upstream (when auth is on), all federating
     // to the broker with the SAME client and differing only by the `idp` hint.

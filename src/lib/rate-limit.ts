@@ -25,6 +25,10 @@ export const RATE_RULES = {
   chat: { max: 30, windowSeconds: 300 },
   /** Chat pictures from customers. */
   chatImage: { max: 8, windowSeconds: 600 },
+  /** Admin 2FA unlock codes (owner 2026-12-21): 5 wrong guesses per 15 minutes. */
+  adminUnlock: { max: 5, windowSeconds: 900 },
+  /** ...and at most 15 tries a day (sessions live 60 days; security review 2026-12-21). */
+  adminUnlockDay: { max: 15, windowSeconds: 86400 },
 } as const satisfies Record<string, RateRule>;
 
 export type RateAction = keyof typeof RATE_RULES;

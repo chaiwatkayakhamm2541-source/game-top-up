@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { authMiddleware } from "@/lib/auth/middleware";
+import { memberMiddleware as authMiddleware } from "@/lib/auth/middleware";
 import { allowAction } from "@/lib/rate-limit";
 import { cleanBody, cleanImage, type ChatFilter, type ChatStatus } from "./chat";
 

@@ -89,6 +89,7 @@ export async function getPackSales(): Promise<Map<string, number>> {
 }
 
 export async function saveSettings(values: Partial<ShopSettings & PaymentSettings & CostSettings & BadgeSettings & AlertSettings>) {
+  invalidateShopData();
   const sql = await getSql();
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined) continue;
@@ -201,9 +202,26 @@ export async function getCatalog(includeHidden: boolean): Promise<Game[]> {
     }));
 }
 
+// Every page load needs the shop settings + catalog. A Worker isolate serves many visitors, so
+// keeping the answer for a few seconds saves two database round trips and their JSON work on
+// most page loads (Cloudflare free plan: 10 ms CPU per request). Prices and "paused" are
+// checked again on the server when an order is made, so a few seconds of staleness only
+// affects what is shown. Admin writes to settings / games / packs clear it (invalidateShopData).
+const SHOP_DATA_TTL_MS = 15_000;
+// Only a finished answer is shared between visitors: on Workers, one request may not
+// await another request's unfinished database fetch (security review 2026-12-21).
+let shopDataCache: { at: number; data: ShopData } | null = null;
+
+export function invalidateShopData() {
+  shopDataCache = null;
+}
+
 export async function getShopData(): Promise<ShopData> {
+  if (shopDataCache && Date.now() - shopDataCache.at < SHOP_DATA_TTL_MS) return shopDataCache.data;
   const [settings, games] = await Promise.all([getShopSettings(), getCatalog(false)]);
-  return { settings, games };
+  const data = { settings, games };
+  shopDataCache = { at: Date.now(), data };
+  return data;
 }
 
 /** A game + package for an order. Web orders need both visible; admins may use hidden ones. */
@@ -254,6 +272,7 @@ export type GameInput = Omit<Game, "id" | "packages"> & { id?: string };
 export type PackageInput = Omit<Package, "id" | "sold"> & { id?: string };
 
 export async function upsertGame(input: GameInput) {
+  invalidateShopData();
   const sql = await getSql();
   const id = input.id || slug(input.name);
   await sql`
@@ -274,6 +293,7 @@ export async function upsertGame(input: GameInput) {
 
 /** /admin → เกมและราคา quick switch: open or close one game for buying. */
 export async function setGamePaused(id: string, paused: boolean) {
+  invalidateShopData();
   const sql = await getSql();
   const rows = await sql<{ id: string }>`update games set paused = ${paused} where id = ${id} returning id`;
   return rows.length > 0;
@@ -289,11 +309,13 @@ export async function anyGamePaused(gameIds: string[]) {
 }
 
 export async function deleteGame(id: string) {
+  invalidateShopData();
   const sql = await getSql();
   await sql`delete from games where id = ${id}`;
 }
 
 export async function upsertPackage(input: PackageInput) {
+  invalidateShopData();
   const sql = await getSql();
   const id = input.id || slug(input.label);
   await sql`
@@ -309,6 +331,7 @@ export async function upsertPackage(input: PackageInput) {
 }
 
 export async function deletePackage(id: string) {
+  invalidateShopData();
   const sql = await getSql();
   await sql`delete from packages where id = ${id}`;
 }

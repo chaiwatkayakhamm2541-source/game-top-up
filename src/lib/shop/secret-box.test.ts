@@ -31,3 +31,11 @@ test("adding ORDER_SECRET_KEY later still opens older passwords", () => {
   assert.notDeepEqual(secretKey(after), secretKey(before));
   assert.equal(openAny(secretKeys(after), "B", sealed), "pw");
 });
+
+test("without BETTER_AUTH_SECRET the live shop still has a key from DATABASE_URL", () => {
+  const live = { DATABASE_URL: "postgresql://user:pass@host/db?sslmode=require" };
+  assert.ok(secretKey(live));
+  const sealed = seal(secretKey(live)!, "C", "pw");
+  const later = { ...live, BETTER_AUTH_SECRET: "a-long-enough-test-secret-value" };
+  assert.equal(openAny(secretKeys(later), "C", sealed), "pw");
+});

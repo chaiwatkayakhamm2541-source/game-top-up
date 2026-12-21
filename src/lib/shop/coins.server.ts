@@ -65,7 +65,8 @@ export async function adjustCoins(sql: Sql, userId: string, delta: number, note:
   const value = Math.round(delta * 100) / 100;
   const ref = `manual:${requestId}`;
   if ((await sql<{ id: number }>`select id from wallet_ledger where ref = ${ref}`).length) return { ok: false, error: "done" };
-  if (!(await sql<{ id: string }>`select id from "user" where id = ${userId}`).length) return { ok: false, error: "user" };
+  // Guests (guest checkout) have no wallet: coins given to one could never be used.
+  if (!(await sql<{ id: string }>`select id from "user" where id = ${userId} and coalesce("isAnonymous", false) = false`).length) return { ok: false, error: "user" };
   const rows =
     value > 0
       ? await sql<{ balance: string }>`

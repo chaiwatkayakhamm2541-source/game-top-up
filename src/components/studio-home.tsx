@@ -1,4 +1,6 @@
 import { Link } from "@tanstack/react-router";
+import { ContactAdmin } from "@/components/contact-admin";
+import { Nw } from "@/components/nw";
 import { Meteors, RCoin, SpaceGlobe } from "@/components/space/globe";
 import { Fragment } from "react";
 import { useLang } from "@/lib/i18n";
@@ -26,8 +28,8 @@ export function StudioHero({ globe = true, pageGlobe = false }: { globe?: boolea
       </h1>
       <p className="ls-sub">
         {tx(
-          "เลือกแพ็ก จ่าย QR ส่ง UID แล้วรอรับในเกม ไม่ต้องให้รหัสเกม ทุกขั้นตอนดูสถานะได้แบบเรียลไทม์",
-          "Pick a pack, pay by QR, send your UID and get it in game. No game password. Follow every step live.",
+          "เลือกแพ็ก จ่าย QR หรือ R coin แล้วรอรับในเกม ไม่ต้องสมัครก็ซื้อได้ ดูสถานะได้ตลอด",
+          "Pick a pack, pay by QR or R coin and get it in game. No sign-up needed. Follow every step live.",
         )}
       </p>
       <div className="brief-actions ls-actions">
@@ -109,12 +111,14 @@ export function StudioBento() {
     <section className="ls-bento">
       <article className="ls-card ls-big">
         <small>SPEED</small>
-        <h2>{tx("เติมเสร็จใน 15 นาที", "Done in 15 minutes")}</h2>
+        <h2>
+          <Nw>{tx("เติมเสร็จ|ใน 15 นาที", "Done in 15 minutes")}</Nw>
+        </h2>
         <p>
-          {tx(
-            "จ่ายแล้วระบบเช็กยอดเอง แอดมินเห็นทันทีผ่านแจ้งเตือน มีนาฬิกานับถอยหลังบนหน้าออเดอร์",
+          <Nw>{tx(
+            "จ่ายแล้ว|ระบบ|เช็กยอด|เอง |แอดมิน|เห็น|ทันที|ผ่าน|แจ้งเตือน |มี|นาฬิกา|นับถอยหลัง|บน|หน้า|ออเดอร์",
             "The site checks your payment, the admin is alerted at once, and the order page counts down.",
-          )}
+          )}</Nw>
         </p>
         <div className="ls-meter">
           <i />
@@ -122,51 +126,43 @@ export function StudioBento() {
       </article>
       <article className="ls-card">
         <small>SAFE</small>
-        <h2>{tx("ไม่ต้องให้รหัสเกม", "No game password")}</h2>
-        <p>{tx("ใช้แค่ UID หรือลิงก์ Razer Gold", "Just your UID or a Razer Gold link")}</p>
+        <h2>
+          <Nw>{tx("ไอดี|ปลอดภัย", "Your account stays safe")}</Nw>
+        </h2>
+        <p>
+          <Nw>{tx(
+            "ใช้แค่ UID |หรือ|ลิงก์ Razer |ถ้า|ต้องใช้|รหัส |เรา|เข้ารหัส|และ|ลบทิ้ง|หลังเติม",
+            "UID or Razer link only. Any password is encrypted, then deleted.",
+          )}</Nw>
+        </p>
       </article>
       <article className="ls-card">
         <small>PAY</small>
         <h2>QR PromptPay</h2>
-        <p>{tx("สแกนจ่ายได้ทุกธนาคาร", "Scan and pay from any bank")}</p>
+        <p>
+          <Nw>{tx("สแกน|จ่าย|ได้|ทุกธนาคาร", "Scan and pay from any bank")}</Nw>
+        </p>
       </article>
       <Link to="/wallet" className="ls-card ls-coin">
         <small>WALLET</small>
         <h2>
           <RCoin size={28} /> R coin
         </h2>
-        <p>{tx("เติมเก็บไว้ 1 R = 1 บาท", "Keep a balance, 1 R = 1 baht")}</p>
+        <p>
+          <Nw>{tx("เติม|เก็บไว้ |1 R = 1 บาท", "Keep a balance, 1 R = 1 baht")}</Nw>
+        </p>
       </Link>
-      <article className="ls-card">
+      <article className="ls-card ls-link">
         <small>SUPPORT</small>
-        <h2>{tx("แชทกับแอดมิน", "Chat with us")}</h2>
-        <p>{tx("ถามออเดอร์ได้ในหน้าเว็บ", "Ask about an order right here")}</p>
+        <h2>
+          <ContactAdmin className="ls-stretch">
+            <Nw>{tx("แชทกับ|แอดมิน", "Chat with us")}</Nw> <span aria-hidden="true">→</span>
+          </ContactAdmin>
+        </h2>
+        <p>
+          <Nw>{tx("ตอบไว |กดเปิดแชท|ได้เลย", "Tap to open the chat")}</Nw>
+        </p>
       </article>
-    </section>
-  );
-}
-
-export function StudioStats() {
-  const { tx } = useLang();
-  const { games } = useShop();
-  return (
-    <section className="ls-stats">
-      <div>
-        <b>{games.length}</b>
-        <span>{tx("เกมในร้าน", "games")}</span>
-      </div>
-      <div>
-        <b>15</b>
-        <span>{tx("นาทีเติมเสร็จ", "minutes to top up")}</span>
-      </div>
-      <div>
-        <b>24/7</b>
-        <span>{tx("ติดตามออเดอร์ได้", "order tracking")}</span>
-      </div>
-      <div>
-        <b>4</b>
-        <span>{tx("ขั้นตอนจบ", "steps, done")}</span>
-      </div>
     </section>
   );
 }

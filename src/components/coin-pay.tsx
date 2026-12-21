@@ -8,6 +8,8 @@ import { BUSY_TEXT } from "@/lib/rate-limit";
 import { CLOSED_TEXT } from "@/lib/shop/shop-hours";
 import { walletChanged } from "@/lib/shop/use-wallet";
 import { getMyWallet } from "@/lib/shop/wallet-fns";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { LoginLink } from "@/components/login-link";
 
 export type PayMethod = "qr" | "rcoin";
 
@@ -36,6 +38,8 @@ export function PayMethodPicker({
   disabled?: boolean;
 }) {
   const { tx } = useLang();
+  // Guest checkout: R coin belongs to an account, so a guest is asked to sign in for it.
+  const { guest } = useCurrentUserState();
   const [balance, setBalance] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -77,6 +81,8 @@ export function PayMethodPicker({
               ? tx(CLOSED_TEXT.th, CLOSED_TEXT.en)
               : r.error === "paused"
                 ? tx(PAUSED_TEXT.th, PAUSED_TEXT.en)
+              : r.error === "account"
+                ? tx("เข้าสู่ระบบก่อนจึงจะใช้ R coin ได้", "Sign in to pay with R coin.")
               : r.error === "maintenance"
                 ? tx("ร้านกำลังปรับปรุง ยังสั่งซื้อไม่ได้", "The shop is under maintenance.")
                 : tx("จ่ายด้วย R coin ไม่สำเร็จ ลองอีกครั้ง", "Couldn't pay with R coin. Try again."),
@@ -122,12 +128,19 @@ export function PayMethodPicker({
           </span>
           <b>R coin</b>
           <small>
-            {tx("คงเหลือ", "Balance")} {balance == null ? "…" : `${money(balance)} R`}
+            {guest
+              ? tx("สำหรับสมาชิก", "Members only")
+              : `${tx("คงเหลือ", "Balance")} ${balance == null ? "…" : `${money(balance)} R`}`}
           </small>
         </button>
       </div>
 
-      {method === "rcoin" ? (
+      {method === "rcoin" && guest ? (
+        <div className="coinpay">
+          <p>{tx("R coin ใช้ได้กับบัญชีสมาชิก เข้าสู่ระบบหรือสมัครฟรี แล้วกลับมาจ่ายต่อได้เลย", "R coin needs an account. Sign in or sign up free, then come back to pay.")}</p>
+          <LoginLink className="btn btn-primary">{tx("เข้าสู่ระบบ / สมัคร", "Sign in / Sign up")}</LoginLink>
+        </div>
+      ) : method === "rcoin" ? (
         <div className="coinpay">
           <dl className="coinpay-math">
             <div>

@@ -98,24 +98,42 @@ const EARTH_FRAG = /* glsl */ `
     vec3 n = normalize(g - 2.2 * ((hx - aux.g) * vEast + (hy - aux.g) * vNorth));
     float dg = dot(g, sunW);
     float d = dot(n, sunW);
-    float dayMix = smoothstep(-0.12, 0.22, dg);
+    float dayMix = smoothstep(-0.03, 0.09, dg);
     vec3 day = texture2D(dayMap, vUv).rgb;
     float lightsL = texture2D(nightMap, vUv).r;
-    float cloud = texture2D(auxMap, vUv + vec2(cloudShift, 0.0)).r;
+    float cloud = smoothstep(0.18, 0.9, texture2D(auxMap, vUv + vec2(cloudShift, 0.0)).r);
 
-    vec3 col = day * (0.03 + 1.0 * max(d, 0.0));
-    float glint = pow(max(dot(reflect(-sunW, g), v), 0.0), 40.0) * aux.b * max(dg, 0.0);
-    col += vec3(1.0, 0.93, 0.8) * glint * 0.6 * (1.0 - cloud);
-    col = mix(col, vec3(0.97) * (0.05 + 1.05 * max(dg, 0.0)), cloud * 0.65);
+    // Google Earth-style details (2026-12-21), all math, one extra texture read:
+    // warm low sun near the day/night line, cloud shadows on the ground,
+    // a broad + sharp sun glint on water, blue haze towards the rim, filmic tone curve.
+    vec3 sunCol = mix(vec3(1.0, 0.8, 0.62), vec3(1.0, 0.98, 0.95), smoothstep(0.0, 0.22, dg));
+    vec2 toSun = vec2(dot(sunW, vEast), dot(sunW, vNorth));
+    float shade = smoothstep(0.18, 0.9, texture2D(auxMap, vUv + vec2(cloudShift, 0.0) - toSun * 0.0035).r);
+    float ocean = aux.b;
+    day = mix(day, day * vec3(0.78, 0.92, 1.12), ocean * 0.6);
+    vec3 col = day * sunCol * (0.03 + 1.0 * max(d, 0.0)) * (1.0 - shade * 0.38 * (1.0 - cloud));
+    vec3 h = normalize(sunW + v);
+    float nh = max(dot(g, h), 0.0);
+    float fr = 0.02 + 0.98 * pow(1.0 - max(dot(h, v), 0.0), 5.0);
+    float glint = (pow(nh, 60.0) * 0.55 + pow(nh, 300.0) * 1.6) * (0.25 + fr) * ocean * smoothstep(0.0, 0.15, dg);
+    col += sunCol * vec3(1.0, 0.95, 0.85) * glint * (1.0 - cloud);
+    vec3 cloudCol = sunCol * (0.05 + 1.05 * max(dg, 0.0));
+    col = mix(col, cloudCol * 0.97, cloud * 0.7);
 
-    vec3 lights = vec3(1.0, 0.76, 0.42) * max(lightsL - 0.029, 0.0) * 14.0 * (1.0 - cloud * 0.75);
-    vec3 nightCol = lights + day * vec3(0.010, 0.013, 0.022) + vec3(0.5, 0.55, 0.7) * cloud * 0.008;
+    vec3 lights = vec3(1.0, 0.74, 0.40) * max(lightsL - 0.029, 0.0) * 14.0 * (1.0 - cloud * 0.8);
+    vec3 nightCol = lights + day * vec3(0.022, 0.028, 0.045) + vec3(0.5, 0.55, 0.7) * cloud * 0.008;
     col = mix(nightCol, col, dayMix);
 
-    float twilight = exp(-pow(dg * 5.5, 2.0));
-    col += vec3(1.0, 0.42, 0.16) * twilight * 0.1;
-    float fres = pow(1.0 - max(dot(g, v), 0.0), 4.0);
-    col += vec3(0.32, 0.6, 1.0) * fres * (0.06 + 0.92 * dayMix);
+    // thin warm line only: the sRGB output lifts small values a lot, so keep it faint
+    float tw = (dg - 0.02) * 22.0;
+    float twilight = exp(-tw * tw);
+    col += vec3(1.0, 0.42, 0.15) * twilight * 0.012;
+    float edge = 1.0 - max(dot(g, v), 0.0);
+    float haze = pow(edge, 3.4) * 0.45;
+    vec3 sky = vec3(0.30, 0.55, 1.0) * (0.04 + 0.9 * dayMix);
+    col = mix(col, sky, haze * (0.15 + 0.85 * dayMix));
+    col += vec3(0.32, 0.6, 1.0) * pow(edge, 6.0) * (0.05 + 0.6 * dayMix);
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14) * 1.04;
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -129,8 +147,8 @@ const AIR_FRAG = /* glsl */ `
     vec3 n = normalize(vN);
     float rim = pow(clamp(0.72 + dot(n, normalize(vView)), 0.0, 1.0), 5.0);
     float s = dot(n, sunW);
-    float lit = 0.06 + 0.94 * smoothstep(-0.35, 0.5, s);
-    vec3 tint = mix(vec3(1.0, 0.5, 0.25), vec3(0.35, 0.62, 1.0), smoothstep(-0.1, 0.35, s));
+    float lit = 0.03 + 0.97 * smoothstep(-0.15, 0.4, s);
+    vec3 tint = mix(vec3(1.0, 0.55, 0.3), vec3(0.35, 0.62, 1.0), smoothstep(-0.05, 0.15, s));
     vec3 c = tint * rim * lit * 1.6;
     gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0));
   }
