@@ -336,7 +336,8 @@ Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-
   `/google-step-up/start` (row in `google_step_ups`, migration 0043, one per session) then
   `authClient.linkSocial`; after-hooks store the link URL's OAuth `state` on that row and set
   `proven_at` only when THAT round's `/callback/google` succeeds (same email, not someone else's
-  Google). `/two-factor/enable-google` and `/password/set-google` use the proven row once, within
+  Google). The row is also tied to the browser that pressed the button (httpOnly cookie `rts_gsu`,
+  sha256 in `nonce_hash`), so a second holder of the same session can't swap or take the proof. `/two-factor/enable-google` and `/password/set-google` use the proven row once, within
   10 min. A Google sign-in elsewhere never counts. 2FA state is read from the DB; a verified
   authenticator is never replaced; set-google is refused while 2FA is on. Rate limits 5 / 15 min.
   Callback URLs must not contain `#` (`withoutHash`). Test: `e2e/profile-google.spec.ts`.

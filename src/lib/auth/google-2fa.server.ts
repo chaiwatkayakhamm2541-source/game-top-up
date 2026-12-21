@@ -9,7 +9,8 @@
  * (the email must match; a Google account linked to someone else is refused). Proof: the
  * after-hooks bind the row to the OAuth `state` of this session's link URL and mark it
  * `proven_at` only when THAT round's callback succeeds (security review 2026-12-21: a Google
- * sign-in on another device, or an account row rewritten some other way, never counts).
+ * sign-in on another device, or an account row rewritten some other way, never counts). The row
+ * is also tied to the browser that pressed the button (httpOnly nonce cookie, sha256 on the row).
  * Used once, within FRESH_MINUTES (`googleStepUpProven`).
  *
  *   - 2FA state is read from the DATABASE, never the session cookie cache (up to 5 min old),
@@ -29,6 +30,7 @@ import {
 } from "better-auth/api";
 import { generateRandomString, symmetricEncrypt } from "better-auth/crypto";
 import { createOTP } from "@better-auth/utils/otp";
+import { createHash } from "@better-auth/utils/hash";
 import type { BetterAuthPlugin } from "better-auth";
 import { getSql } from "@/lib/db";
 import {
@@ -40,6 +42,33 @@ import {
 } from "./google-2fa";
 
 const ISSUER = "RTS SPACE TOPUP";
+
+/**
+ * Browser binding (security review 2026-12-21): start sets this httpOnly cookie; the row keeps
+ * only its sha256. Binding the link state and using the proof both need it, so another holder of
+ * the same session cookie can't swap the purpose or take the proof first.
+ */
+const NONCE_COOKIE = "rts_gsu";
+const NONCE_SECONDS = 600;
+const sha256 = (v: string) => createHash("SHA-256", "hex").digest(v);
+type CookieCtx = {
+  getCookie: (key: string) => string | null;
+  setCookie: (key: string, value: string, options?: Record<string, unknown>) => string;
+  context: { options: { baseURL?: string } };
+};
+function nonceCookieOptions(ctx: CookieCtx, maxAge: number) {
+  return {
+    httpOnly: true,
+    secure: (ctx.context.options.baseURL ?? "").startsWith("https:"),
+    sameSite: "lax",
+    path: "/api/auth",
+    maxAge,
+  };
+}
+async function nonceHashOf(ctx: CookieCtx) {
+  const nonce = ctx.getCookie(NONCE_COOKIE);
+  return nonce && nonce.length >= 32 ? sha256(nonce) : null;
+}
 
 /** Backup codes in Better Auth's own format: 10 × "xxxxx-xxxxx". */
 export function makeBackupCodes() {
@@ -77,19 +106,23 @@ async function twoFactorOn(ctx: Ctx, userId: string) {
  * callback whose state this session's link request made (hooks below).
  */
 async function stepUpProven(
+  ctx: CookieCtx,
   sessionId: string,
   userId: string,
   purpose: StepUpPurpose,
   accounts: AccountRow[],
 ) {
   if (!accounts.some((a) => a.providerId === "google")) return "NO_GOOGLE" as const;
+  const nonceHash = await nonceHashOf(ctx);
+  if (!nonceHash) return "NOT_FRESH" as const;
+  ctx.setCookie(NONCE_COOKIE, "", nonceCookieOptions(ctx, 0));
   const sql = await getSql();
   const rows = await sql<{ created_at: string; proven_at: string | null }>`
     delete from google_step_ups
     where id = (
       select id from google_step_ups
       where session_id = ${sessionId} and user_id = ${userId} and purpose = ${purpose}
-        and proven_at is not null
+        and nonce_hash = ${nonceHash} and proven_at is not null
       order by created_at desc limit 1)
     returning created_at, proven_at`;
   const row = rows[0];
@@ -124,14 +157,21 @@ export const googleTwoFactor = () =>
           const purpose = (ctx.body as { purpose?: unknown } | undefined)?.purpose;
           if (!STEP_UP_PURPOSES.includes(purpose as StepUpPurpose))
             throw new APIError("BAD_REQUEST", { message: "PURPOSE" });
+          const c = ctx as unknown as CookieCtx;
+          const oldHash = await nonceHashOf(c);
+          const nonce = generateRandomString(43);
           const sql = await getSql();
-          // One live row per session; old rows of anyone go too (cheap, indexed).
+          // Only THIS browser's earlier row goes (another device's row is left alone);
+          // old rows of anyone go too (cheap, indexed).
           await sql`
             delete from google_step_ups
-            where session_id = ${session.id} or created_at < now() - interval '1 hour'`;
+            where (session_id = ${session.id} and nonce_hash = ${oldHash ?? ""})
+               or created_at < now() - interval '1 hour'`;
           await sql`
-            insert into google_step_ups (id, session_id, user_id, purpose)
-            values (${generateRandomString(24)}, ${session.id}, ${user.id}, ${purpose as string})`;
+            insert into google_step_ups (id, session_id, user_id, purpose, nonce_hash)
+            values (${generateRandomString(24)}, ${session.id}, ${user.id}, ${purpose as string},
+                    ${await sha256(nonce)})`;
+          c.setCookie(NONCE_COOKIE, nonce, nonceCookieOptions(c, NONCE_SECONDS));
           return ctx.json({ ok: true });
         },
       ),
@@ -148,7 +188,13 @@ export const googleTwoFactor = () =>
           const accounts = (await ctx.context.internalAdapter.findAccounts(
             user.id,
           )) as AccountRow[];
-          const proof = await stepUpProven(session.id, user.id, "2fa", accounts);
+          const proof = await stepUpProven(
+            ctx as unknown as CookieCtx,
+            session.id,
+            user.id,
+            "2fa",
+            accounts,
+          );
           if (proof === "NO_GOOGLE") throw new APIError("BAD_REQUEST", { message: "NO_GOOGLE" });
           if (proof !== "OK") throw new APIError("FORBIDDEN", { message: "NOT_FRESH" });
 
@@ -199,7 +245,13 @@ export const googleTwoFactor = () =>
           const accounts = (await ctx.context.internalAdapter.findAccounts(
             user.id,
           )) as AccountRow[];
-          const proof = await stepUpProven(session.id, user.id, "password", accounts);
+          const proof = await stepUpProven(
+            ctx as unknown as CookieCtx,
+            session.id,
+            user.id,
+            "password",
+            accounts,
+          );
           if (proof === "NO_GOOGLE") throw new APIError("BAD_REQUEST", { message: "NO_GOOGLE" });
           if (proof !== "OK") throw new APIError("FORBIDDEN", { message: "NOT_FRESH" });
           const hash = await ctx.context.password.hash(next);
@@ -225,20 +277,22 @@ export const googleTwoFactor = () =>
     hooks: {
       after: [
         {
-          // The link URL for Google was made for this session: remember its OAuth state on
-          // the session's newest unbound row.
+          // The link URL for Google was made for this session in THIS browser: remember its
+          // OAuth state on the row whose nonce cookie came with the request.
           matcher: (ctx: HookCtx) => ctx.path === "/link-social",
           handler: createAuthMiddleware(async (ctx) => {
             const c = ctx as unknown as HookCtx;
             const state = oauthStateOf((c.context.returned as { url?: unknown } | undefined)?.url);
             const sid = c.context.session?.session.id;
-            if (!state || !sid) return;
+            const nonceHash = await nonceHashOf(ctx as unknown as CookieCtx);
+            if (!state || !sid || !nonceHash) return;
             const sql = await getSql();
             await sql`
               update google_step_ups set state = ${state}
               where id = (
                 select id from google_step_ups
-                where session_id = ${sid} and state is null and proven_at is null
+                where session_id = ${sid} and nonce_hash = ${nonceHash}
+                  and state is null and proven_at is null
                   and created_at > now() - interval '10 minutes'
                 order by created_at desc limit 1)`;
           }),
