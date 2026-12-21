@@ -286,6 +286,23 @@ The grok.com script, Grok PWA middleware and `public/__grok/` were removed 2026-
   ones end with "✗ <error>". Add `auditResult(...)` when you add an admin action that moves
   money, prices or customer data.
 
+## Payment health (owner 2026-12-21: "ไล่เช็คทุกแพ็คและการชำระเงิน ... ทำให้เป็นระบบอัตโนมัติ")
+
+- Every PlernPay QR create (ok / refused / network) and failed status read goes to `pay_events`
+  (migration 0040, kept 30 days); a refused QR also posts to Discord (at most once per 30 min).
+  `plernPayHint(code)` turns the code into Thai advice (1012 = no credit, 1022 = bot not linked).
+- /admin → แดชบอร์ด starts with "สถานะระบบจ่ายเงิน" (`PayHealthCard`, `payHealth()` in
+  `pay-health.server.ts`): PlernPay last OK / last error, packs sold below cost and under 2 % margin.
+  The hourly shop-health cron adds the same failures and loss packs (names only, no costs) to Discord.
+- `/api/cron/payments` (own Cloudflare cron `37 * * * *`) checks expired, unpaid PlernPay QRs
+  (orders max 6, R coin top-ups max 3 per run) so a customer who closed the page is still paid.
+  Not more often: Neon free plan compute hours.
+- The pay step remembers its order 20 min in sessionStorage (`use-auto-order.ts`), so a reload
+  shows the same QR instead of a new one; reused only while the order is pending and unexpired.
+- Cart checkout falls back to plain PromptPay + slip when PlernPay refuses (no dead end).
+- Paying a pending QR order with R coin: the QR is cancelled first and coins are taken only when
+  PlernPay says cancelled/expired; if it was paid, the order is marked paid instead.
+
 ## Security headers (security review 2026-12-09)
 
 Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-ancestors 'self'`, `x-content-type-options: nosniff` and `referrer-policy: strict-origin-when-cross-origin` (`routeRules["/**"]` in `vite.config.ts`), so no other site can show /admin inside a frame.

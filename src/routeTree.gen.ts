@@ -29,6 +29,7 @@ import { Route as PreviewSpaceRouteImport } from './routes/preview.space'
 import { Route as TopupTopupIdRouteImport } from './routes/topup.$topupId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDailyReportRouteImport } from './routes/api/cron/daily-report'
+import { Route as ApiCronPaymentsRouteImport } from './routes/api/cron/payments'
 import { Route as ApiCronShopHealthRouteImport } from './routes/api/cron/shop-health'
 import { Route as ApiCronSupplierOrdersRouteImport } from './routes/api/cron/supplier-orders'
 import { Route as ApiCronSupplierRateRouteImport } from './routes/api/cron/supplier-rate'
@@ -133,6 +134,11 @@ const ApiCronDailyReportRoute = ApiCronDailyReportRouteImport.update({
   path: '/api/cron/daily-report',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronPaymentsRoute = ApiCronPaymentsRouteImport.update({
+  id: '/api/cron/payments',
+  path: '/api/cron/payments',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronShopHealthRoute = ApiCronShopHealthRouteImport.update({
   id: '/api/cron/shop-health',
   path: '/api/cron/shop-health',
@@ -170,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily-report': typeof ApiCronDailyReportRoute
+  '/api/cron/payments': typeof ApiCronPaymentsRoute
   '/api/cron/shop-health': typeof ApiCronShopHealthRoute
   '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
@@ -195,6 +202,7 @@ export interface FileRoutesByTo {
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily-report': typeof ApiCronDailyReportRoute
+  '/api/cron/payments': typeof ApiCronPaymentsRoute
   '/api/cron/shop-health': typeof ApiCronShopHealthRoute
   '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
@@ -221,6 +229,7 @@ export interface FileRoutesById {
   '/topup/$topupId': typeof TopupTopupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily-report': typeof ApiCronDailyReportRoute
+  '/api/cron/payments': typeof ApiCronPaymentsRoute
   '/api/cron/shop-health': typeof ApiCronShopHealthRoute
   '/api/cron/supplier-orders': typeof ApiCronSupplierOrdersRoute
   '/api/cron/supplier-rate': typeof ApiCronSupplierRateRoute
@@ -248,6 +257,7 @@ export interface FileRouteTypes {
     | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/daily-report'
+    | '/api/cron/payments'
     | '/api/cron/shop-health'
     | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
@@ -273,6 +283,7 @@ export interface FileRouteTypes {
     | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/daily-report'
+    | '/api/cron/payments'
     | '/api/cron/shop-health'
     | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
@@ -298,6 +309,7 @@ export interface FileRouteTypes {
     | '/topup/$topupId'
     | '/api/auth/$'
     | '/api/cron/daily-report'
+    | '/api/cron/payments'
     | '/api/cron/shop-health'
     | '/api/cron/supplier-orders'
     | '/api/cron/supplier-rate'
@@ -324,6 +336,7 @@ export interface RootRouteChildren {
   TopupTopupIdRoute: typeof TopupTopupIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDailyReportRoute: typeof ApiCronDailyReportRoute
+  ApiCronPaymentsRoute: typeof ApiCronPaymentsRoute
   ApiCronShopHealthRoute: typeof ApiCronShopHealthRoute
   ApiCronSupplierOrdersRoute: typeof ApiCronSupplierOrdersRoute
   ApiCronSupplierRateRoute: typeof ApiCronSupplierRateRoute
@@ -471,6 +484,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronDailyReportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/payments': {
+      id: '/api/cron/payments'
+      path: '/api/cron/payments'
+      fullPath: '/api/cron/payments'
+      preLoaderRoute: typeof ApiCronPaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/shop-health': {
       id: '/api/cron/shop-health'
       path: '/api/cron/shop-health'
@@ -516,6 +536,7 @@ const rootRouteChildren: RootRouteChildren = {
   TopupTopupIdRoute: TopupTopupIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDailyReportRoute: ApiCronDailyReportRoute,
+  ApiCronPaymentsRoute: ApiCronPaymentsRoute,
   ApiCronShopHealthRoute: ApiCronShopHealthRoute,
   ApiCronSupplierOrdersRoute: ApiCronSupplierOrdersRoute,
   ApiCronSupplierRateRoute: ApiCronSupplierRateRoute,

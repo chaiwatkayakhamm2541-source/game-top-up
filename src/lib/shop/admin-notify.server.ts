@@ -278,8 +278,15 @@ export async function checkShopHealth(): Promise<{
            and coalesce(paid_at, slip_at) < now() - make_interval(mins => ${STUCK_MINUTES})
            and coalesce(paid_at, slip_at) > now() - interval '3 days') as wallet`,
   ]);
+  await sql`delete from pay_events where at < now() - interval '30 days'`.catch(() => undefined);
+  const { payHealth } = await import("./pay-health.server");
+  const pay = await payHealth().catch(() => null);
   const body = healthAlert(
     {
+      payFailsHour: pay?.failsHour ?? 0,
+      payFailText: pay?.lastFail ? `${pay.lastFail.code ?? ""} ${pay.lastFail.error ?? ""} ${pay.lastFail.hint}`.trim() : undefined,
+      // Names only: costs never leave /admin.
+      lossPacks: pay?.lossPacks.map((m) => `${m.gameName} ${m.label}`) ?? [],
       sellableGames: Number(games[0]?.n ?? 0),
       stuckPaid: paid.map((r) => ({ id: r.id, minutes: Number(r.minutes) })),
       stuckSlips: Number(counts[0]?.slips ?? 0),
@@ -309,7 +316,7 @@ export async function checkShopHealth(): Promise<{
 }
 
 /** Admin security alert (wrong 2FA codes on /admin). Email + IP only, never the code. Never throws. */
-export async function notifyAdminSecurity(text: string) {
+export async function notifyAdminSecurity(text: string, icon = "🔐") {
   try {
     const url = await discordWebhook();
     if (!url) return;
@@ -317,7 +324,7 @@ export async function notifyAdminSecurity(text: string) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        content: `🔐 ${text}`.slice(0, 1900),
+        content: `${icon} ${text}`.slice(0, 1900),
         allowed_mentions: { parse: [] },
       }),
       signal: AbortSignal.timeout(5000),

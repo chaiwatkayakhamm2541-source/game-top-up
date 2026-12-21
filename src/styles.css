@@ -2658,3 +2658,14 @@ a.wallet { min-width: 0; }
   .audit-list li > :is(span, small) { grid-column: 1; }
   .page:has(.tabs) .tab { min-height: 38px; padding: .4rem .8rem; font-size: .88rem; }
 }
+
+/* ══ Payment status card (audit 2026-12-21) ══ */
+.pay-health { margin-bottom: 1rem; }
+.pay-health h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.pay-health ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; font-size: .9rem; line-height: 1.5; }
+.pay-health li { padding-left: 1.2rem; position: relative; overflow-wrap: anywhere; }
+.pay-health li::before { content: ""; position: absolute; left: 0; top: .55em; width: .55rem; height: .55rem; border-radius: 50%; background: #22c55e; }
+.pay-health li.is-warn::before { background: #f59e0b; }
+.pay-health li.is-bad::before { background: #ef4444; }
+.pay-health li.is-bad { color: #fecaca; }
+.pay-health li.is-warn { color: #fde68a; }

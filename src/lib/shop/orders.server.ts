@@ -406,13 +406,24 @@ export async function payExistingWithCoins(userId: string, id: string) {
   if (await anyGamePaused(orderGameIds(row))) return { ok: false as const, error: "paused" as const };
   // The money may have arrived by QR a moment ago: count that instead of taking coins too.
   if (row.pay_ref) {
+    // Short wallet: say so before touching the QR, so the customer can still pay it.
+    const { walletBalance } = await import("./coins.server");
+    const balance = await walletBalance(sql, userId);
+    const price = Number(row.price);
+    if (balance < price) return { ok: false as const, error: "coins" as const, balance, price };
     // Close the QR first, then look once more: money that arrived counts instead of coins.
     const { cancelTopup, topupState } = await import("./plernpay.server");
     await cancelTopup(row.pay_ref).catch(() => undefined);
-    if ((await topupState(row.pay_ref)) === "confirmed") {
+    const state = await topupState(row.pay_ref);
+    if (state === "confirmed") {
       await markPaid(sql, row);
       return { ok: true as const, id, balance: null };
     }
+    // The QR is (being) cancelled: never leave it on screen as if it could still be paid.
+    await sql`update orders set pay_expires_at = least(pay_expires_at, now()) where id = ${id}`;
+    // Take coins only once PlernPay says the QR is closed. "pending" (cancel didn't go through),
+    // "failed" or no answer: a transfer may still land, so coins too could charge twice.
+    if (state !== "cancelled" && state !== "expired") return { ok: false as const, error: "pay" as const };
     return finishCoinOrder(userId, id);
   }
   return finishCoinOrder(userId, id);
@@ -469,7 +480,11 @@ export async function renewPayment(userId: string, id: string) {
   if (await anyGamePaused(orderGameIds(row))) return { ok: false as const, error: "paused" as const };
   await cancelTopup(row.pay_ref);
   const topup = await createTopup(Number(row.price), `${row.game_name ?? row.game_id} ${row.package_label}`);
-  if (!topup) return { ok: false as const, error: "pay" as const };
+  if (!topup) {
+    // The old QR is cancelled at PlernPay: never leave it on screen as if it could be paid.
+    await sql`update orders set pay_expires_at = least(pay_expires_at, now()), updated_at = now() where id = ${id}`;
+    return { ok: false as const, error: "pay" as const };
+  }
   await sql`
     update orders set pay_ref = ${topup.ref}, pay_amount = ${topup.amount}, pay_qr = ${topup.qr},
       pay_expires_at = ${topup.expiresAt}, pay_checked_at = null, updated_at = now()
@@ -504,7 +519,7 @@ async function markPaid(sql: Sql, row: Row) {
 }
 
 /** Ask PlernPay whether the money arrived (at most every 10 s per order). */
-async function refreshPayment(sql: Sql, row: Row) {
+async function refreshPayment(sql: Sql, row: Row, quiet = false) {
   if (row.status !== "pending" || !row.pay_ref || row.paid_at) return false;
   const claimed = await sql<{ id: string }>`
     update orders set pay_checked_at = now()
@@ -513,9 +528,31 @@ async function refreshPayment(sql: Sql, row: Row) {
   `;
   if (!claimed.length) return false;
   const { topupState } = await import("./plernpay.server");
-  if ((await topupState(row.pay_ref)) !== "confirmed") return false;
+  if ((await topupState(row.pay_ref, quiet)) !== "confirmed") return false;
   await markPaid(sql, row);
   return true;
+}
+
+/**
+ * Background check (Cloudflare Cron, hourly at :37, its own run so it can't use up the other jobs'
+ * request budget; audit 2026-12-21): ask PlernPay about unpaid QRs that expired in the last 2 hours, so a payment counts even when the customer closed the page. Hourly, not
+ * every few minutes: Neon's free plan would never sleep (100 CU-hours a month). While the page is
+ * open it polls every few seconds, and reopening the pay step resumes the same order.
+ */
+export async function refreshPendingPayments() {
+  const sql = await getSql();
+  const rows = await sql<Row>`
+    select * from orders
+    where status = 'pending' and pay_ref is not null and paid_at is null
+      -- live QRs are polled by the open page; this catches the ones nobody is watching any more
+      and pay_expires_at < now() - interval '2 minutes'
+      and pay_expires_at > now() - interval '2 hours' and created_at > now() - interval '1 day'
+    order by pay_checked_at nulls first, created_at desc limit 6`;
+  let paid = 0;
+  for (const row of rows) if (await refreshPayment(sql, row, true).catch(() => false)) paid++;
+  const { refreshPendingTopups } = await import("./wallet.server");
+  const wallet = await refreshPendingTopups();
+  return { checked: rows.length, paid, wallet };
 }
 
 export type CartInput = {
@@ -581,8 +618,9 @@ export async function createCartOrder(userId: string, input: CartInput, payWith:
     const balance = await walletBalance(await getSql(), userId);
     if (balance < total) return { ok: false as const, error: "coins" as const, balance, price: total };
   } else if (plernPayConfigured()) {
+    // PlernPay refused (recorded + Discord in plernpay.server): the cart still works with the
+    // shop's own PromptPay QR + slip, like single packs, instead of stopping every sale.
     pay = await createTopup(total, `ตะกร้า ${lines.length} รายการ`);
-    if (!pay) return { ok: false as const, error: "pay" as const };
   }
 
   const sql = await getSql();

@@ -61,7 +61,7 @@ export async function createWalletTopup(userId: string, amount: number) {
  * coins are added at once (owner 2026-12-11), for exactly what arrived
  * (the QR amount with its satang).
  */
-async function refreshPaid(row: Row) {
+async function refreshPaid(row: Row, quiet = false) {
   if (row.status !== "pending" || !row.pay_ref || row.paid_at) return false;
   const sql = await getSql();
   const claimed = await sql<{ id: string }>`
@@ -71,7 +71,7 @@ async function refreshPaid(row: Row) {
   `;
   if (!claimed.length) return false;
   const { topupState } = await import("./plernpay.server");
-  if ((await topupState(row.pay_ref)) !== "confirmed") return false;
+  if ((await topupState(row.pay_ref, quiet)) !== "confirmed") return false;
   const marked = await sql<{ id: string }>`
     update wallet_topups set paid_at = now(), updated_at = now() where id = ${row.id} and paid_at is null returning id
   `;
@@ -81,6 +81,20 @@ async function refreshPaid(row: Row) {
     await notifyWallet(row.id, credited ? "credited" : "paid");
   }
   return true;
+}
+
+/** Background check of unpaid R coin QRs (hourly cron, with refreshPendingPayments). */
+export async function refreshPendingTopups() {
+  const sql = await getSql();
+  const rows = await sql<Row>`
+    select * from wallet_topups
+    where status = 'pending' and pay_ref is not null and paid_at is null
+      and pay_expires_at < now() - interval '2 minutes'
+      and pay_expires_at > now() - interval '2 hours' and created_at > now() - interval '1 day'
+    order by pay_checked_at nulls first, created_at desc limit 3`;
+  let paid = 0;
+  for (const row of rows) if (await refreshPaid(row, true).catch(() => false)) paid++;
+  return { checked: rows.length, paid };
 }
 
 export async function getWalletTopup(userId: string, id: string): Promise<WalletTopupView | null> {

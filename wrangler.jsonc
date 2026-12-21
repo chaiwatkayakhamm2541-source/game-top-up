@@ -31,5 +31,5 @@
   "placement": { "region": "aws:ap-southeast-1" },
   // Times are UTC. 7 * * * * = every hour at :07 (SuperSix rate + automatic top-up
   // status + old game passwords). 0 1 * * * = 08:00 Bangkok (morning Discord report).
-  "triggers": { "crons": ["7 * * * *", "0 1 * * *"] }
+  "triggers": { "crons": ["7 * * * *", "37 * * * *", "0 1 * * *"] }
 }
