@@ -135,12 +135,18 @@ test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพ
     const errors = watchErrors(page);
     await open(page, "/game/conquest-nine-kingdoms");
     await page.locator(".package").first().click();
-    const next = page.getByRole("button", { name: /ถัดไป: ชำระเงิน/ });
-    // Picking a pack may already open step 2; otherwise press "next".
+    // Link first (owner 2026-12-21): pack → paste the Razer link → pay.
+    const toLink = page.getByRole("button", { name: /ถัดไป: วางลิงก์/ });
     await page.waitForTimeout(500);
-    if (await next.isVisible()) await next.click();
+    if (await toLink.isVisible()) await toLink.click();
     test.skip(await page.getByText("ร้านปิด").first().isVisible(), "shop is closed right now");
-    // Pay step as a guest: pay (made-up PromptPay), attach a slip, paste the Razer link, send.
+    const token = `e2e${Date.now()}${Math.random().toString(36).slice(2)}abcdefgh`;
+    await page.locator("#razer-link-input").fill(`https://pay.gold.razer.com/order/${token}`);
+    await expect(page.locator(".link-confirm input")).toBeVisible({ timeout: 15_000 });
+    await page.locator(".link-confirm input").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.locator(".link-confirm").click();
+    await page.getByRole("button", { name: /ถัดไป: ชำระเงิน/ }).click();
+    // Pay step as a guest: pay (made-up PromptPay), attach a slip, send.
     await page.getByRole("button", { name: /โอนเงินแล้ว/ }).click();
     await page.locator('input[type="file"]').first().setInputFiles({
       name: "slip.png",
@@ -150,9 +156,7 @@ test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพ
         "base64",
       ),
     });
-    await page.getByRole("button", { name: /ถัดไป: ส่งลิงค์/ }).click();
-    await page.locator(".flow-card input:not([type=file])").last().fill("https://pay.gold.razer.com/e2e-test-link");
-    await page.getByRole("button", { name: /ส่งออเดอร์/ }).click();
+    await page.getByRole("button", { name: /ส่งออเดอร์ให้แอดมินเติม/ }).click();
     await expect(page.getByText("ส่งออเดอร์แล้ว").first()).toBeVisible({ timeout: 20_000 });
 
     await open(page, "/orders");
@@ -199,9 +203,10 @@ test.describe("สมัคร + ขั้นจ่ายเงิน (เฉพ
     expect(errors).toEqual([]);
   });
 
-  test("เกมลิงก์ Razer: ขั้นที่ 3 มีวิธีสร้างลิงก์ใต้ช่องใส่ลิงก์ และขั้นที่ 4 คือเสร็จสิ้น", async ({ page }) => {
+  test("เกมลิงก์ Razer: ขั้นที่ 2 วางลิงก์ก่อนจ่าย และขั้นที่ 4 คือเสร็จสิ้น", async ({ page }) => {
     await open(page, "/game/conquest-nine-kingdoms");
-    await expect(page.locator(".flow-bar li").nth(2)).toContainText("ส่งลิงค์");
+    await expect(page.locator(".flow-bar li").nth(1)).toContainText("วางลิงก์");
+    await expect(page.locator(".flow-bar li").nth(2)).toContainText("ชำระเงิน");
     await expect(page.locator(".flow-bar li").nth(3)).toContainText("เสร็จสิ้น");
     await expect(page.locator(".flow-bar li button").nth(3)).toBeDisabled();
   });
