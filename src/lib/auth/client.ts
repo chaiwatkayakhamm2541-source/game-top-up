@@ -1,6 +1,7 @@
 import { anonymousClient, genericOAuthClient, twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { runPreSignInSignOut, runSignOut } from "../../../scripts/sign-out-plan.mjs";
+import { withoutHash } from "./google-2fa";
 import { GROK_PROVIDERS } from "./providers";
 
 /**
@@ -107,8 +108,10 @@ export async function signIn(
   providerId: string,
   opts: { callbackURL?: string; errorCallbackURL?: string } = {},
 ): Promise<void> {
-  const callbackURL = opts.callbackURL ?? "/";
-  const errorCallbackURL = opts.errorCallbackURL ?? "/";
+  // Better Auth refuses a callback URL with "#" (the request fails AFTER the sign-out below,
+  // which left the owner signed out on 2026-12-21), so never send one.
+  const callbackURL = withoutHash(opts.callbackURL ?? "/");
+  const errorCallbackURL = withoutHash(opts.errorCallbackURL ?? "/");
 
   // Open the popup SYNCHRONOUSLY on the user gesture — before any await
   // (including signOut). Awaiting first drops user-gesture privilege in some
@@ -143,7 +146,11 @@ export async function signIn(
     if (typeof window !== "undefined") {
       const dest = new URL(callbackURL, window.location.origin);
       const here = window.location;
-      if (dest.origin !== here.origin || dest.pathname !== here.pathname || dest.search !== here.search) {
+      if (
+        dest.origin !== here.origin ||
+        dest.pathname !== here.pathname ||
+        dest.search !== here.search
+      ) {
         window.location.href = callbackURL;
       }
     }
@@ -276,7 +283,8 @@ export function ensureGuestSession(): Promise<boolean> {
   guestStart ??= (async () => {
     try {
       const current = await authClient.getSession();
-      const user = current.data?.user as { isAnonymous?: boolean; createdAt?: Date | string } | undefined;
+      const user = current.data?.user as
+        { isAnonymous?: boolean; createdAt?: Date | string } | undefined;
       if (user && !user.isAnonymous) return true;
       // A guest: still alive on the server? (expires GUEST_TTL_HOURS after its creation
       // or latest order). An expired one (shared device) is ended and a fresh one made.
@@ -308,4 +316,35 @@ async function guestAlive(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * "Confirm with Google" while signed in (2FA / new password in /profile). Unlike `signIn`,
+ * this NEVER signs out first: it links Google to the current account, so the visitor stays
+ * signed in if Google is cancelled or fails (owner 2026-12-21: pressing it on iPhone signed
+ * him out). The server first records that THIS session asked (`/google-step-up/start`).
+ */
+export async function confirmWithGoogle(
+  purpose: "2fa" | "password",
+  callbackURL: string,
+  errorCallbackURL: string,
+): Promise<void> {
+  callbackURL = withoutHash(callbackURL);
+  errorCallbackURL = withoutHash(errorCallbackURL);
+  const started = await authClient.$fetch("/google-step-up/start", {
+    method: "POST",
+    body: { purpose },
+  });
+  if (started.error) {
+    const reason = (started.error as { message?: string }).message ?? "start failed";
+    throw new Error(reason);
+  }
+  const { data, error } = await authClient.linkSocial({
+    provider: "google",
+    callbackURL,
+    errorCallbackURL,
+  });
+  if (error) throw new Error(error.message || error.statusText || "Google failed");
+  if (!data?.url) throw new Error("Server did not return a Google URL");
+  window.location.href = data.url;
 }

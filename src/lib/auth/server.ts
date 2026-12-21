@@ -344,6 +344,7 @@ export const auth = betterAuth({
       // Google step-up routes (google-2fa.server.ts): each one writes 2FA / password rows.
       "/two-factor/enable-google": { window: 900, max: 5 },
       "/password/set-google": { window: 900, max: 5 },
+      "/google-step-up/start": { window: 900, max: 5 },
     },
   },
 

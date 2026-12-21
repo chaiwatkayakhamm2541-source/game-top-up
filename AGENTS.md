@@ -330,7 +330,14 @@ Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-
   stores a link (`createOrder`, `startAutoOrder`, `startCoinOrder`, `setOrderLink`, `setCartLinks`)
   claims the token in one statement; a lost race rejects the new unpaid order (slip flow: admin note).
   Lookups are whole-token equality, never a search inside stored links.
-- **Google instead of the password** (`google-2fa.server.ts`): `/two-factor/enable-google` and
-  `/password/set-google` need a Google sign-in < 10 min old (`freshGoogleProof`). 2FA state is read from
-  the DB (never the cookie cache); a verified authenticator is never replaced, and set-google is refused
-  while 2FA is on (else a stolen cookie → password → 2FA off). Both rate-limited 5 / 15 min.
+- **Google instead of the password** (`google-2fa.server.ts`, `confirmWithGoogle` in `client.ts`):
+  /profile's Google buttons NEVER sign out (owner 2026-12-21: on iPhone the old `signIn()` signed
+  out first and Better Auth refused the `#` callback URL, leaving him signed out). They call
+  `/google-step-up/start` (row in `google_step_ups`, migration 0043, one per session) then
+  `authClient.linkSocial`; after-hooks store the link URL's OAuth `state` on that row and set
+  `proven_at` only when THAT round's `/callback/google` succeeds (same email, not someone else's
+  Google). The row is also tied to the browser that pressed the button (httpOnly cookie `rts_gsu`,
+  sha256 in `nonce_hash`), so a second holder of the same session can't swap or take the proof. `/two-factor/enable-google` and `/password/set-google` use the proven row once, within
+  10 min. A Google sign-in elsewhere never counts. 2FA state is read from the DB; a verified
+  authenticator is never replaced; set-google is refused while 2FA is on. Rate limits 5 / 15 min.
+  Callback URLs must not contain `#` (`withoutHash`). Test: `e2e/profile-google.spec.ts`.
