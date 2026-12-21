@@ -1,11 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PAUSED_BADGE } from "@/lib/shop/game-status";
-import { ContactAdmin } from "@/components/contact-admin";
 import { ROCKET_PATH } from "@/components/space/icons";
 import { useState, type FormEvent } from "react";
 import { blurFade } from "@/components/magic/blur-fade";
 import { GameBadge, ShopShell } from "@/components/shop-shell";
-import { GameStrip, StudioBento, StudioHero, StudioStats } from "@/components/studio-home";
+import { GameStrip, StudioBento, StudioHero } from "@/components/studio-home";
 import { PageGlobe } from "@/components/space/page-earth";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
@@ -35,9 +34,6 @@ function HomePage() {
           <StudioBento />
         </div>
         <HowTo />
-        <div className="lab-studio">
-          <StudioStats />
-        </div>
       </div>
     </ShopShell>
   );
@@ -278,11 +274,10 @@ function TrackBar() {
 /** "วิธีเติม": 4 big picture cards, one emoji each (owner 2026-12-07). */
 function HowTo() {
   const { tx } = useLang();
-  const { settings } = useShop();
   // RTS SPACE mission route (owner 2026-12-07): 4 phases on one flight path.
   const steps: { icon: keyof typeof HOW_ICONS; title: string; text: string; chip: string }[] = [
     { icon: "target", title: tx("เลือกเกมและแพ็ก", "Pick a game and pack"), text: tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack"), chip: tx("ใช้เวลา ~1 นาที", "About 1 min") },
-    { icon: "link", title: tx("กรอกข้อมูลตามที่เกมถาม", "Fill in what the game asks"), text: tx("เกม UID: กรอก UID (บางเกมเลือกเซิร์ฟเวอร์ด้วย) ใต้ช่องมีบอกว่ากรอกอะไร · เกมลิงก์: วางลิงก์ Razer Gold หลังโอน", "UID games: your UID (and server for some games), with a hint under each box. Link games: paste a Razer Gold link after paying"), chip: tx("เกม UID ไม่ต้องให้รหัสเกม", "UID games: no password") },
+    { icon: "link", title: tx("กรอกข้อมูลตามที่เกมถาม", "Fill in what the game asks"), text: tx("ใต้ทุกช่องบอกไว้ว่ากรอกอะไร เช่น UID หรือลิงก์ Razer Gold", "Each box says what to type, e.g. your UID or a Razer Gold link"), chip: tx("ไม่ต้องสมัครสมาชิก", "No sign-up needed") },
     { icon: "qr", title: tx("โอนเงิน + แนบสลิป", "Pay + attach slip"), text: tx("สแกน QR ที่ใส่ยอดตามแพ็กไว้แล้ว", "Scan the QR with the pack price built in"), chip: tx("QR ใส่ยอดให้แล้ว", "Amount pre-filled") },
     { icon: "rocket", title: tx("รับของใน 15 นาที", "Delivered within 15 min"), text: tx("แอดมินเติมให้ หน้าออเดอร์ขึ้น \"เติมสำเร็จ\"", "We top up and your order shows \"Completed\""), chip: tx("ภารกิจสำเร็จ", "Mission complete") },
   ];
@@ -313,10 +308,6 @@ function HowTo() {
           </li>
         ))}
       </ol>
-      <ContactAdmin className="help-card how-help" href={settings.contactUrl}>
-        <strong>{tx("ติดปัญหา? คุยกับแอดมิน", "Need help? Talk to us")}</strong>
-        <span>{tx("ตอบไวในแชท", "We reply fast")} →</span>
-      </ContactAdmin>
     </section>
   );
 }

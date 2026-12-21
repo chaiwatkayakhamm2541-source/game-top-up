@@ -1,4 +1,6 @@
 import { Link } from "@tanstack/react-router";
+import { ContactAdmin } from "@/components/contact-admin";
+import { Nw } from "@/components/nw";
 import { Meteors, RCoin, SpaceGlobe } from "@/components/space/globe";
 import { Fragment } from "react";
 import { useLang } from "@/lib/i18n";
@@ -26,7 +28,7 @@ export function StudioHero({ globe = true, pageGlobe = false }: { globe?: boolea
       </h1>
       <p className="ls-sub">
         {tx(
-          "เลือกแพ็ก จ่าย QR หรือ R coin แล้วรอรับในเกม ไม่ต้องสมัครสมาชิกก็ซื้อได้ ทุกขั้นตอนดูสถานะได้แบบเรียลไทม์",
+          "เลือกแพ็ก จ่าย QR หรือ R coin แล้วรอรับในเกม ไม่ต้องสมัครก็ซื้อได้ ดูสถานะได้ตลอด",
           "Pick a pack, pay by QR or R coin and get it in game. No sign-up needed. Follow every step live.",
         )}
       </p>
@@ -109,7 +111,9 @@ export function StudioBento() {
     <section className="ls-bento">
       <article className="ls-card ls-big">
         <small>SPEED</small>
-        <h2>{tx("เติมเสร็จใน 15 นาที", "Done in 15 minutes")}</h2>
+        <h2>
+          <Nw>{tx("เติมเสร็จ|ใน 15 นาที", "Done in 15 minutes")}</Nw>
+        </h2>
         <p>
           {tx(
             "จ่ายแล้วระบบเช็กยอดเอง แอดมินเห็นทันทีผ่านแจ้งเตือน มีนาฬิกานับถอยหลังบนหน้าออเดอร์",
@@ -122,7 +126,9 @@ export function StudioBento() {
       </article>
       <article className="ls-card">
         <small>SAFE</small>
-        <h2>{tx("ไอดีปลอดภัย", "Your account stays safe")}</h2>
+        <h2>
+          <Nw>{tx("ไอดี|ปลอดภัย", "Your account stays safe")}</Nw>
+        </h2>
         <p>
           {tx(
             "ใช้แค่ UID หรือลิงก์ Razer ถ้าต้องใช้รหัส เราเข้ารหัสและลบทิ้งหลังเติม",
@@ -142,36 +148,15 @@ export function StudioBento() {
         </h2>
         <p>{tx("เติมเก็บไว้ 1 R = 1 บาท", "Keep a balance, 1 R = 1 baht")}</p>
       </Link>
-      <article className="ls-card">
+      <ContactAdmin className="ls-card ls-link">
         <small>SUPPORT</small>
-        <h2>{tx("แชทกับแอดมิน", "Chat with us")}</h2>
-        <p>{tx("ถามออเดอร์ได้ในหน้าเว็บ", "Ask about an order right here")}</p>
-      </article>
-    </section>
-  );
-}
-
-export function StudioStats() {
-  const { tx } = useLang();
-  const { games } = useShop();
-  return (
-    <section className="ls-stats">
-      <div>
-        <b>{games.length}</b>
-        <span>{tx("เกมในร้าน", "games")}</span>
-      </div>
-      <div>
-        <b>15</b>
-        <span>{tx("นาทีเติมเสร็จ", "minutes to top up")}</span>
-      </div>
-      <div>
-        <b>24/7</b>
-        <span>{tx("ติดตามออเดอร์ได้", "order tracking")}</span>
-      </div>
-      <div>
-        <b>4</b>
-        <span>{tx("ขั้นตอนจบ", "steps, done")}</span>
-      </div>
+        <h2>
+          <Nw>{tx("แชทกับ|แอดมิน →", "Chat with us →")}</Nw>
+        </h2>
+        <p>
+          <Nw>{tx("ตอบไว |กดเปิดแชท|ได้เลย", "Tap to open the chat")}</Nw>
+        </p>
+      </ContactAdmin>
     </section>
   );
 }

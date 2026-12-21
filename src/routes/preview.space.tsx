@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CrystalMoonScene, TokenRiftScene } from "@/components/space/lab-scenes";
 import { Meteors, RCoin } from "@/components/space/globe";
-import { GameStrip, StudioBento, StudioHero, StudioStats } from "@/components/studio-home";
+import { GameStrip, StudioBento, StudioHero } from "@/components/studio-home";
 import { Highlighted, ShopShell } from "@/components/shop-shell";
 import { useLang, usePageTitle } from "@/lib/i18n";
 import { useShop } from "@/lib/shop/use-shop";
@@ -133,7 +133,6 @@ function StudioLayout({ mix = false }: { mix?: boolean }) {
       <StudioHero globe={mix} />
       <GameStrip />
       <StudioBento />
-      <StudioStats />
     </div>
   );
 }
