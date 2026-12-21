@@ -11,7 +11,7 @@ import { useLang, usePageTitle } from "@/lib/i18n";
 import { AutoPay } from "@/components/auto-pay";
 import { TopupStatus } from "@/components/topup-status";
 import { getOrder, setCartLinks, setOrderLink, submitSlip } from "@/lib/shop/orders";
-import { razerLinkOf } from "@/lib/shop/razer-link";
+import { extractRazerLink } from "@/lib/shop/razer-link";
 import { slipPayload } from "@/lib/shop/slip-upload";
 import { useShop } from "@/lib/shop/use-shop";
 import {
@@ -351,22 +351,26 @@ function CartLinksCard({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const all = links.flat();
-  const ok =
-    all.length > 0 &&
-    all.every((link) => razerLinkOf(link) !== "") &&
-    new Set(all.map((l) => l.trim())).size === all.length;
+  // Pasted text may carry more than the link (app titles): keep only the link itself.
+  const clean = links.map((row) => row.map(extractRazerLink));
+  const all = clean.flat();
+  const ok = all.length > 0 && all.every((link) => link !== "") && new Set(all).size === all.length;
 
   async function save() {
     setBusy(true);
     setError("");
-    const r = await setCartLinks({ data: { id: orderId, links } }).catch(() => null);
+    const r = await setCartLinks({ data: { id: orderId, links: clean } }).catch(() => null);
     setBusy(false);
     if (r?.ok) onSaved();
     else
       setError(
         r?.error === "busy"
           ? tx(BUSY_TEXT.th, BUSY_TEXT.en)
+          : r?.error === "linkUsed"
+          ? tx(
+              "มีลิงก์ที่เคยใช้กับออเดอร์อื่นแล้ว สร้างลิงก์ใหม่สำหรับแพ็กนั้น",
+              "One link was already used on another order. Make a new one for that pack.",
+            )
           : r?.error === "same"
           ? tx(
               "มีลิงค์ซ้ำกัน ลิงค์ 1 อันใช้ได้ 1 แพ็ก",
@@ -431,12 +435,15 @@ function SendLinkCard({ orderId, onSaved }: { orderId: string; onSaved: () => vo
   const { tx } = useLang();
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
-  const ok = razerLinkOf(link) !== "";
+  const clean = extractRazerLink(link);
+  const ok = clean !== "";
   async function save() {
     setError("");
-    const r = await setOrderLink({ data: { id: orderId, link } }).catch(() => null);
+    const r = await setOrderLink({ data: { id: orderId, link: clean } }).catch(() => null);
     if (r?.ok) onSaved();
     else if (r?.error === "busy") setError(tx(BUSY_TEXT.th, BUSY_TEXT.en));
+    else if (r?.error === "linkUsed")
+      setError(tx("ลิงก์นี้เคยใช้กับออเดอร์อื่นแล้ว สร้างลิงก์ใหม่", "This link was already used. Make a new one."));
     else setError(tx("ส่งลิงค์ไม่สำเร็จ ลองอีกครั้ง", "Couldn't send the link. Try again."));
   }
   return (

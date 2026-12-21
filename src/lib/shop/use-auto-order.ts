@@ -50,6 +50,8 @@ export function useAutoOrder(
   packageId: string | null,
   fields: string[],
   ready: boolean,
+  /** Link games: the Razer link pasted in step 2 (a new link = a new order). */
+  razerLink = "",
 ) {
   const [mode, setMode] = useState<boolean | null>(null);
   const [order, setOrder] = useState<{ key: string; id: string } | null>(null);
@@ -57,10 +59,12 @@ export function useAutoOrder(
   const [paid, setPaid] = useState(false);
   /** The server refused: the shop closed (shop-hours.ts). */
   const [closed, setClosed] = useState(false);
+  /** Link games: the server says this Razer link is already on another order. */
+  const [linkUsed, setLinkUsed] = useState(false);
   const starting = useRef("");
-  const key = `${gameId}|${packageId}|${fields.join("|")}`;
-  /** Resume key: game + pack + first box only (no password box, see above). */
-  const keep = `${gameId}|${packageId}|${fields[0] ?? ""}`;
+  const key = `${gameId}|${packageId}|${fields.join("|")}|${razerLink}`;
+  /** Resume key: game + pack + first box (no password box, see above) + link. */
+  const keep = `${gameId}|${packageId}|${fields[0] ?? ""}|${razerLink}`;
 
   useEffect(() => {
     getPayMode()
@@ -69,7 +73,7 @@ export function useAutoOrder(
   }, []);
 
   const start = useCallback(() => {
-    if (!mode || failed || closed || !packageId || !ready) return;
+    if (!mode || failed || closed || linkUsed || !packageId || !ready) return;
     if (order?.key === key || starting.current === key) return;
     setPaid(false);
     starting.current = key;
@@ -91,26 +95,28 @@ export function useAutoOrder(
       .then((still) => {
         if (still) return { ok: true as const, id: still, resumed: true };
         forgetOrder(keep);
-        return startAutoOrder({ data: { gameId, packageId, fields, razerLink: "" } });
+        return startAutoOrder({ data: { gameId, packageId, fields, razerLink } });
       })
       .then((r) => {
         if (r.ok) {
           saveOrder(keep, r.id);
           setOrder({ key, id: r.id });
         } else if (r.error === "closed") setClosed(true);
+        else if (r.error === "linkUsed") setLinkUsed(true);
         else setFailed(true);
       })
       .catch(() => setFailed(true))
       .finally(() => {
         starting.current = "";
       });
-  }, [mode, failed, closed, packageId, ready, order, key, keep, gameId, fields]);
+  }, [mode, failed, closed, linkUsed, packageId, ready, order, key, keep, gameId, fields, razerLink]);
 
   const current = order?.key === key ? order.id : null;
   return {
     on: mode === true && !failed,
     loading: mode === null,
     closed,
+    linkUsed,
     orderId: current,
     paid: Boolean(current) && paid,
     start,

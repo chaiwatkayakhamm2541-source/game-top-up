@@ -11,6 +11,7 @@ import { anyGamePaused, findActivePackage, getCostSettings, getPaymentSettings, 
 import type { ReceiptLine } from "../auth/mailer.server";
 import type { CreatedTopup } from "./plernpay";
 import { unavailableCheck, type SlipCheck } from "./slipok";
+import { razerLinkToken } from "./razer-link";
 import type { OrderFulfilState } from "./fulfil";
 import { buildDashboard, type DashLine, type DashOrder, type Dashboard, type DashRange } from "./dashboard";
 import type { CartLine, Order, OrderStatus, OrderView } from "./types";
@@ -208,6 +209,26 @@ export async function packageQr(gameId: string, packageId: string) {
 
 type OrderInput = { gameId: string; packageId: string; fields: string[]; razerLink: string };
 
+/**
+ * A Razer link already on another order (owner 2026-12-21: "กันพลาดทุกอย่าง"): one link
+ * pays for one top-up, so a link that was paid, sent or is waiting on someone else's order
+ * is refused. The same customer's own unpaid tries (QR left to expire) don't count, so they
+ * can start again with the same fresh link. userId null = nobody's unpaid tries count.
+ * `exceptId` = the order being edited.
+ */
+export async function razerLinkInUse(userId: string | null, links: string[], exceptId = "") {
+  const tokens = links.map(razerLinkToken).filter(Boolean);
+  if (!tokens.length) return false;
+  const sql = await getSql();
+  const rows = await sql<{ id: string }>`
+    select id from orders
+    where razer_link is not null and status <> 'rejected' and id <> ${exceptId}
+      and exists (select 1 from unnest(${tokens}::text[]) t where position(t in razer_link) > 0)
+      and not ((${userId}::text is null or user_id = ${userId}) and status = 'pending' and paid_at is null and slip_hash is null)
+    limit 1`;
+  return rows.length > 0;
+}
+
 /** Check what the customer sent and work out the order's fields. */
 async function prepareOrder(input: OrderInput, linkRequired: boolean, allowPaused = false) {
   const found = await findActivePackage(input.gameId, input.packageId);
@@ -288,6 +309,7 @@ export async function adminRevealSecrets(userId: string, id: string) {
 
 export async function createOrder(userId: string, input: OrderInput, test = false) {
   if (test) await requireAdmin(userId);
+  if (input.razerLink && (await razerLinkInUse(userId, [input.razerLink]))) return { ok: false as const, error: "linkUsed" as const };
   // Slip flow: the customer transfers BEFORE this call, so a game closed in the
   // meantime still gets its order (left for an admin), never money with no record.
   const prepared = await prepareOrder(input, true, true);
@@ -360,15 +382,17 @@ export async function adminCreateTestOrder(userId: string, gameId: string, packa
 /**
  * Automatic payment (PlernPay): the order is made BEFORE paying, with a QR for
  * the price + random satang. PlernPay sees that exact amount arrive in the bank.
- * Link games send their Razer link after paying (setOrderLink).
+ * Link games bring their Razer link with them (step 2 comes before paying since 2026-12-21).
  */
 const MAX_LIVE_QR = 3;
 
 export async function startAutoOrder(userId: string, input: OrderInput) {
   const { createTopup, plernPayConfigured } = await import("./plernpay.server");
   if (!plernPayConfigured()) return { ok: false as const, error: "off" as const };
-  const prepared = await prepareOrder(input, false);
+  // Link games: the link comes first now (owner 2026-12-21), so the QR is never made without it.
+  const prepared = await prepareOrder(input, true);
   if (!prepared.ok) return prepared;
+  if (input.razerLink && (await razerLinkInUse(userId, [input.razerLink]))) return { ok: false as const, error: "linkUsed" as const };
   // At most MAX_LIVE_QR unpaid PlernPay QRs per buyer at once (security review 2026-12-21:
   // guest checkout made extra buyers cheap, and every live QR is polled at PlernPay, whose
   // limit is shop-wide). A real customer finishes or lets one expire first.
@@ -383,12 +407,12 @@ export async function startAutoOrder(userId: string, input: OrderInput) {
 
 /**
  * Pay with R coin (owner 2026-12-11): the order is made and paid in one go, no
- * QR and no slip. Link games send their Razer link next (setOrderLink), like
- * after PlernPay. The balance is checked first so a short wallet makes no order.
+ * QR and no slip. Link games bring their Razer link (asked before paying). The balance is checked first so a short wallet makes no order.
  */
 export async function startCoinOrder(userId: string, input: OrderInput) {
-  const prepared = await prepareOrder(input, false);
+  const prepared = await prepareOrder(input, true);
   if (!prepared.ok) return prepared;
+  if (input.razerLink && (await razerLinkInUse(userId, [input.razerLink]))) return { ok: false as const, error: "linkUsed" as const };
   const { walletBalance } = await import("./coins.server");
   const balance = await walletBalance(await getSql(), userId);
   const price = prepared.found.pack.price;
@@ -452,6 +476,7 @@ async function finishCoinOrder(userId: string, id: string) {
 /** Link games on automatic payment: the customer adds the Razer link after paying. */
 export async function setOrderLink(userId: string, id: string, link: string) {
   if (!link) return { ok: false as const, error: "link" as const };
+  if (await razerLinkInUse(userId, [link], id)) return { ok: false as const, error: "linkUsed" as const };
   const sql = await getSql();
   const rows = await sql<{ id: string }>`
     update orders set razer_link = ${link}, updated_at = now()
@@ -667,7 +692,8 @@ export async function setCartLinks(userId: string, id: string, links: string[][]
     return { ok: false as const, error: "link" as const };
   }
   const all = items.flatMap((line) => line.links);
-  if (new Set(all).size !== all.length) return { ok: false as const, error: "same" as const };
+  if (new Set(all.map(razerLinkToken)).size !== all.length) return { ok: false as const, error: "same" as const };
+  if (await razerLinkInUse(userId, all, id)) return { ok: false as const, error: "linkUsed" as const };
   const summary = items.map((l) => ({
     label: `${l.gameName} · ${l.packageLabel} ×${l.qty}`,
     value: l.fields ? l.fields.map((f) => f.value).join(" · ") : l.links.join("\n"),

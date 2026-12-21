@@ -2669,3 +2669,30 @@ a.wallet { min-width: 0; }
 .pay-health li.is-bad::before { background: #ef4444; }
 .pay-health li.is-bad { color: #fecaca; }
 .pay-health li.is-warn { color: #fde68a; }
+
+/* Razer link first (owner 2026-12-21): paste box, checks, link chip on the pay step, fixes list */
+.link-box { display: grid; gap: .1rem; min-width: 0; }
+.guide > *, .link-box > * { min-width: 0; }
+.link-used-as, .link-box .hint { overflow-wrap: anywhere; }
+.flow-card { min-width: 0; }
+.guide-how { border: 1px solid var(--color-line); border-radius: .8rem; padding: .7rem .9rem; }
+.guide-how summary { cursor: pointer; font-weight: 700; }
+.guide-how[open] summary { margin-bottom: .8rem; }
+.guide-warn.is-compact { grid-template-columns: 1fr; gap: .35rem; }
+.guide-warn.is-compact li { padding: .4rem .7rem; font-size: .875rem; }
+.link-input .btn-primary { white-space: nowrap; }
+.hint.ok { color: #4ade80; font-weight: 600; }
+.link-stale { margin: .6rem 0 0; padding: .6rem .8rem; border-radius: .7rem; font-size: .9rem;
+  background: #f59e0b1a; border: 1px solid #f59e0b66; color: #fcd34d; }
+.link-chip { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; padding: .5rem .7rem;
+  border: 1px solid var(--color-line); border-radius: .7rem; font-size: .85rem; min-width: 0; }
+.link-chip > span { flex: none; font-weight: 600; }
+.link-chip code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }
+.link-chip .btn { flex: none; }
+.guide-site { justify-self: stretch; justify-content: center; }
+@media (width >= 640px) { .guide-site { justify-self: start; } }
+.guide-fixes { border: 1px solid var(--color-line); border-radius: .8rem; padding: .7rem .9rem; }
+.guide-fixes summary { cursor: pointer; font-weight: 700; }
+.guide-fixes dl { display: grid; gap: .7rem; margin: .8rem 0 0; }
+.guide-fixes dt { font-weight: 700; }
+.guide-fixes dd { margin: .15rem 0 0; color: var(--color-muted); font-size: .9rem; }
