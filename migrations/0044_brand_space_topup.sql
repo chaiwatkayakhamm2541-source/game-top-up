@@ -12,5 +12,7 @@ update games set guide_image = '/guides/conquest-nine-kingdoms-razer-link-v4.web
 where id = 'conquest-nine-kingdoms' and guide_image = '/guides/conquest-nine-kingdoms-razer-link-v3.webp';
 
 -- A per-game share card an admin switched on points at the old file (it still had the RTS logo).
+-- Only the four cards that exist as -v2 files are moved, so no other path can end up pointing at a missing file.
 update games set share_image = replace(share_image, '-v1.jpg', '-v2.jpg')
-where share_image like '/og/game-%-v1.jpg';
+where share_image in ('/og/game-conquest-nine-kingdoms-v1.jpg', '/og/game-rov-v1.jpg',
+                      '/og/game-sword-of-justice-v1.jpg', '/og/game-genshin-impact-v1.jpg');

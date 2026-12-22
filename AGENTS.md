@@ -311,7 +311,7 @@ Every page sends `x-frame-options: SAMEORIGIN`, `content-security-policy: frame-
 
 - (Vercel era) The function ran in Singapore (`sin1`) next to Neon. On Cloudflare the
   Worker runs at the edge closest to the visitor and talks to Neon (Singapore) over HTTPS.
-- `/games/*`, `/guides/*`, logo, mascot, stars and og.png are cached by browsers
+- `/games/*`, `/guides/*`, `/packs/*`, `/brand/*`, `/og/*`, `/earth/*`, `/chat/*` and stars are cached by browsers
   for a week (`routeRules` in `vite.config.ts`). To change a cover, upload it
   under a **new file name** and point `games.image` at it, or visitors may keep
   the old picture for up to a week.

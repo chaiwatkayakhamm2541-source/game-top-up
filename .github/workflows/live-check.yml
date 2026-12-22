@@ -30,6 +30,7 @@ jobs:
             if [ "$code" != "200" ]; then echo "::error::$path HTTP $code"; fail=1; return; fi
             if grep -q "Error 1102\|Worker exceeded resource limits\|Error 1101" body.html; then echo "::error::$path Cloudflare worker error"; fail=1; return; fi
             if ! grep -q "$want" body.html; then echo "::error::$path missing '$want'"; fail=1; return; fi
+            if grep -q "RTS SPACE" body.html; then echo "::error::$path still shows the old shop name"; fail=1; return; fi
             echo "ok $path"
           }
           check / "SPACE TOPUP"
