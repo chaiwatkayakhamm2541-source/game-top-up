@@ -184,7 +184,7 @@ function GameGrid({ games: allGames }: { games: Game[] }) {
   );
 }
 
-/** Game card like an RTS unit card: cover art, name, and a ready / coming-soon status bar (no hotkey letter, owner 2026-12-07). */
+/** Game card like a strategy-game unit card: cover art, name, and a ready / coming-soon status bar (no hotkey letter, owner 2026-12-07). */
 function UnitCard({ game }: { game: Game }) {
   const { tx } = useLang();
   const from = minPrice(game);
@@ -274,7 +274,7 @@ function TrackBar() {
 /** "วิธีเติม": 4 big picture cards, one emoji each (owner 2026-12-07). */
 function HowTo() {
   const { tx } = useLang();
-  // RTS SPACE mission route (owner 2026-12-07): 4 phases on one flight path.
+  // SPACE mission route (owner 2026-12-07): 4 phases on one flight path.
   const steps: { icon: keyof typeof HOW_ICONS; title: string; text: string; chip: string }[] = [
     { icon: "target", title: tx("เลือกเกมและแพ็ก", "Pick a game and pack"), text: tx("กดที่เกม แล้วเลือกขนาดแพ็กที่ต้องการ", "Tap a game, then choose a pack"), chip: tx("ใช้เวลา ~1 นาที", "About 1 min") },
     { icon: "link", title: tx("กรอกข้อมูลตามที่เกมถาม", "Fill in what the game asks"), text: tx("ใต้ทุกช่องบอกไว้ว่ากรอกอะไร เช่น UID หรือลิงก์ Razer Gold", "Each box says what to type, e.g. your UID or a Razer Gold link"), chip: tx("ไม่ต้องสมัครสมาชิก", "No sign-up needed") },

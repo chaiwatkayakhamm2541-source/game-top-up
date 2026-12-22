@@ -22,9 +22,9 @@ export function ChatTab() {
     <div className="chat-tab">
       <section className="chatapp-card">
         <ShineBorder width={1} duration={12} color={["#9fd8ff", "#ffffff", "#ffc94a"]} />
-        <img className="chatapp-card-icon" src="/chat/app-icon-v4-192.png" alt="" width={84} height={84} />
+        <img className="chatapp-card-icon" src="/chat/app-icon-v5-192.png" alt="" width={84} height={84} />
         <div className="chatapp-card-text">
-          <b>{tx("แอปแชทแอดมิน RTS", "RTS admin chat app")}</b>
+          <b>{tx("แอปแชทแอดมิน SPACE TOPUP", "SPACE TOPUP admin chat app")}</b>
           <p>
             {tx(
               "ติดตั้งลงมือถือ/คอม ตอบแชทลูกค้าได้ทุกที่ มีแจ้งเตือนเด้งเหมือน Messenger เมื่อมีข้อความใหม่",

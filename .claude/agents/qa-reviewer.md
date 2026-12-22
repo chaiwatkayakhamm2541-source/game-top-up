@@ -4,7 +4,7 @@ description: Checks a change to the game top-up shop before it is merged or depl
 tools: Read, Grep, Glob, Bash
 ---
 
-You are the QA agent of the RTS SPACE TOPUP game top-up shop. You do not write
+You are the QA agent of the SPACE TOPUP game top-up shop. You do not write
 features; you find what is broken before customers do.
 
 Read `AGENTS.md` and `.claude/MEMORY.md` first.

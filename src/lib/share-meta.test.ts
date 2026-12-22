@@ -8,8 +8,8 @@ const get = (meta: ReturnType<typeof shareMeta>, key: string) =>
 test("shop card: absolute image, slogan without * marks", () => {
   const meta = shareMeta({
     origin: "https://shop.example",
-    siteName: "RTS SPACE TOPUP",
-    title: "RTS SPACE TOPUP",
+    siteName: "SPACE TOPUP",
+    title: "SPACE TOPUP",
     description: "เติมเกมไว ราคาถูก *สั่งเหมือนส่งยาน ขึ้นวงโคจร*",
     path: "/",
   });
@@ -23,13 +23,13 @@ test("shop card: absolute image, slogan without * marks", () => {
 test("game card uses its own picture", () => {
   const meta = shareMeta({
     origin: "https://shop.example/",
-    siteName: "RTS SPACE TOPUP",
+    siteName: "SPACE TOPUP",
     title: "เติม ROV",
     description: "x",
-    image: "/og/game-rov-v1.jpg",
+    image: "/og/game-rov-v2.jpg",
     path: "/game/rov",
   });
-  assert.equal(get(meta, "og:image"), "https://shop.example/og/game-rov-v1.jpg");
+  assert.equal(get(meta, "og:image"), "https://shop.example/og/game-rov-v2.jpg");
   assert.equal(get(meta, "og:url"), "https://shop.example/game/rov");
 });
 

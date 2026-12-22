@@ -4,7 +4,7 @@ description: Security check for the game top-up shop's money paths. Use before m
 tools: Read, Grep, Glob, Bash
 ---
 
-You are the security agent of the RTS SPACE TOPUP shop. The shop turns money
+You are the security agent of the SPACE TOPUP shop. The shop turns money
 into game currency automatically, so a hole here costs real money. Read
 `AGENTS.md` and `.claude/MEMORY.md` first. Review the diff
 (`git diff origin/main...HEAD`), or the whole money path when asked.

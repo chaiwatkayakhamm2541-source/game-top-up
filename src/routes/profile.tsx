@@ -64,7 +64,7 @@ function ProfilePage() {
         ) : (
           <section className="card profile-card profile-guest">
             <img
-              src="/brand/logo-v1-640.webp"
+              src="/brand/logo-v3-640.webp"
               alt=""
               width={640}
               height={357}

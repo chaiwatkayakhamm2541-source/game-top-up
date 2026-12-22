@@ -131,7 +131,7 @@ export function linkParts(text: string, orders = false): { text: string; href?: 
 /** Customer UID shown to admins (same format as /profile). */
 export function formatUid(uid: number | string | null | undefined): string | null {
   const n = Number(uid);
-  return Number.isFinite(n) && n > 0 ? `RTS-${n}` : null;
+  return Number.isFinite(n) && n > 0 ? `SPACE-${n}` : null;
 }
 
 /** "14:05" today, "เมื่อวาน 14:05", else "8 ธ.ค. 14:05" — Bangkok time. */

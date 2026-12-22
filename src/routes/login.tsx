@@ -227,8 +227,8 @@ function LoginPage() {
                   "Type one of the backup codes you saved (each works once)",
                 )
               : tx(
-                  "เปิดแอป Authenticator แล้วพิมพ์รหัส 6 หลักของ RTS SPACE TOPUP",
-                  "Open your authenticator app and type the 6-digit RTS SPACE TOPUP code",
+                  "เปิดแอป Authenticator แล้วพิมพ์รหัส 6 หลักของ SPACE TOPUP",
+                  "Open your authenticator app and type the 6-digit SPACE TOPUP code",
                 )}
           </p>
           <form className="auth-form" onSubmit={onCode} noValidate>

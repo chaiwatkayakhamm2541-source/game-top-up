@@ -20,17 +20,17 @@ export const Route = createFileRoute("/admin_/chat")({
   },
   head: () => ({
     meta: [
-      { title: "RTS แชทแอดมิน" },
+      { title: "SPACE แชทแอดมิน" },
       { name: "theme-color", content: "#05070c" },
       { name: "robots", content: "noindex" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "RTS แชท" },
+      { name: "apple-mobile-web-app-title", content: "SPACE แชท" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
     ],
     links: [
-      { rel: "manifest", href: "/chat/manifest-v4.webmanifest" },
-      { rel: "apple-touch-icon", href: "/chat/app-apple-v4-180.png" },
+      { rel: "manifest", href: "/chat/manifest-v5.webmanifest" },
+      { rel: "apple-touch-icon", href: "/chat/app-apple-v5-180.png" },
     ],
   }),
   component: ChatApp,
@@ -43,8 +43,8 @@ function ChatApp() {
       <SignInGate
         fallback={
           <div className="chatapp-gate">
-            <img src="/chat/app-icon-v4-192.png" alt="" width={96} height={96} />
-            <h1>RTS แชทแอดมิน</h1>
+            <img src="/chat/app-icon-v5-192.png" alt="" width={96} height={96} />
+            <h1>SPACE แชทแอดมิน</h1>
             <p>{tx("เข้าสู่ระบบด้วยบัญชีแอดมินเพื่อตอบแชทลูกค้า", "Sign in with an admin account")}</p>
             <LoginLink className="btn btn-primary">{tx("เข้าสู่ระบบ", "Sign in")}</LoginLink>
           </div>
@@ -89,7 +89,7 @@ function ChatAppBody() {
 
   // Unread on the tab title and the app icon (where the phone supports badges).
   useEffect(() => {
-    document.title = unread > 0 ? `(${unread}) RTS แชทแอดมิน` : "RTS แชทแอดมิน";
+    document.title = unread > 0 ? `(${unread}) SPACE แชทแอดมิน` : "SPACE แชทแอดมิน";
     const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     if (unread > 0) void nav.setAppBadge?.(unread).catch(() => {});
     else void nav.clearAppBadge?.().catch(() => {});
@@ -120,9 +120,9 @@ function ChatAppBody() {
   return (
     <>
       <header className="chatapp-bar">
-        <img src="/chat/app-icon-v4-64.png" alt="" width={34} height={34} />
+        <img src="/chat/app-icon-v5-64.png" alt="" width={34} height={34} />
         <b>
-          RTS <span>แชทแอดมิน</span>
+          SPACE <span>แชทแอดมิน</span>
         </b>
         {unread > 0 ? <em className="chatapp-unread">{unread}</em> : null}
         <span className="chatapp-grow" />
@@ -147,8 +147,8 @@ function ChatAppBody() {
           {ios ? (
             <p className="chatapp-ios">
               {tx(
-                "iPhone: กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น) ใน Safari → \"เพิ่มไปยังหน้าจอโฮม\" → เปิดแอป RTS แชท จากหน้าจอโฮม แล้วกดเปิดแจ้งเตือน",
-                "iPhone: Safari Share → Add to Home Screen → open RTS แชท from the home screen, then turn on alerts",
+                "iPhone: กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น) ใน Safari → \"เพิ่มไปยังหน้าจอโฮม\" → เปิดแอป SPACE แชท จากหน้าจอโฮม แล้วกดเปิดแจ้งเตือน",
+                "iPhone: Safari Share → Add to Home Screen → open SPACE แชท from the home screen, then turn on alerts",
               )}
             </p>
           ) : null}

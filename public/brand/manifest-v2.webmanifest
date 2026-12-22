@@ -1,6 +1,6 @@
 {
-  "name": "RTS SPACE TOPUP",
-  "short_name": "RTS TOPUP",
+  "name": "SPACE TOPUP",
+  "short_name": "SPACE TOPUP",
   "description": "เติมเกมไว ราคาถูก จ่าย QR พร้อมเพย์",
   "lang": "th",
   "id": "/",
@@ -10,7 +10,7 @@
   "background_color": "#05070d",
   "theme_color": "#0a0f2c",
   "icons": [
-    { "src": "/brand/icon-v1-180.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "/brand/icon-v1-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "/brand/icon-v2-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/brand/icon-v2-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

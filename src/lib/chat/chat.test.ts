@@ -36,8 +36,8 @@ test("linkParts splits https links and leaves punctuation out", () => {
 });
 
 test("formatUid", () => {
-  assert.equal(formatUid(100001), "RTS-100001");
-  assert.equal(formatUid("100002"), "RTS-100002");
+  assert.equal(formatUid(100001), "SPACE-100001");
+  assert.equal(formatUid("100002"), "SPACE-100002");
   assert.equal(formatUid(null), null);
 });
 

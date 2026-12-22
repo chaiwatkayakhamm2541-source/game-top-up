@@ -24,7 +24,7 @@
 | `BETTER_AUTH_URL` | ใส่ไว้ใน `wrangler.jsonc` แล้ว (`https://game-top-up.chaiwatkayakhamm-2541.workers.dev`) ไม่ต้องใส่ในหน้า Cloudflare | ✅ มีแล้ว |
 | `PLERNPAY_CLIENT_ID` + `PLERNPAY_CLIENT_SECRET` | หน้าเว็บ PlernPay ของร้าน (ตัวเดียวกับที่เคยใส่ใน Vercel) | แนะนำ (ไม่มี = ลูกค้าแนบสลิป) |
 | `SLIPOK_BRANCH_ID` + `SLIPOK_API_KEY` | หน้าเว็บ SlipOK ของร้าน | แนะนำ |
-| `SMTP_USER` + `SMTP_PASS` | `SMTP_USER` = Gmail ของร้าน, `SMTP_PASS` = App Password ใหม่: https://myaccount.google.com/apppasswords → ตั้งชื่อ `RTS shop` → **Create** → คัดลอก 16 ตัว | แนะนำ (ใช้ส่งเมลยืนยัน/ลืมรหัส/ใบเสร็จ) |
+| `SMTP_USER` + `SMTP_PASS` | `SMTP_USER` = Gmail ของร้าน, `SMTP_PASS` = App Password ใหม่: https://myaccount.google.com/apppasswords → ตั้งชื่อ `SPACE TOPUP` → **Create** → คัดลอก 16 ตัว | แนะนำ (ใช้ส่งเมลยืนยัน/ลืมรหัส/ใบเสร็จ) |
 | `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` | https://console.cloud.google.com → **APIs & Services** → **Credentials** → OAuth client ของร้าน (ดูขั้นที่ 6) | ถ้าจะใช้ปุ่ม Google |
 | `SUPERSIX_API_KEY` | ตอน SuperSix ให้คีย์ | ยังไม่ต้อง |
 

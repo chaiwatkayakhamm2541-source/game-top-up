@@ -69,7 +69,7 @@ export function orderAlert(event: AlertEvent, order: AlertOrder, siteOrigin: str
         : "เติมให้ลูกค้า แล้วกด \"เติมแล้ว\" ใน /admin";
   const adminUrl = siteOrigin ? `${siteOrigin}/admin` : "";
   return {
-    username: "RTS SPACE TOPUP",
+    username: "SPACE TOPUP",
     allowed_mentions: { parse: [] as string[] },
     embeds: [
       {
@@ -126,7 +126,7 @@ export function dailyReportAlert(report: DailyReport, siteOrigin: string) {
     : "-";
   const adminUrl = siteOrigin ? `${siteOrigin}/admin` : "";
   return {
-    username: "RTS SPACE TOPUP",
+    username: "SPACE TOPUP",
     allowed_mentions: { parse: [] as string[] },
     embeds: [
       {
@@ -188,7 +188,7 @@ export function healthAlert(report: HealthReport, siteOrigin: string) {
   if (!problems.length) return null;
   const adminUrl = siteOrigin ? `${siteOrigin}/admin` : "";
   return {
-    username: "RTS SPACE TOPUP",
+    username: "SPACE TOPUP",
     allowed_mentions: { parse: [] as string[] },
     embeds: [
       {

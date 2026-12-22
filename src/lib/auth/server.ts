@@ -370,8 +370,8 @@ export const auth = betterAuth({
     },
   },
 
-  // Pick the shop's name for the authenticator app entry ("RTS SPACE TOPUP").
-  appName: "RTS SPACE TOPUP",
+  // Pick the shop's name for the authenticator app entry ("SPACE TOPUP").
+  appName: "SPACE TOPUP",
 
   plugins: [
     gateIdentitySessions(),
@@ -379,7 +379,7 @@ export const auth = betterAuth({
     // Two-step sign-in (owner 2026-12-08): an authenticator app code after the
     // email + password. Turned on per account in /profile (needs the password).
     // Google sign-ins are protected by Google's own 2-step check.
-    twoFactor({ issuer: "RTS SPACE TOPUP" }),
+    twoFactor({ issuer: "SPACE TOPUP" }),
     // ...or after a fresh Google sign-in instead of the password (owner 2026-12-21).
     googleTwoFactor(),
 

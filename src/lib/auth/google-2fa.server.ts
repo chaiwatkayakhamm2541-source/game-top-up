@@ -41,7 +41,7 @@ import {
   type StepUpPurpose,
 } from "./google-2fa";
 
-const ISSUER = "RTS SPACE TOPUP";
+const ISSUER = "SPACE TOPUP";
 
 /**
  * Browser binding (security review 2026-12-21): start sets this httpOnly cookie; the row keeps

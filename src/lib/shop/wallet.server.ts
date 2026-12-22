@@ -296,13 +296,13 @@ async function adminDecideTopupRun(email: string, userId: string, id: string, ap
   return (await creditTopup(sql, id, value, email)) ? { ok: true as const } : { ok: false as const, error: "closed" as const };
 }
 
-/** Find an account by email, name or UID (RTS-100001 / 100001). */
+/** Find an account by email, name or UID (SPACE-100001, old RTS-100001, or 100001). */
 export async function adminFindUsers(userId: string, query: string): Promise<AdminUserHit[]> {
   await requireAdmin(userId);
   const q = query.trim().slice(0, 80);
   if (q.length < 2) return [];
   const sql = await getSql();
-  const digits = /^(?:rts-?)?(\d{4,12})$/i.exec(q)?.[1] ?? null;
+  const digits = /^(?:(?:space|rts)-?)?(\d{4,12})$/i.exec(q)?.[1] ?? null;
   const like = `%${q.replace(/[\\%_]/g, "\\$&").toLowerCase()}%`;
   const rows = await sql<{ id: string; name: string | null; email: string; uid: string | null; balance: string | null }>`
     select u.id, u.name, u.email, p.uid::text as uid, w.balance
@@ -313,7 +313,7 @@ export async function adminFindUsers(userId: string, query: string): Promise<Adm
     order by u."createdAt" desc
     limit 8
   `;
-  return rows.map((r) => ({ id: r.id, name: r.name ?? "", email: r.email, uid: r.uid ? `RTS-${r.uid}` : "", balance: Number(r.balance ?? 0) }));
+  return rows.map((r) => ({ id: r.id, name: r.name ?? "", email: r.email, uid: r.uid ? `SPACE-${r.uid}` : "", balance: Number(r.balance ?? 0) }));
 }
 
 export async function adminAdjustCoins(userId: string, target: string, amount: number | null, note: string, requestId: string) {
