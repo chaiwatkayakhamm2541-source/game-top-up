@@ -147,7 +147,7 @@ function ChatAppBody() {
           {ios ? (
             <p className="chatapp-ios">
               {tx(
-                "iPhone: กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น) ใน Safari → \"เพิ่มไปยังหน้าจอโฮม\" → เปิดแอป RTS แชท จากหน้าจอโฮม แล้วกดเปิดแจ้งเตือน",
+                "iPhone: กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น) ใน Safari → \"เพิ่มไปยังหน้าจอโฮม\" → เปิดแอป SPACE แชท จากหน้าจอโฮม แล้วกดเปิดแจ้งเตือน",
                 "iPhone: Safari Share → Add to Home Screen → open SPACE แชท from the home screen, then turn on alerts",
               )}
             </p>

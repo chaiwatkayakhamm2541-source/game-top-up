@@ -26,10 +26,10 @@ test("game card uses its own picture", () => {
     siteName: "SPACE TOPUP",
     title: "เติม ROV",
     description: "x",
-    image: "/og/game-rov-v1.jpg",
+    image: "/og/game-rov-v2.jpg",
     path: "/game/rov",
   });
-  assert.equal(get(meta, "og:image"), "https://shop.example/og/game-rov-v1.jpg");
+  assert.equal(get(meta, "og:image"), "https://shop.example/og/game-rov-v2.jpg");
   assert.equal(get(meta, "og:url"), "https://shop.example/game/rov");
 });
 

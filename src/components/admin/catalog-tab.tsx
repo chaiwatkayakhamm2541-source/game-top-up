@@ -395,7 +395,7 @@ function GameDialog({
           </label>
           <label className="field field-wide">
             {tx("รูปตอนแชร์ลิงก์ (1200x630)", "Link-share image (1200x630)")}
-            <input value={form.shareImage} onChange={(e) => set("shareImage", e.target.value)} placeholder="/og/game-…-v1.jpg" />
+            <input value={form.shareImage} onChange={(e) => set("shareImage", e.target.value)} placeholder="/og/game-…-v2.jpg" />
           </label>
           <label className="check">
             <input type="checkbox" checked={form.needsServer} onChange={(e) => set("needsServer", e.target.checked)} />
